@@ -232,7 +232,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           email: d.email,
           clinic_name: d.clinic_name,
           primary_hospital_id: d.primary_hospital_id,
-          address: d.address,
           area: d.area,
           city: d.city,
           district: d.district,

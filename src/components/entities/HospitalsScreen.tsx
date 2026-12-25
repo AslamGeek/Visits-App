@@ -67,7 +67,7 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
     setEditing(null);
     setSelectedPharmacyIds([]);
     reset({
-      name: '', phone: '', alternate_phone: '', email: '', address: '',
+      name: '', phone: '', alternate_phone: '', email: '',
       area: '', city: '', district: '', state: '', pin_code: '', notes: '',
       is_active: true, doctor_ids: [],
     });
@@ -81,7 +81,7 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
     const linked = await repository.getHospitalDoctors(orgId, h.id);
     reset({
       name: h.name, phone: h.phone ?? '', alternate_phone: h.alternate_phone ?? '',
-      email: h.email ?? '', address: h.address ?? '', area: h.area ?? '',
+      email: h.email ?? '', area: h.area ?? '',
       city: h.city ?? '', district: h.district ?? '', state: h.state ?? '',
       pin_code: h.pin_code ?? '', notes: meta.cleanNotes, is_active: h.is_active,
       doctor_ids: linked.map((d) => d.id),

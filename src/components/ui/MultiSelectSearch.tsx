@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
 
 export interface SelectOption {
@@ -37,8 +37,37 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   forceFloat = false,
 }) => {
   const inputId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleOutside = (e: Event) => {
+      const target = e.target as Node | null;
+      if (containerRef.current && target && !containerRef.current.contains(target)) {
+        setOpen(false);
+      }
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('focusin', handleOutside);
+    document.addEventListener('keydown', handleEscape, true);
+
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('focusin', handleOutside);
+      document.removeEventListener('keydown', handleEscape, true);
+    };
+  }, [open]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectedOptions = useMemo(
@@ -76,7 +105,10 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   };
 
   return (
-    <div className={floatingLabel && selectedOptions.length > 0 ? 'space-y-2.5' : 'space-y-1.5'}>
+    <div
+      ref={containerRef}
+      className={floatingLabel && selectedOptions.length > 0 ? 'space-y-2.5' : 'space-y-1.5'}
+    >
       {!floatingLabel && (label || onQuickCreate) && (
         <div className="flex items-center justify-between gap-2">
           {label ? <label htmlFor={inputId} className="text-xs font-medium text-slate-700">{label}</label> : <span />}
@@ -118,6 +150,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
             type="text"
             value={query}
             onFocus={() => setOpen(true)}
+            onClick={() => setOpen(true)}
             onChange={(e) => {
               setQuery(e.target.value);
               setOpen(true);

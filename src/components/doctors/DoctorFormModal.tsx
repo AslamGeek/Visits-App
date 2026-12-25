@@ -136,7 +136,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
         email: existingDoctor.email ?? '',
         clinic_name: existingDoctor.clinic_name ?? '',
         primary_hospital_id: existingDoctor.primary_hospital_id,
-        address: existingDoctor.address ?? '',
         area: existingDoctor.area ?? '',
         city: existingDoctor.city ?? '',
         district: existingDoctor.district ?? '',

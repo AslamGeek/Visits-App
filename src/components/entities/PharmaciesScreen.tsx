@@ -57,7 +57,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
     setEditing(null);
     reset({
       name: '', contact_person: '', phone: '', alternate_phone: '', email: '',
-      address: '', area: '', city: '', district: '', state: '', pin_code: '',
+      area: '', city: '', district: '', state: '', pin_code: '',
       notes: '', is_active: true, doctor_ids: [],
     });
     setFormOpen(true);
@@ -69,7 +69,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
     reset({
       name: ph.name, contact_person: ph.contact_person ?? '', phone: ph.phone ?? '',
       alternate_phone: ph.alternate_phone ?? '', email: ph.email ?? '',
-      address: ph.address ?? '', area: ph.area ?? '', city: ph.city ?? '',
+      area: ph.area ?? '', city: ph.city ?? '',
       district: ph.district ?? '', state: ph.state ?? '', pin_code: ph.pin_code ?? '',
       notes: ph.notes ?? '', is_active: ph.is_active, doctor_ids: linked.map((d) => d.id),
     });
