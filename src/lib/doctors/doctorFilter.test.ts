@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { DoctorFilters, DoctorListItem } from '../../types/crm';
-import { buildInstantDoctorDetail, filterAndSortDoctors } from './doctorFilter';
+import {
+  buildInstantDoctorDetail,
+  computeFacetedFilterOptions,
+  filterAndSortDoctors,
+} from './doctorFilter';
 
 const baseFilters: DoctorFilters = {
   search: '',
@@ -110,4 +114,53 @@ test('buildInstantDoctorDetail hydrates linked entities from directory item with
   assert.equal(detail.products[0]?.name, 'Telmivas 40');
   assert.equal(detail.camps[0]?.name, 'Proddatur');
   assert.deepEqual(detail.visits, []);
+});
+
+test('computeFacetedFilterOptions narrows options mutually across camp, specialty, and products', () => {
+  const docs = [
+    makeDoc({ id: '1', specialty: 'Cardiology, Diabetology', linked_camp_ids: ['c1'], linked_product_ids: ['p1'] }),
+    makeDoc({ id: '2', specialty: 'Orthopedics', linked_camp_ids: ['c1'], linked_product_ids: ['p2'] }),
+    makeDoc({ id: '3', specialty: 'Pediatrics', linked_camp_ids: ['c2'], linked_product_ids: ['p3'] }),
+  ];
+  const camps = [
+    { id: 'c1', organization_id: 'o', name: 'Proddatur', camp_date: null, venue: null, area: null, city: null, description: null, status: 'planned' as const, archived_at: null, created_at: '', updated_at: '' },
+    { id: 'c2', organization_id: 'o', name: 'Jammalamadugu', camp_date: null, venue: null, area: null, city: null, description: null, status: 'planned' as const, archived_at: null, created_at: '', updated_at: '' },
+    { id: 'c3', organization_id: 'o', name: 'Empty Camp', camp_date: null, venue: null, area: null, city: null, description: null, status: 'planned' as const, archived_at: null, created_at: '', updated_at: '' },
+  ];
+  const products = [
+    { id: 'p1', organization_id: 'o', name: 'Prod A', brand_name: null, category: null, description: null, is_active: true, archived_at: null, created_at: '', updated_at: '' },
+    { id: 'p2', organization_id: 'o', name: 'Prod B', brand_name: null, category: null, description: null, is_active: true, archived_at: null, created_at: '', updated_at: '' },
+    { id: 'p3', organization_id: 'o', name: 'Prod C', brand_name: null, category: null, description: null, is_active: true, archived_at: null, created_at: '', updated_at: '' },
+    { id: 'p4', organization_id: 'o', name: 'Unused Prod', brand_name: null, category: null, description: null, is_active: true, archived_at: null, created_at: '', updated_at: '' },
+  ];
+
+  // Selecting Camp c1 should only allow products p1 & p2 and specialties Cardiology, Diabetology, Orthopedics
+  const byCamp = computeFacetedFilterOptions(docs, camps, products, [], {
+    campIds: ['c1'],
+    specialties: [],
+    productIds: [],
+  });
+  assert.deepEqual(byCamp.products.map((p) => p.id), ['p1', 'p2']);
+  assert.deepEqual(byCamp.specialties.map((s) => s.label).sort(), ['Cardiology', 'Diabetology', 'Orthopedics']);
+  assert.equal(byCamp.matchingCount, 2);
+
+  // Selecting Camp c1 + Specialty Cardiology should only allow Product p1
+  const byCampAndSpec = computeFacetedFilterOptions(docs, camps, products, [], {
+    campIds: ['c1'],
+    specialties: ['Cardiology'],
+    productIds: [],
+  });
+  assert.deepEqual(byCampAndSpec.products.map((p) => p.id), ['p1']);
+  assert.deepEqual(byCampAndSpec.camps.map((c) => c.id), ['c1']);
+  assert.equal(byCampAndSpec.matchingCount, 1);
+
+  // Selecting Product p3 should only allow Camp c2 and Specialty Pediatrics
+  const byProd = computeFacetedFilterOptions(docs, camps, products, [], {
+    campIds: [],
+    specialties: [],
+    productIds: ['p3'],
+  });
+  assert.deepEqual(byProd.camps.map((c) => c.id), ['c2']);
+  assert.deepEqual(byProd.specialties.map((s) => s.label), ['Pediatrics']);
+  assert.equal(byProd.matchingCount, 1);
 });

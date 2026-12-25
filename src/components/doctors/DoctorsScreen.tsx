@@ -126,10 +126,56 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     );
   }, [allDoctors]);
 
-  const result = useMemo(
-    () => (directoryQuery.data ? filterAndSortDoctors(allDoctors, effectiveFilters) : undefined),
+  const hasAnyFilter =
+    filters.campIds.length +
+    filters.specialties.length +
+    filters.productIds.length +
+    filters.areas.length +
+    filters.hospitalIds.length +
+    filters.pharmacyIds.length > 0 ||
+    filters.status !== 'all' ||
+    searchInput.trim().length > 0;
+
+  const filteredAll = useMemo(
+    () =>
+      directoryQuery.data
+        ? filterAndSortDoctors(allDoctors, {
+            ...effectiveFilters,
+            page: 1,
+            pageSize: Math.max(1, allDoctors.length),
+          })
+        : undefined,
     [directoryQuery.data, allDoctors, effectiveFilters]
   );
+
+  const result = filteredAll;
+
+  const filteredCounts = useMemo(() => {
+    if (!filteredAll) return null;
+    const pharmacyKeys = new Set<string>();
+    const hospitalKeys = new Set<string>();
+    for (const d of filteredAll.items) {
+      if (d.linked_pharmacy_ids && d.linked_pharmacy_ids.length > 0) {
+        for (const id of d.linked_pharmacy_ids) pharmacyKeys.add(id);
+      } else {
+        for (const name of d.linked_pharmacy_names ?? []) {
+          if (name.trim()) pharmacyKeys.add(`name:${name.trim().toLowerCase()}`);
+        }
+      }
+
+      if (d.primary_hospital_id) hospitalKeys.add(d.primary_hospital_id);
+      if (d.linked_hospital_ids && d.linked_hospital_ids.length > 0) {
+        for (const id of d.linked_hospital_ids) hospitalKeys.add(id);
+      } else if (!d.primary_hospital_id && d.primary_hospital_name?.trim()) {
+        hospitalKeys.add(`name:${d.primary_hospital_name.trim().toLowerCase()}`);
+      }
+    }
+    return {
+      doctors: filteredAll.total,
+      pharmacies: pharmacyKeys.size,
+      hospitals: hospitalKeys.size,
+    };
+  }, [filteredAll]);
 
   const selectedListItem = useMemo(
     () => (selectedDoctorId ? allDoctors.find((d) => d.id === selectedDoctorId) ?? null : null),
@@ -181,8 +227,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     filters.campIds.length +
     filters.specialties.length +
     filters.productIds.length;
-
-  const hasAnyFilter = activeFilterCount > 0 || searchInput.trim().length > 0;
 
   const clearFilters = () => {
     setSearchInput('');
@@ -280,12 +324,13 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     );
   }
 
-  const counts = countsQuery.data ?? {
+  const workspaceCounts = countsQuery.data ?? {
     doctors: directoryQuery.data?.total ?? 0,
     pharmacies: pharmaciesQuery.data?.length ?? 0,
     hospitals: hospitalsQuery.data?.length ?? 0,
   };
-  const totalPages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
+  const counts = hasAnyFilter && filteredCounts ? filteredCounts : workspaceCounts;
+  const countsLoading = hasAnyFilter ? directoryQuery.isLoading : countsQuery.isLoading;
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -303,22 +348,23 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             setEditingDetail(false);
             setAddEditOpen(true);
           }}
-          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
+          aria-label="Add doctor"
+          title="Add doctor"
+          className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-lg bg-blue-700 text-white transition-colors hover:bg-blue-800 shrink-0"
         >
-          <Plus className="h-4 w-4" />
-          Add Doctor
+          <Plus className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Compact Summary Cards (Total Doctors, Total Pharmacies, Total Hospitals) */}
+      {/* Compact Summary Cards (react dynamically to search & filters) */}
       <section aria-label="Workspace summary" className="grid grid-cols-3 gap-2.5 md:gap-4">
         <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 md:px-4 md:py-3">
           <p className="text-[11px] font-medium text-slate-500 md:text-xs">
             <span className="sm:hidden">Doctors</span>
-            <span className="hidden sm:inline">Total Doctors</span>
+            <span className="hidden sm:inline">{hasAnyFilter ? 'Matching Doctors' : 'Total Doctors'}</span>
           </p>
           <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums md:text-2xl">
-            {countsQuery.isLoading ? '—' : counts.doctors}
+            {countsLoading ? '—' : counts.doctors}
           </p>
         </div>
         <button
@@ -328,10 +374,10 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         >
           <p className="text-[11px] font-medium text-slate-500 md:text-xs">
             <span className="sm:hidden">Pharmacies</span>
-            <span className="hidden sm:inline">Total Pharmacies</span>
+            <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Pharmacies' : 'Total Pharmacies'}</span>
           </p>
           <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums md:text-2xl">
-            {countsQuery.isLoading ? '—' : counts.pharmacies}
+            {countsLoading ? '—' : counts.pharmacies}
           </p>
         </button>
         <button
@@ -341,10 +387,10 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         >
           <p className="text-[11px] font-medium text-slate-500 md:text-xs">
             <span className="sm:hidden">Hospitals</span>
-            <span className="hidden sm:inline">Total Hospitals</span>
+            <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Hospitals' : 'Total Hospitals'}</span>
           </p>
           <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums md:text-2xl">
-            {countsQuery.isLoading ? '—' : counts.hospitals}
+            {countsLoading ? '—' : counts.hospitals}
           </p>
         </button>
       </section>
@@ -506,10 +552,11 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                     setEditingDetail(false);
                     setAddEditOpen(true);
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-sm font-medium text-white hover:bg-blue-800"
+                  aria-label="Add doctor"
+                  title="Add doctor"
+                  className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg bg-blue-700 text-white hover:bg-blue-800"
                 >
-                  <Plus className="h-4 w-4" />
-                  Add Doctor
+                  <Plus className="h-5 w-5" />
                 </button>
               )}
             </div>
@@ -647,38 +694,12 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         )}
       </section>
 
-      {/* Pagination */}
-      {result && result.total > result.pageSize && (
-        <div className="flex items-center justify-between gap-3 pt-1 text-xs text-slate-600">
-          <span className="tabular-nums">
-            Page {result.page} of {totalPages} · {result.total} total
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={result.page <= 1}
-              onClick={() => setFilters((f) => ({ ...f, page: Math.max(1, f.page - 1) }))}
-              className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={!result.hasMore}
-              onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
-              className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Modals */}
       <DoctorFiltersSheet
         open={filterSheetOpen}
         onClose={() => setFilterSheetOpen(false)}
         filters={filters}
+        doctors={allDoctors}
         facets={facetsQuery.data ?? { specialties: [], areas: [] }}
         hospitals={hospitalsQuery.data ?? []}
         pharmacies={pharmaciesQuery.data ?? []}

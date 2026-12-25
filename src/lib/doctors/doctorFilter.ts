@@ -8,7 +8,7 @@ import type {
   Pharmacy,
   Product,
 } from '../../types/crm';
-import { parseDoctorMeta } from './doctorMeta';
+import { DEFAULT_SPECIALTIES, parseDoctorMeta, parseSpecialties } from './doctorMeta';
 
 export function isRxDoctor(notes: string | null | undefined): boolean {
   return parseDoctorMeta(notes).prescriberStatus.toLowerCase() === 'rx';
@@ -20,7 +20,9 @@ export function filterAndSortDoctors(
 ): PaginatedResult<DoctorListItem> {
   const term = filters.search.trim().toLowerCase();
   const hasSpecialties = filters.specialties.length > 0;
-  const specialtySet = hasSpecialties ? new Set(filters.specialties) : null;
+  const specialtySet = hasSpecialties
+    ? new Set(filters.specialties.map((s) => s.trim().toLowerCase()))
+    : null;
   const areaTerms = filters.areas.map((a) => a.trim().toLowerCase()).filter(Boolean);
   const hospSet = filters.hospitalIds.length > 0 ? new Set(filters.hospitalIds) : null;
   const pharmSet = filters.pharmacyIds.length > 0 ? new Set(filters.pharmacyIds) : null;
@@ -32,8 +34,9 @@ export function filterAndSortDoctors(
     if (filters.status === 'active' && !d.is_active) return false;
     if (filters.status === 'inactive' && d.is_active) return false;
 
-    if (specialtySet && (!d.specialty || !specialtySet.has(d.specialty))) {
-      return false;
+    if (specialtySet) {
+      const docSpecs = parseSpecialties(d.specialty).map((s) => s.toLowerCase());
+      if (!docSpecs.some((s) => specialtySet.has(s))) return false;
     }
 
     if (areaTerms.length > 0) {
@@ -150,5 +153,151 @@ export function buildInstantDoctorDetail(
     products: products.filter((p) => !p.archived_at && prodIdSet.has(p.id)),
     camps: camps.filter((c) => !c.archived_at && campIdSet.has(c.id)),
     visits: [],
+  };
+}
+
+export interface FacetOptionItem {
+  id: string;
+  label: string;
+  count: number;
+}
+
+export interface FacetedFilterResult {
+  camps: FacetOptionItem[];
+  specialties: FacetOptionItem[];
+  products: FacetOptionItem[];
+  matchingCount: number;
+}
+
+const EXCLUDED_FILTER_SPECIALTIES = new Set(['pulmonology', 'oncology']);
+
+function doctorMatchesFacetDraft(
+  d: DoctorListItem,
+  draft: { campIds: string[]; specialties: string[]; productIds: string[] },
+  ignore?: 'camp' | 'specialty' | 'product'
+): boolean {
+  if (d.archived_at) return false;
+
+  if (ignore !== 'camp' && draft.campIds.length > 0) {
+    const ids = d.linked_camp_ids ?? [];
+    if (!draft.campIds.some((id) => ids.includes(id))) return false;
+  }
+
+  if (ignore !== 'specialty' && draft.specialties.length > 0) {
+    const specSet = new Set(draft.specialties.map((s) => s.trim().toLowerCase()));
+    const docSpecs = parseSpecialties(d.specialty).map((s) => s.toLowerCase());
+    if (!docSpecs.some((s) => specSet.has(s))) return false;
+  }
+
+  if (ignore !== 'product' && draft.productIds.length > 0) {
+    const ids = d.linked_product_ids ?? [];
+    if (!draft.productIds.some((id) => ids.includes(id))) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Computes mutually aware (faceted) options for Camp, Specialty, and Products.
+ * Each facet filters doctors by all OTHER active draft selections so users only
+ * see options backed by at least one matching doctor (while keeping currently
+ * selected chips visible so they can be deselected).
+ */
+export function computeFacetedFilterOptions(
+  allDoctors: DoctorListItem[],
+  camps: Camp[],
+  products: Product[],
+  facetSpecialties: string[],
+  draft: { campIds: string[]; specialties: string[]; productIds: string[] }
+): FacetedFilterResult {
+  const activeDoctors = allDoctors.filter((d) => !d.archived_at);
+  const matchingCount = activeDoctors.filter((d) => doctorMatchesFacetDraft(d, draft)).length;
+
+  const hasOtherForCamp = draft.specialties.length > 0 || draft.productIds.length > 0;
+  const hasOtherForSpecialty = draft.campIds.length > 0 || draft.productIds.length > 0;
+  const hasOtherForProduct = draft.campIds.length > 0 || draft.specialties.length > 0;
+
+  // Camps
+  const campCounts = new Map<string, number>();
+  for (const d of activeDoctors) {
+    if (!doctorMatchesFacetDraft(d, draft, 'camp')) continue;
+    for (const id of new Set(d.linked_camp_ids ?? [])) {
+      campCounts.set(id, (campCounts.get(id) ?? 0) + 1);
+    }
+  }
+  const selectedCamps = new Set(draft.campIds);
+  const campOptions: FacetOptionItem[] = camps
+    .filter((c) => !c.archived_at)
+    .map((c) => ({ id: c.id, label: c.name, count: campCounts.get(c.id) ?? 0 }))
+    .filter((item) => {
+      if (selectedCamps.has(item.id)) return true;
+      if (hasOtherForCamp) return item.count > 0;
+      return activeDoctors.length === 0 ? true : item.count > 0;
+    });
+
+  // Specialties (normalized, split multi-specialty values, exclude Pulmonology & Oncology)
+  const specCounts = new Map<string, { label: string; count: number }>();
+  for (const d of activeDoctors) {
+    if (!doctorMatchesFacetDraft(d, draft, 'specialty')) continue;
+    for (const s of parseSpecialties(d.specialty)) {
+      const key = s.toLowerCase();
+      if (EXCLUDED_FILTER_SPECIALTIES.has(key)) continue;
+      const prev = specCounts.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        specCounts.set(key, { label: s, count: 1 });
+      }
+    }
+  }
+  const canonicalSpecs = new Map<string, string>();
+  for (const s of [...DEFAULT_SPECIALTIES, ...facetSpecialties]) {
+    for (const part of parseSpecialties(s)) {
+      const key = part.toLowerCase();
+      if (EXCLUDED_FILTER_SPECIALTIES.has(key) || canonicalSpecs.has(key)) continue;
+      canonicalSpecs.set(key, part);
+    }
+  }
+  for (const [key, entry] of specCounts.entries()) {
+    if (!canonicalSpecs.has(key)) canonicalSpecs.set(key, entry.label);
+  }
+  const selectedSpecKeys = new Set(draft.specialties.map((s) => s.trim().toLowerCase()));
+  const specialtyOptions: FacetOptionItem[] = Array.from(canonicalSpecs.entries())
+    .map(([key, label]) => ({
+      id: label,
+      label,
+      count: specCounts.get(key)?.count ?? 0,
+      key,
+    }))
+    .filter((item) => {
+      if (selectedSpecKeys.has(item.key)) return true;
+      if (hasOtherForSpecialty) return item.count > 0;
+      return activeDoctors.length === 0 ? true : item.count > 0;
+    })
+    .map(({ id, label, count }) => ({ id, label, count }));
+
+  // Products
+  const productCounts = new Map<string, number>();
+  for (const d of activeDoctors) {
+    if (!doctorMatchesFacetDraft(d, draft, 'product')) continue;
+    for (const id of new Set(d.linked_product_ids ?? [])) {
+      productCounts.set(id, (productCounts.get(id) ?? 0) + 1);
+    }
+  }
+  const selectedProducts = new Set(draft.productIds);
+  const productOptions: FacetOptionItem[] = products
+    .filter((p) => !p.archived_at)
+    .map((p) => ({ id: p.id, label: p.name, count: productCounts.get(p.id) ?? 0 }))
+    .filter((item) => {
+      if (selectedProducts.has(item.id)) return true;
+      if (hasOtherForProduct) return item.count > 0;
+      return activeDoctors.length === 0 ? true : item.count > 0;
+    });
+
+  return {
+    camps: campOptions,
+    specialties: specialtyOptions,
+    products: productOptions,
+    matchingCount,
   };
 }

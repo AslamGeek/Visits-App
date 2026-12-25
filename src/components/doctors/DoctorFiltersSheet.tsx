@@ -1,13 +1,22 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
-import type { Camp, DoctorFacetOptions, DoctorFilters, Hospital, Pharmacy, Product } from '../../types/crm';
-import { DEFAULT_SPECIALTIES } from '../../lib/doctors/doctorMeta';
+import type {
+  Camp,
+  DoctorFacetOptions,
+  DoctorFilters,
+  DoctorListItem,
+  Hospital,
+  Pharmacy,
+  Product,
+} from '../../types/crm';
+import { computeFacetedFilterOptions, type FacetOptionItem } from '../../lib/doctors/doctorFilter';
 import { Modal } from '../ui/Modal';
 
 interface DoctorFiltersSheetProps {
   open: boolean;
   onClose: () => void;
   filters: DoctorFilters;
+  doctors: DoctorListItem[];
   facets: DoctorFacetOptions;
   hospitals: Hospital[];
   pharmacies: Pharmacy[];
@@ -25,9 +34,8 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
   open,
   onClose,
   filters,
+  doctors,
   facets,
-  hospitals,
-  pharmacies,
   products,
   camps,
   onApply,
@@ -57,6 +65,16 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
     }
   }, [open, filters]);
 
+  const faceted = useMemo(
+    () =>
+      computeFacetedFilterOptions(doctors, camps, products, facets.specialties, {
+        campIds: draft.campIds,
+        specialties: draft.specialties,
+        productIds: draft.productIds,
+      }),
+    [doctors, camps, products, facets.specialties, draft.campIds, draft.specialties, draft.productIds]
+  );
+
   const activeCount =
     draft.campIds.length +
     draft.specialties.length +
@@ -64,14 +82,14 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
 
   const renderToggleGroup = (
     title: string,
-    items: { id: string; label: string }[],
+    items: FacetOptionItem[],
     selected: string[],
     onToggle: (id: string) => void
   ) => (
     <div className="space-y-2 border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
       <h3 className="text-xs font-semibold text-slate-800">{title}</h3>
       {items.length === 0 ? (
-        <p className="text-xs text-slate-400">None available yet</p>
+        <p className="text-xs text-slate-400">No matching options for current filters</p>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {items.map((item) => {
@@ -89,6 +107,11 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
               >
                 {active && <Check className="h-3.5 w-3.5 shrink-0 text-blue-700" />}
                 <span className="max-w-[200px] truncate">{item.label}</span>
+                {doctors.length > 0 && (
+                  <span className={`tabular-nums text-[10px] ${active ? 'text-blue-700/80' : 'text-slate-400'}`}>
+                    {item.count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -102,7 +125,11 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
       open={open}
       onClose={onClose}
       title="Filter doctors"
-      subtitle={activeCount > 0 ? `${activeCount} filter${activeCount === 1 ? '' : 's'} selected` : 'Combine multiple filters at once'}
+      subtitle={
+        activeCount > 0
+          ? `${faceted.matchingCount} matching doctor${faceted.matchingCount === 1 ? '' : 's'} · ${activeCount} filter${activeCount === 1 ? '' : 's'} selected`
+          : 'Options narrow automatically as you pick filters'
+      }
       size="lg"
       footer={
         <>
@@ -124,7 +151,9 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
             }}
             className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap"
           >
-            Apply filters
+            {activeCount > 0
+              ? `Show ${faceted.matchingCount} doctor${faceted.matchingCount === 1 ? '' : 's'}`
+              : 'Apply filters'}
           </button>
         </>
       }
@@ -132,33 +161,21 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
       <div className="space-y-5">
         {renderToggleGroup(
           'Camp',
-          camps.map((c) => ({ id: c.id, label: c.name })),
+          faceted.camps,
           draft.campIds,
           (id) => setDraft((d) => ({ ...d, campIds: toggleInList(d.campIds, id) }))
         )}
 
         {renderToggleGroup(
           'Specialty',
-          (() => {
-            const excluded = new Set(['pulmonology', 'oncology']);
-            const seen = new Set<string>();
-            const merged: string[] = [];
-            for (const s of [...DEFAULT_SPECIALTIES, ...facets.specialties]) {
-              const cleaned = s.trim();
-              const key = cleaned.toLowerCase();
-              if (!cleaned || excluded.has(key) || seen.has(key)) continue;
-              seen.add(key);
-              merged.push(cleaned);
-            }
-            return merged.map((s) => ({ id: s, label: s }));
-          })(),
+          faceted.specialties,
           draft.specialties,
           (id) => setDraft((d) => ({ ...d, specialties: toggleInList(d.specialties, id) }))
         )}
 
         {renderToggleGroup(
           'Products',
-          products.filter((p) => !p.archived_at).map((p) => ({ id: p.id, label: p.name })),
+          faceted.products,
           draft.productIds,
           (id) => setDraft((d) => ({ ...d, productIds: toggleInList(d.productIds, id) }))
         )}
