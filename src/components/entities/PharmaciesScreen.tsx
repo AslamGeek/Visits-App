@@ -167,7 +167,6 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
         ) : (
           <ul className="divide-y divide-slate-100">
             {items.map((ph) => {
-              const phoneHref = formatPhoneHref(ph.phone);
               return (
                 <li key={ph.id} className="flex items-center gap-2 px-4 py-3 hover:bg-slate-50/80 md:px-5">
                   <button
@@ -176,21 +175,11 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
                     className="min-w-0 flex-1 text-left"
                   >
                     <p className="truncate text-sm font-semibold text-slate-900">{ph.name}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-600">
-                      {[ph.contact_person, joinLocation(ph.area, ph.city)].filter(Boolean).join(' · ') || 'Location not set'}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      {[ph.phone, `${ph.doctor_count ?? 0} linked doctor${ph.doctor_count === 1 ? '' : 's'}`]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
+                      {`${ph.doctor_count ?? 0} linked doctor${ph.doctor_count === 1 ? '' : 's'}`}
                     </p>
                   </button>
                   <div className="flex shrink-0 items-center gap-1">
-                    {phoneHref && (
-                      <a href={phoneHref} aria-label={`Call ${ph.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-emerald-50 hover:text-emerald-700">
-                        <Phone className="h-4 w-4" />
-                      </a>
-                    )}
                     <button type="button" onClick={() => void openEdit(ph)} aria-label={`Edit ${ph.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
                       <Edit3 className="h-4 w-4" />
                     </button>

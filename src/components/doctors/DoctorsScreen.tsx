@@ -29,7 +29,7 @@ const DEFAULT_FILTERS: DoctorFilters = {
   productIds: [],
   campIds: [],
   status: 'all',
-  sort: 'name_asc',
+  sort: 'rx_first',
   page: 1,
   pageSize: 12,
 };
@@ -356,8 +356,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as DoctorSortOption, page: 1 }))}
               className="h-11 appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-700 focus:border-blue-600 focus:outline-none"
             >
-              <option value="name_asc">Name</option>
               <option value="rx_first">Prescribers First</option>
+              <option value="name_asc">Name</option>
             </select>
             <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           </div>

@@ -132,7 +132,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               <li key={v.id} className="px-4 py-4 md:px-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <button
                         type="button"
                         onClick={() => onOpenDoctor(v.doctor_id)}
@@ -142,29 +142,31 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                       </button>
                       {v.doctor_specialty && <span className="text-xs text-slate-500">{v.doctor_specialty}</span>}
                     </div>
-                    <p className="font-mono text-xs text-slate-500 tabular-nums">{formatDateTime(v.visited_at)}</p>
-                    <p className="pt-0.5 text-sm leading-relaxed text-slate-700">{v.notes}</p>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-xs text-slate-500">
-                      {v.product_names && v.product_names.length > 0 && (
-                        <span>Discussed: {v.product_names.join(', ')}</span>
-                      )}
-                      {v.product_names && v.product_names.length > 0 && v.follow_up_date && (
-                        <span aria-hidden="true">·</span>
-                      )}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                      <span className="font-mono tabular-nums">{formatDateTime(v.visited_at)}</span>
                       {v.follow_up_date && (
-                        <span
-                          className={
-                            v.follow_up_status === 'completed'
-                              ? 'font-medium text-emerald-700'
-                              : v.follow_up_status === 'missed'
-                              ? 'font-medium text-rose-700'
-                              : 'font-medium text-amber-700'
-                          }
-                        >
-                          Follow-up {formatShortDate(v.follow_up_date)} ({v.follow_up_status})
-                        </span>
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={
+                              v.follow_up_status === 'completed'
+                                ? 'font-medium text-emerald-700'
+                                : v.follow_up_status === 'missed'
+                                ? 'font-medium text-rose-700'
+                                : 'font-medium text-amber-700'
+                            }
+                          >
+                            Follow-up {formatShortDate(v.follow_up_date)} ({v.follow_up_status})
+                          </span>
+                        </>
                       )}
                     </div>
+                    {v.product_names && v.product_names.length > 0 && (
+                      <p className="text-xs font-medium text-slate-800">
+                        {v.product_names.join(', ')}
+                      </p>
+                    )}
+                    <p className="pt-0.5 text-sm leading-relaxed text-slate-600">{v.notes}</p>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">

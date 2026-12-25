@@ -190,35 +190,24 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
         ) : (
           <ul className="divide-y divide-slate-100">
             {items.map((h) => {
-              const phoneHref = formatPhoneHref(h.phone);
               const meta = parseHospitalMeta(h.notes);
               const linkedPharm =
                 (meta.linkedPharmacyId
                   ? (pharmaciesQuery.data ?? []).find((p) => p.id === meta.linkedPharmacyId)?.name
                   : null) || meta.linkedPharmacyName;
+              const summaryParts = [
+                linkedPharm || null,
+                `${h.doctor_count ?? 0} doctor${h.doctor_count === 1 ? '' : 's'}`,
+              ].filter(Boolean);
               return (
                 <li key={h.id} className="flex items-center gap-2 px-4 py-3 hover:bg-slate-50/80 md:px-5">
                   <button type="button" onClick={() => void openDetail(h)} className="min-w-0 flex-1 text-left">
                     <p className="truncate text-sm font-semibold text-slate-900">{h.name}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-600">
-                      {joinLocation(h.area, h.city) || h.address || 'Location not set'}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      {[
-                        linkedPharm ? `Pharmacy: ${linkedPharm}` : null,
-                        h.phone,
-                        `${h.doctor_count ?? 0} doctor${h.doctor_count === 1 ? '' : 's'}`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    <p className="mt-0.5 truncate text-xs text-slate-600 tabular-nums">
+                      {summaryParts.join(' · ')}
                     </p>
                   </button>
                   <div className="flex shrink-0 items-center gap-1">
-                    {phoneHref && (
-                      <a href={phoneHref} aria-label={`Call ${h.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-emerald-50 hover:text-emerald-700">
-                        <Phone className="h-4 w-4" />
-                      </a>
-                    )}
                     <button type="button" onClick={() => void openEdit(h)} aria-label={`Edit ${h.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
                       <Edit3 className="h-4 w-4" />
                     </button>
