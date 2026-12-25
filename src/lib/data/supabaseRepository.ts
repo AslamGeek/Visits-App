@@ -1,0 +1,1353 @@
+import type {
+  Camp,
+  CampInput,
+  DashboardCounts,
+  Doctor,
+  DoctorDetail,
+  DoctorFacetOptions,
+  DoctorFilters,
+  DoctorInput,
+  DoctorListItem,
+  Hospital,
+  HospitalInput,
+  ImportBatchSummary,
+  Organization,
+  PaginatedResult,
+  Pharmacy,
+  PharmacyInput,
+  Product,
+  ProductInput,
+  VisitInput,
+  VisitItem,
+} from '../../types/crm';
+import { getSupabaseClient } from '../supabase/client';
+import { createUuid, enqueueSyncMutation, getOfflineDb } from '../offline/db';
+import type { CrmRepository } from './repository';
+
+function isNetworkFailure(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  if (err instanceof TypeError && /fetch|network|failed/i.test(err.message)) return true;
+  return false;
+}
+
+function escapePostgrestFilter(value: string): string {
+  // Neutralize PostgREST filter delimiters (, ( ) %) while preserving readable search
+  return value.replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export class SupabaseRepository implements CrmRepository {
+  readonly mode = 'supabase' as const;
+
+  async listOrganizations(): Promise<Organization[]> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('organizations')
+      .select('id, name, territory, created_at')
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as Organization[];
+  }
+
+  async createOrganization(name: string, territory?: string): Promise<Organization> {
+    const client = getSupabaseClient();
+    const { data: orgId, error } = await client.rpc('create_workspace_for_user', {
+      workspace_name: name,
+      territory_name: territory ?? null,
+    });
+    if (error) throw error;
+    const { data: org, error: fetchErr } = await client
+      .from('organizations')
+      .select('id, name, territory, created_at')
+      .eq('id', orgId)
+      .single();
+    if (fetchErr) throw fetchErr;
+    return org as Organization;
+  }
+
+  async getDashboardCounts(orgId: string): Promise<DashboardCounts> {
+    const client = getSupabaseClient();
+    const [docs, pharms, hosps] = await Promise.all([
+      client
+        .from('doctors')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', orgId)
+        .is('archived_at', null),
+      client
+        .from('pharmacies')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', orgId)
+        .is('archived_at', null),
+      client
+        .from('hospitals')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', orgId)
+        .is('archived_at', null),
+    ]);
+    if (docs.error) throw docs.error;
+    if (pharms.error) throw pharms.error;
+    if (hosps.error) throw hosps.error;
+    return {
+      doctors: docs.count ?? 0,
+      pharmacies: pharms.count ?? 0,
+      hospitals: hosps.count ?? 0,
+    };
+  }
+
+  async getDoctorFacets(orgId: string): Promise<DoctorFacetOptions> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('doctors')
+      .select('specialty, area, city')
+      .eq('organization_id', orgId)
+      .is('archived_at', null);
+    if (error) throw error;
+
+    const specialtySet = new Set<string>();
+    const areaSet = new Set<string>();
+    for (const row of data ?? []) {
+      if (row.specialty?.trim()) specialtySet.add(row.specialty.trim());
+      if (row.area?.trim()) areaSet.add(row.area.trim());
+      if (row.city?.trim()) areaSet.add(row.city.trim());
+    }
+    return {
+      specialties: Array.from(specialtySet).sort((a, b) => a.localeCompare(b)),
+      areas: Array.from(areaSet).sort((a, b) => a.localeCompare(b)),
+    };
+  }
+
+  private async resolveMatchingDoctorIds(orgId: string, filters: DoctorFilters): Promise<string[] | null> {
+    const client = getSupabaseClient();
+    const sets: string[][] = [];
+
+    if (filters.pharmacyIds.length > 0) {
+      const { data, error } = await client
+        .from('doctor_pharmacies')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .in('pharmacy_id', filters.pharmacyIds);
+      if (error) throw error;
+      sets.push((data ?? []).map((r) => r.doctor_id as string));
+    }
+    if (filters.productIds.length > 0) {
+      const { data, error } = await client
+        .from('doctor_products')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .in('product_id', filters.productIds);
+      if (error) throw error;
+      sets.push((data ?? []).map((r) => r.doctor_id as string));
+    }
+    if (filters.campIds.length > 0) {
+      const { data, error } = await client
+        .from('doctor_camps')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .in('camp_id', filters.campIds);
+      if (error) throw error;
+      sets.push((data ?? []).map((r) => r.doctor_id as string));
+    }
+    if (filters.hospitalIds.length > 0) {
+      const [primaryRes, joinRes] = await Promise.all([
+        client
+          .from('doctors')
+          .select('id')
+          .eq('organization_id', orgId)
+          .in('primary_hospital_id', filters.hospitalIds),
+        client
+          .from('doctor_hospitals')
+          .select('doctor_id')
+          .eq('organization_id', orgId)
+          .in('hospital_id', filters.hospitalIds),
+      ]);
+      if (primaryRes.error) throw primaryRes.error;
+      if (joinRes.error) throw joinRes.error;
+      const merged = new Set<string>([
+        ...(primaryRes.data ?? []).map((r) => r.id as string),
+        ...(joinRes.data ?? []).map((r) => r.doctor_id as string),
+      ]);
+      sets.push(Array.from(merged));
+    }
+
+    if (sets.length === 0) return null;
+    return sets.reduce((acc, current) => {
+      const currentSet = new Set(current);
+      return acc.filter((id) => currentSet.has(id));
+    });
+  }
+
+  async listDoctors(orgId: string, filters: DoctorFilters): Promise<PaginatedResult<DoctorListItem>> {
+    const client = getSupabaseClient();
+    const restrictedIds = await this.resolveMatchingDoctorIds(orgId, filters);
+    if (restrictedIds !== null && restrictedIds.length === 0) {
+      return { items: [], total: 0, page: filters.page, pageSize: filters.pageSize, hasMore: false };
+    }
+
+    let query = client
+      .from('doctors')
+      .select('*', { count: 'exact' })
+      .eq('organization_id', orgId)
+      .is('archived_at', null);
+
+    if (restrictedIds !== null) {
+      query = query.in('id', restrictedIds);
+    }
+
+    if (filters.status === 'active') query = query.eq('is_active', true);
+    if (filters.status === 'inactive') query = query.eq('is_active', false);
+
+    if (filters.specialties.length > 0) {
+      query = query.in('specialty', filters.specialties);
+    }
+
+    if (filters.areas.length > 0) {
+      const clauses = filters.areas
+        .map((a) => escapePostgrestFilter(a))
+        .filter(Boolean)
+        .flatMap((a) => [`area.ilike.%${a}%`, `city.ilike.%${a}%`]);
+      if (clauses.length > 0) {
+        query = query.or(clauses.join(','));
+      }
+    }
+
+    if (filters.search.trim()) {
+      const term = escapePostgrestFilter(filters.search);
+      if (term) {
+        // Also search hospital names matching the query
+        const { data: matchedHospitals } = await client
+          .from('hospitals')
+          .select('id')
+          .eq('organization_id', orgId)
+          .ilike('name', `%${term}%`)
+          .limit(50);
+
+        const orParts = [
+          `name.ilike.%${term}%`,
+          `specialty.ilike.%${term}%`,
+          `phone.ilike.%${term}%`,
+          `clinic_name.ilike.%${term}%`,
+          `area.ilike.%${term}%`,
+          `city.ilike.%${term}%`,
+          `district.ilike.%${term}%`,
+        ];
+        if (matchedHospitals && matchedHospitals.length > 0) {
+          const ids = matchedHospitals.map((h) => h.id as string).join(',');
+          orParts.push(`primary_hospital_id.in.(${ids})`);
+        }
+        query = query.or(orParts.join(','));
+      }
+    }
+
+    switch (filters.sort) {
+      case 'name_asc':
+        query = query.order('name', { ascending: true });
+        break;
+      case 'name_desc':
+        query = query.order('name', { ascending: false });
+        break;
+      case 'created_desc':
+        query = query.order('created_at', { ascending: false });
+        break;
+      default:
+        query = query.order('updated_at', { ascending: false });
+    }
+
+    const from = (filters.page - 1) * filters.pageSize;
+    const to = from + filters.pageSize - 1;
+    const { data: rows, error, count } = await query.range(from, to);
+    if (error) throw error;
+
+    const doctors = (rows ?? []) as Doctor[];
+    const doctorIds = doctors.map((d) => d.id);
+    if (doctorIds.length === 0) {
+      return {
+        items: [],
+        total: count ?? 0,
+        page: filters.page,
+        pageSize: filters.pageSize,
+        hasMore: false,
+      };
+    }
+
+    const [hospRes, pharmJoinRes, prodJoinRes, campJoinRes, hospJoinRes, visitsRes] = await Promise.all([
+      client.from('hospitals').select('id, name').eq('organization_id', orgId),
+      client
+        .from('doctor_pharmacies')
+        .select('doctor_id, pharmacy_id, pharmacies(name)')
+        .eq('organization_id', orgId)
+        .in('doctor_id', doctorIds),
+      client
+        .from('doctor_products')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .in('doctor_id', doctorIds),
+      client
+        .from('doctor_camps')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .in('doctor_id', doctorIds),
+      client
+        .from('doctor_hospitals')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .in('doctor_id', doctorIds),
+      client
+        .from('visits')
+        .select('doctor_id, visited_at')
+        .eq('organization_id', orgId)
+        .in('doctor_id', doctorIds)
+        .order('visited_at', { ascending: false }),
+    ]);
+
+    const hospMap = new Map<string, string>();
+    for (const h of hospRes.data ?? []) hospMap.set(h.id as string, h.name as string);
+
+    const pharmCount = new Map<string, number>();
+    const pharmNames = new Map<string, string[]>();
+    for (const row of pharmJoinRes.data ?? []) {
+      const did = row.doctor_id as string;
+      pharmCount.set(did, (pharmCount.get(did) ?? 0) + 1);
+      const p = row.pharmacies as unknown as { name?: string } | null;
+      if (p?.name) {
+        const list = pharmNames.get(did) ?? [];
+        list.push(p.name);
+        pharmNames.set(did, list);
+      }
+    }
+
+    const prodCount = new Map<string, number>();
+    for (const row of prodJoinRes.data ?? []) {
+      const did = row.doctor_id as string;
+      prodCount.set(did, (prodCount.get(did) ?? 0) + 1);
+    }
+
+    const campCount = new Map<string, number>();
+    for (const row of campJoinRes.data ?? []) {
+      const did = row.doctor_id as string;
+      campCount.set(did, (campCount.get(did) ?? 0) + 1);
+    }
+
+    const hospCount = new Map<string, number>();
+    for (const row of hospJoinRes.data ?? []) {
+      const did = row.doctor_id as string;
+      hospCount.set(did, (hospCount.get(did) ?? 0) + 1);
+    }
+
+    const lastVisit = new Map<string, string>();
+    for (const row of visitsRes.data ?? []) {
+      const did = row.doctor_id as string;
+      if (!lastVisit.has(did)) lastVisit.set(did, row.visited_at as string);
+    }
+
+    // Cache page doctors into IndexedDB for offline read fallback
+    const db = await getOfflineDb();
+    const tx = db.transaction('doctors', 'readwrite');
+    for (const d of doctors) {
+      void tx.store.put(d);
+    }
+    await tx.done;
+
+    const items: DoctorListItem[] = doctors.map((d) => ({
+      ...d,
+      primary_hospital_name: d.primary_hospital_id ? hospMap.get(d.primary_hospital_id) ?? null : null,
+      linked_pharmacy_count: pharmCount.get(d.id) ?? 0,
+      linked_pharmacy_names: pharmNames.get(d.id) ?? [],
+      linked_product_count: prodCount.get(d.id) ?? 0,
+      linked_camp_count: campCount.get(d.id) ?? 0,
+      linked_hospital_count: hospCount.get(d.id) ?? (d.primary_hospital_id ? 1 : 0),
+      last_visit_at: lastVisit.get(d.id) ?? null,
+    }));
+
+    const total = count ?? 0;
+    return {
+      items,
+      total,
+      page: filters.page,
+      pageSize: filters.pageSize,
+      hasMore: from + items.length < total,
+    };
+  }
+
+  async listAllDoctorsSlim(orgId: string) {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('doctors')
+      .select('id, name, specialty, city, area, phone, registration_number, clinic_name, is_active')
+      .eq('organization_id', orgId)
+      .is('archived_at', null)
+      .order('name', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as Pick<
+      Doctor,
+      'id' | 'name' | 'specialty' | 'city' | 'area' | 'phone' | 'registration_number' | 'clinic_name' | 'is_active'
+    >[];
+  }
+
+  async getDoctorDetail(orgId: string, doctorId: string): Promise<DoctorDetail | null> {
+    const client = getSupabaseClient();
+    const { data: doc, error } = await client
+      .from('doctors')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('id', doctorId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!doc) return null;
+
+    const [hospRes, pharmRes, prodRes, campRes, visitRes] = await Promise.all([
+      client
+        .from('doctor_hospitals')
+        .select('hospitals(*)')
+        .eq('organization_id', orgId)
+        .eq('doctor_id', doctorId),
+      client
+        .from('doctor_pharmacies')
+        .select('pharmacies(*)')
+        .eq('organization_id', orgId)
+        .eq('doctor_id', doctorId),
+      client
+        .from('doctor_products')
+        .select('products(*)')
+        .eq('organization_id', orgId)
+        .eq('doctor_id', doctorId),
+      client
+        .from('doctor_camps')
+        .select('camps(*)')
+        .eq('organization_id', orgId)
+        .eq('doctor_id', doctorId),
+      client
+        .from('visits')
+        .select('*, visit_products(product_id, products(name))')
+        .eq('organization_id', orgId)
+        .eq('doctor_id', doctorId)
+        .order('visited_at', { ascending: false }),
+    ]);
+
+    const hospitals = ((hospRes.data ?? []) as unknown as { hospitals: Hospital | null }[])
+      .map((r) => r.hospitals)
+      .filter((h): h is Hospital => Boolean(h && !h.archived_at));
+
+    let primaryHospital: Hospital | null = null;
+    if (doc.primary_hospital_id) {
+      primaryHospital = hospitals.find((h) => h.id === doc.primary_hospital_id) ?? null;
+      if (!primaryHospital) {
+        const { data: ph } = await client
+          .from('hospitals')
+          .select('*')
+          .eq('id', doc.primary_hospital_id)
+          .maybeSingle();
+        if (ph) primaryHospital = ph as Hospital;
+      }
+    }
+
+    const pharmacies = ((pharmRes.data ?? []) as unknown as { pharmacies: Pharmacy | null }[])
+      .map((r) => r.pharmacies)
+      .filter((p): p is Pharmacy => Boolean(p && !p.archived_at));
+
+    const products = ((prodRes.data ?? []) as unknown as { products: Product | null }[])
+      .map((r) => r.products)
+      .filter((p): p is Product => Boolean(p && !p.archived_at));
+
+    const camps = ((campRes.data ?? []) as unknown as { camps: Camp | null }[])
+      .map((r) => r.camps)
+      .filter((c): c is Camp => Boolean(c && !c.archived_at));
+
+    const visits: VisitItem[] = (visitRes.data ?? []).map((v) => {
+      const vp = (v.visit_products ?? []) as unknown as {
+        product_id: string;
+        products?: { name?: string } | null;
+      }[];
+      return {
+        id: v.id as string,
+        organization_id: v.organization_id as string,
+        doctor_id: v.doctor_id as string,
+        visited_at: v.visited_at as string,
+        notes: (v.notes as string) ?? '',
+        follow_up_date: (v.follow_up_date as string | null) ?? null,
+        follow_up_status: v.follow_up_status as VisitItem['follow_up_status'],
+        product_ids: vp.map((item) => item.product_id),
+        product_names: vp.map((item) => item.products?.name).filter((n): n is string => Boolean(n)),
+        created_at: v.created_at as string,
+        updated_at: v.updated_at as string,
+      };
+    });
+
+    return {
+      ...(doc as Doctor),
+      primary_hospital: primaryHospital,
+      hospitals,
+      pharmacies,
+      products,
+      camps,
+      visits,
+    };
+  }
+
+  private async syncDoctorJoins(orgId: string, doctorId: string, input: DoctorInput) {
+    const client = getSupabaseClient();
+    const ops: Promise<unknown>[] = [];
+
+    if (input.pharmacy_ids !== undefined) {
+      ops.push(
+        (async () => {
+          await client.from('doctor_pharmacies').delete().eq('doctor_id', doctorId).eq('organization_id', orgId);
+          if (input.pharmacy_ids!.length > 0) {
+            const { error } = await client.from('doctor_pharmacies').insert(
+              input.pharmacy_ids!.map((pharmacy_id) => ({
+                organization_id: orgId,
+                doctor_id: doctorId,
+                pharmacy_id,
+              }))
+            );
+            if (error) throw error;
+          }
+        })()
+      );
+    }
+
+    if (input.hospital_ids !== undefined || input.primary_hospital_id !== undefined) {
+      const mergedHospitalIds = Array.from(
+        new Set([
+          ...(input.hospital_ids ?? []),
+          ...(input.primary_hospital_id ? [input.primary_hospital_id] : []),
+        ])
+      );
+      ops.push(
+        (async () => {
+          await client.from('doctor_hospitals').delete().eq('doctor_id', doctorId).eq('organization_id', orgId);
+          if (mergedHospitalIds.length > 0) {
+            const { error } = await client.from('doctor_hospitals').insert(
+              mergedHospitalIds.map((hospital_id) => ({
+                organization_id: orgId,
+                doctor_id: doctorId,
+                hospital_id,
+                is_primary: hospital_id === input.primary_hospital_id,
+              }))
+            );
+            if (error) throw error;
+          }
+        })()
+      );
+    }
+
+    if (input.product_ids !== undefined) {
+      ops.push(
+        (async () => {
+          await client.from('doctor_products').delete().eq('doctor_id', doctorId).eq('organization_id', orgId);
+          if (input.product_ids!.length > 0) {
+            const { error } = await client.from('doctor_products').insert(
+              input.product_ids!.map((product_id) => ({
+                organization_id: orgId,
+                doctor_id: doctorId,
+                product_id,
+              }))
+            );
+            if (error) throw error;
+          }
+        })()
+      );
+    }
+
+    if (input.camp_ids !== undefined) {
+      ops.push(
+        (async () => {
+          await client.from('doctor_camps').delete().eq('doctor_id', doctorId).eq('organization_id', orgId);
+          if (input.camp_ids!.length > 0) {
+            const { error } = await client.from('doctor_camps').insert(
+              input.camp_ids!.map((camp_id) => ({
+                organization_id: orgId,
+                doctor_id: doctorId,
+                camp_id,
+              }))
+            );
+            if (error) throw error;
+          }
+        })()
+      );
+    }
+
+    await Promise.all(ops);
+  }
+
+  async createDoctor(orgId: string, input: DoctorInput): Promise<Doctor> {
+    const mutationId = input.client_mutation_id ?? createUuid();
+    try {
+      const client = getSupabaseClient();
+      const { data, error } = await client
+        .from('doctors')
+        .upsert(
+          {
+            organization_id: orgId,
+            name: input.name,
+            specialty: input.specialty ?? null,
+            qualification: input.qualification ?? null,
+            registration_number: input.registration_number ?? null,
+            phone: input.phone ?? null,
+            alternate_phone: input.alternate_phone ?? null,
+            email: input.email ?? null,
+            clinic_name: input.clinic_name ?? null,
+            primary_hospital_id: input.primary_hospital_id ?? null,
+            address: input.address ?? null,
+            area: input.area ?? null,
+            city: input.city ?? null,
+            district: input.district ?? null,
+            state: input.state ?? null,
+            pin_code: input.pin_code ?? null,
+            notes: input.notes ?? null,
+            is_active: input.is_active,
+            client_mutation_id: mutationId,
+          },
+          { onConflict: 'client_mutation_id' }
+        )
+        .select('*')
+        .single();
+      if (error) throw error;
+      const doctor = data as Doctor;
+      await this.syncDoctorJoins(orgId, doctor.id, input);
+      return doctor;
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        await enqueueSyncMutation({
+          id: mutationId,
+          entity: 'doctor',
+          action: 'create',
+          payload: { ...input, client_mutation_id: mutationId },
+          organizationId: orgId,
+        });
+        throw new Error('Offline: doctor saved to sync queue and will upload once connected.');
+      }
+      throw err;
+    }
+  }
+
+  async updateDoctor(orgId: string, doctorId: string, input: DoctorInput): Promise<Doctor> {
+    try {
+      const client = getSupabaseClient();
+      const { data, error } = await client
+        .from('doctors')
+        .update({
+          name: input.name,
+          specialty: input.specialty ?? null,
+          qualification: input.qualification ?? null,
+          registration_number: input.registration_number ?? null,
+          phone: input.phone ?? null,
+          alternate_phone: input.alternate_phone ?? null,
+          email: input.email ?? null,
+          clinic_name: input.clinic_name ?? null,
+          primary_hospital_id: input.primary_hospital_id ?? null,
+          address: input.address ?? null,
+          area: input.area ?? null,
+          city: input.city ?? null,
+          district: input.district ?? null,
+          state: input.state ?? null,
+          pin_code: input.pin_code ?? null,
+          notes: input.notes ?? null,
+          is_active: input.is_active,
+        })
+        .eq('organization_id', orgId)
+        .eq('id', doctorId)
+        .select('*')
+        .single();
+      if (error) throw error;
+      const doctor = data as Doctor;
+      await this.syncDoctorJoins(orgId, doctor.id, input);
+      return doctor;
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        await enqueueSyncMutation({
+          id: createUuid(),
+          entity: 'doctor',
+          action: 'update',
+          recordId: doctorId,
+          payload: input,
+          organizationId: orgId,
+        });
+        throw new Error('Offline: update queued and will sync when back online.');
+      }
+      throw err;
+    }
+  }
+
+  async deleteDoctor(orgId: string, doctorId: string): Promise<void> {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('doctors')
+      .update({ archived_at: new Date().toISOString(), is_active: false })
+      .eq('organization_id', orgId)
+      .eq('id', doctorId);
+    if (error) throw error;
+  }
+
+  async linkDoctorEntities(
+    orgId: string,
+    doctorId: string,
+    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
+    entityId: string
+  ): Promise<void> {
+    const client = getSupabaseClient();
+    const tableMap = {
+      pharmacy: { table: 'doctor_pharmacies', col: 'pharmacy_id' },
+      hospital: { table: 'doctor_hospitals', col: 'hospital_id' },
+      product: { table: 'doctor_products', col: 'product_id' },
+      camp: { table: 'doctor_camps', col: 'camp_id' },
+    } as const;
+    const cfg = tableMap[type];
+    const { error } = await client.from(cfg.table).upsert(
+      { organization_id: orgId, doctor_id: doctorId, [cfg.col]: entityId },
+      { onConflict: `doctor_id,${cfg.col}` }
+    );
+    if (error) throw error;
+  }
+
+  async unlinkDoctorEntities(
+    orgId: string,
+    doctorId: string,
+    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
+    entityId: string
+  ): Promise<void> {
+    const client = getSupabaseClient();
+    const tableMap = {
+      pharmacy: { table: 'doctor_pharmacies', col: 'pharmacy_id' },
+      hospital: { table: 'doctor_hospitals', col: 'hospital_id' },
+      product: { table: 'doctor_products', col: 'product_id' },
+      camp: { table: 'doctor_camps', col: 'camp_id' },
+    } as const;
+    const cfg = tableMap[type];
+    const { error } = await client
+      .from(cfg.table)
+      .delete()
+      .eq('organization_id', orgId)
+      .eq('doctor_id', doctorId)
+      .eq(cfg.col, entityId);
+    if (error) throw error;
+  }
+
+  // ---- Pharmacies ----
+  async listPharmacies(orgId: string, search?: string): Promise<Pharmacy[]> {
+    const client = getSupabaseClient();
+    let query = client
+      .from('pharmacies')
+      .select('*, doctor_pharmacies(count)')
+      .eq('organization_id', orgId)
+      .is('archived_at', null)
+      .order('name', { ascending: true });
+
+    if (search?.trim()) {
+      const term = escapePostgrestFilter(search);
+      if (term) {
+        query = query.or(`name.ilike.%${term}%,area.ilike.%${term}%,city.ilike.%${term}%,phone.ilike.%${term}%`);
+      }
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []).map((row) => {
+      const rel = row.doctor_pharmacies as unknown as { count: number }[] | undefined;
+      return {
+        ...(row as Pharmacy),
+        doctor_count: rel?.[0]?.count ?? 0,
+      };
+    });
+  }
+
+  async getPharmacyDoctors(orgId: string, pharmacyId: string): Promise<Doctor[]> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('doctor_pharmacies')
+      .select('doctors(*)')
+      .eq('organization_id', orgId)
+      .eq('pharmacy_id', pharmacyId);
+    if (error) throw error;
+    return ((data ?? []) as unknown as { doctors: Doctor | null }[])
+      .map((r) => r.doctors)
+      .filter((d): d is Doctor => Boolean(d && !d.archived_at));
+  }
+
+  async createPharmacy(orgId: string, input: PharmacyInput): Promise<Pharmacy> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('pharmacies')
+      .insert({
+        organization_id: orgId,
+        name: input.name,
+        contact_person: input.contact_person ?? null,
+        phone: input.phone ?? null,
+        alternate_phone: input.alternate_phone ?? null,
+        email: input.email ?? null,
+        address: input.address ?? null,
+        area: input.area ?? null,
+        city: input.city ?? null,
+        district: input.district ?? null,
+        state: input.state ?? null,
+        pin_code: input.pin_code ?? null,
+        notes: input.notes ?? null,
+        is_active: input.is_active,
+        client_mutation_id: input.client_mutation_id ?? createUuid(),
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids?.length) {
+      await client.from('doctor_pharmacies').insert(
+        input.doctor_ids.map((doctor_id) => ({
+          organization_id: orgId,
+          doctor_id,
+          pharmacy_id: data.id,
+        }))
+      );
+    }
+    return { ...(data as Pharmacy), doctor_count: input.doctor_ids?.length ?? 0 };
+  }
+
+  async updatePharmacy(orgId: string, pharmacyId: string, input: PharmacyInput): Promise<Pharmacy> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('pharmacies')
+      .update({
+        name: input.name,
+        contact_person: input.contact_person ?? null,
+        phone: input.phone ?? null,
+        alternate_phone: input.alternate_phone ?? null,
+        email: input.email ?? null,
+        address: input.address ?? null,
+        area: input.area ?? null,
+        city: input.city ?? null,
+        district: input.district ?? null,
+        state: input.state ?? null,
+        pin_code: input.pin_code ?? null,
+        notes: input.notes ?? null,
+        is_active: input.is_active,
+      })
+      .eq('organization_id', orgId)
+      .eq('id', pharmacyId)
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids !== undefined) {
+      await client.from('doctor_pharmacies').delete().eq('organization_id', orgId).eq('pharmacy_id', pharmacyId);
+      if (input.doctor_ids.length > 0) {
+        await client.from('doctor_pharmacies').insert(
+          input.doctor_ids.map((doctor_id) => ({
+            organization_id: orgId,
+            doctor_id,
+            pharmacy_id: pharmacyId,
+          }))
+        );
+      }
+    }
+    return data as Pharmacy;
+  }
+
+  async deletePharmacy(orgId: string, pharmacyId: string): Promise<void> {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('pharmacies')
+      .update({ archived_at: new Date().toISOString(), is_active: false })
+      .eq('organization_id', orgId)
+      .eq('id', pharmacyId);
+    if (error) throw error;
+  }
+
+  // ---- Hospitals ----
+  async listHospitals(orgId: string, search?: string): Promise<Hospital[]> {
+    const client = getSupabaseClient();
+    let query = client
+      .from('hospitals')
+      .select('*, doctor_hospitals(count)')
+      .eq('organization_id', orgId)
+      .is('archived_at', null)
+      .order('name', { ascending: true });
+
+    if (search?.trim()) {
+      const term = escapePostgrestFilter(search);
+      if (term) {
+        query = query.or(`name.ilike.%${term}%,area.ilike.%${term}%,city.ilike.%${term}%,phone.ilike.%${term}%`);
+      }
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []).map((row) => {
+      const rel = row.doctor_hospitals as unknown as { count: number }[] | undefined;
+      return { ...(row as Hospital), doctor_count: rel?.[0]?.count ?? 0 };
+    });
+  }
+
+  async getHospitalDoctors(orgId: string, hospitalId: string): Promise<Doctor[]> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('doctor_hospitals')
+      .select('doctors(*)')
+      .eq('organization_id', orgId)
+      .eq('hospital_id', hospitalId);
+    if (error) throw error;
+    return ((data ?? []) as unknown as { doctors: Doctor | null }[])
+      .map((r) => r.doctors)
+      .filter((d): d is Doctor => Boolean(d && !d.archived_at));
+  }
+
+  async createHospital(orgId: string, input: HospitalInput): Promise<Hospital> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('hospitals')
+      .insert({
+        organization_id: orgId,
+        name: input.name,
+        phone: input.phone ?? null,
+        alternate_phone: input.alternate_phone ?? null,
+        email: input.email ?? null,
+        address: input.address ?? null,
+        area: input.area ?? null,
+        city: input.city ?? null,
+        district: input.district ?? null,
+        state: input.state ?? null,
+        pin_code: input.pin_code ?? null,
+        notes: input.notes ?? null,
+        is_active: input.is_active,
+        client_mutation_id: input.client_mutation_id ?? createUuid(),
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids?.length) {
+      await client.from('doctor_hospitals').insert(
+        input.doctor_ids.map((doctor_id) => ({
+          organization_id: orgId,
+          doctor_id,
+          hospital_id: data.id,
+        }))
+      );
+    }
+    return { ...(data as Hospital), doctor_count: input.doctor_ids?.length ?? 0 };
+  }
+
+  async updateHospital(orgId: string, hospitalId: string, input: HospitalInput): Promise<Hospital> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('hospitals')
+      .update({
+        name: input.name,
+        phone: input.phone ?? null,
+        alternate_phone: input.alternate_phone ?? null,
+        email: input.email ?? null,
+        address: input.address ?? null,
+        area: input.area ?? null,
+        city: input.city ?? null,
+        district: input.district ?? null,
+        state: input.state ?? null,
+        pin_code: input.pin_code ?? null,
+        notes: input.notes ?? null,
+        is_active: input.is_active,
+      })
+      .eq('organization_id', orgId)
+      .eq('id', hospitalId)
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids !== undefined) {
+      await client.from('doctor_hospitals').delete().eq('organization_id', orgId).eq('hospital_id', hospitalId);
+      if (input.doctor_ids.length > 0) {
+        await client.from('doctor_hospitals').insert(
+          input.doctor_ids.map((doctor_id) => ({
+            organization_id: orgId,
+            doctor_id,
+            hospital_id: hospitalId,
+          }))
+        );
+      }
+    }
+    return data as Hospital;
+  }
+
+  async deleteHospital(orgId: string, hospitalId: string): Promise<void> {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('hospitals')
+      .update({ archived_at: new Date().toISOString(), is_active: false })
+      .eq('organization_id', orgId)
+      .eq('id', hospitalId);
+    if (error) throw error;
+  }
+
+  // ---- Products ----
+  async listProducts(orgId: string, search?: string, includeArchived = true): Promise<Product[]> {
+    const client = getSupabaseClient();
+    let query = client
+      .from('products')
+      .select('*, doctor_products(count)')
+      .eq('organization_id', orgId)
+      .order('name', { ascending: true });
+
+    if (!includeArchived) query = query.is('archived_at', null);
+    if (search?.trim()) {
+      const term = escapePostgrestFilter(search);
+      if (term) {
+        query = query.or(`name.ilike.%${term}%,brand_name.ilike.%${term}%,category.ilike.%${term}%`);
+      }
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []).map((row) => {
+      const rel = row.doctor_products as unknown as { count: number }[] | undefined;
+      return { ...(row as Product), doctor_count: rel?.[0]?.count ?? 0 };
+    });
+  }
+
+  async getProductDoctors(orgId: string, productId: string): Promise<Doctor[]> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('doctor_products')
+      .select('doctors(*)')
+      .eq('organization_id', orgId)
+      .eq('product_id', productId);
+    if (error) throw error;
+    return ((data ?? []) as unknown as { doctors: Doctor | null }[])
+      .map((r) => r.doctors)
+      .filter((d): d is Doctor => Boolean(d && !d.archived_at));
+  }
+
+  async createProduct(orgId: string, input: ProductInput): Promise<Product> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('products')
+      .insert({
+        organization_id: orgId,
+        name: input.name,
+        brand_name: input.brand_name ?? null,
+        category: input.category ?? null,
+        description: input.description ?? null,
+        is_active: input.is_active,
+        client_mutation_id: input.client_mutation_id ?? createUuid(),
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids?.length) {
+      await client.from('doctor_products').insert(
+        input.doctor_ids.map((doctor_id) => ({
+          organization_id: orgId,
+          doctor_id,
+          product_id: data.id,
+        }))
+      );
+    }
+    return { ...(data as Product), doctor_count: input.doctor_ids?.length ?? 0 };
+  }
+
+  async updateProduct(orgId: string, productId: string, input: ProductInput): Promise<Product> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('products')
+      .update({
+        name: input.name,
+        brand_name: input.brand_name ?? null,
+        category: input.category ?? null,
+        description: input.description ?? null,
+        is_active: input.is_active,
+      })
+      .eq('organization_id', orgId)
+      .eq('id', productId)
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids !== undefined) {
+      await client.from('doctor_products').delete().eq('organization_id', orgId).eq('product_id', productId);
+      if (input.doctor_ids.length > 0) {
+        await client.from('doctor_products').insert(
+          input.doctor_ids.map((doctor_id) => ({
+            organization_id: orgId,
+            doctor_id,
+            product_id: productId,
+          }))
+        );
+      }
+    }
+    return data as Product;
+  }
+
+  async archiveProduct(orgId: string, productId: string, archived: boolean): Promise<Product> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('products')
+      .update({
+        archived_at: archived ? new Date().toISOString() : null,
+        is_active: !archived,
+      })
+      .eq('organization_id', orgId)
+      .eq('id', productId)
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data as Product;
+  }
+
+  // ---- Camps ----
+  async listCamps(orgId: string, search?: string, status?: string): Promise<Camp[]> {
+    const client = getSupabaseClient();
+    let query = client
+      .from('camps')
+      .select('*, doctor_camps(count)')
+      .eq('organization_id', orgId)
+      .is('archived_at', null)
+      .order('camp_date', { ascending: false, nullsFirst: false });
+
+    if (status && status !== 'all') query = query.eq('status', status);
+    if (search?.trim()) {
+      const term = escapePostgrestFilter(search);
+      if (term) {
+        query = query.or(`name.ilike.%${term}%,venue.ilike.%${term}%,city.ilike.%${term}%,area.ilike.%${term}%`);
+      }
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []).map((row) => {
+      const rel = row.doctor_camps as unknown as { count: number }[] | undefined;
+      return { ...(row as Camp), doctor_count: rel?.[0]?.count ?? 0 };
+    });
+  }
+
+  async getCampDoctors(orgId: string, campId: string): Promise<Doctor[]> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('doctor_camps')
+      .select('doctors(*)')
+      .eq('organization_id', orgId)
+      .eq('camp_id', campId);
+    if (error) throw error;
+    return ((data ?? []) as unknown as { doctors: Doctor | null }[])
+      .map((r) => r.doctors)
+      .filter((d): d is Doctor => Boolean(d && !d.archived_at));
+  }
+
+  async createCamp(orgId: string, input: CampInput): Promise<Camp> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('camps')
+      .insert({
+        organization_id: orgId,
+        name: input.name,
+        camp_date: input.camp_date ?? null,
+        venue: input.venue ?? null,
+        area: input.area ?? null,
+        city: input.city ?? null,
+        description: input.description ?? null,
+        status: input.status,
+        client_mutation_id: input.client_mutation_id ?? createUuid(),
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids?.length) {
+      await client.from('doctor_camps').insert(
+        input.doctor_ids.map((doctor_id) => ({
+          organization_id: orgId,
+          doctor_id,
+          camp_id: data.id,
+        }))
+      );
+    }
+    return { ...(data as Camp), doctor_count: input.doctor_ids?.length ?? 0 };
+  }
+
+  async updateCamp(orgId: string, campId: string, input: CampInput): Promise<Camp> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('camps')
+      .update({
+        name: input.name,
+        camp_date: input.camp_date ?? null,
+        venue: input.venue ?? null,
+        area: input.area ?? null,
+        city: input.city ?? null,
+        description: input.description ?? null,
+        status: input.status,
+      })
+      .eq('organization_id', orgId)
+      .eq('id', campId)
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (input.doctor_ids !== undefined) {
+      await client.from('doctor_camps').delete().eq('organization_id', orgId).eq('camp_id', campId);
+      if (input.doctor_ids.length > 0) {
+        await client.from('doctor_camps').insert(
+          input.doctor_ids.map((doctor_id) => ({
+            organization_id: orgId,
+            doctor_id,
+            camp_id: campId,
+          }))
+        );
+      }
+    }
+    return data as Camp;
+  }
+
+  async deleteCamp(orgId: string, campId: string): Promise<void> {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('camps')
+      .update({ archived_at: new Date().toISOString() })
+      .eq('organization_id', orgId)
+      .eq('id', campId);
+    if (error) throw error;
+  }
+
+  // ---- Visits ----
+  async listVisits(
+    orgId: string,
+    opts?: { search?: string; followUpStatus?: string; doctorId?: string }
+  ): Promise<VisitItem[]> {
+    const client = getSupabaseClient();
+    let query = client
+      .from('visits')
+      .select('*, doctors(name, specialty), visit_products(product_id, products(name))')
+      .eq('organization_id', orgId)
+      .order('visited_at', { ascending: false })
+      .limit(200);
+
+    if (opts?.doctorId) query = query.eq('doctor_id', opts.doctorId);
+    if (opts?.followUpStatus && opts.followUpStatus !== 'all') {
+      query = query.eq('follow_up_status', opts.followUpStatus);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const searchTerm = opts?.search?.trim().toLowerCase() ?? '';
+    return (data ?? [])
+      .map((v) => {
+        const doc = v.doctors as unknown as { name?: string; specialty?: string | null } | null;
+        const vp = (v.visit_products ?? []) as unknown as {
+          product_id: string;
+          products?: { name?: string } | null;
+        }[];
+        return {
+          id: v.id as string,
+          organization_id: v.organization_id as string,
+          doctor_id: v.doctor_id as string,
+          doctor_name: doc?.name ?? 'Unknown Doctor',
+          doctor_specialty: doc?.specialty ?? null,
+          visited_at: v.visited_at as string,
+          notes: (v.notes as string) ?? '',
+          follow_up_date: (v.follow_up_date as string | null) ?? null,
+          follow_up_status: v.follow_up_status as VisitItem['follow_up_status'],
+          product_ids: vp.map((item) => item.product_id),
+          product_names: vp.map((item) => item.products?.name).filter((n): n is string => Boolean(n)),
+          created_at: v.created_at as string,
+          updated_at: v.updated_at as string,
+        } satisfies VisitItem;
+      })
+      .filter((v) => {
+        if (!searchTerm) return true;
+        return (
+          v.doctor_name.toLowerCase().includes(searchTerm) ||
+          v.notes.toLowerCase().includes(searchTerm) ||
+          (v.product_names ?? []).some((n) => n.toLowerCase().includes(searchTerm))
+        );
+      });
+  }
+
+  async createVisit(orgId: string, input: VisitInput): Promise<VisitItem> {
+    const mutationId = input.client_mutation_id ?? createUuid();
+    try {
+      const client = getSupabaseClient();
+      const { data, error } = await client
+        .from('visits')
+        .upsert(
+          {
+            organization_id: orgId,
+            doctor_id: input.doctor_id,
+            visited_at: input.visited_at,
+            notes: input.notes,
+            follow_up_date: input.follow_up_date ?? null,
+            follow_up_status: input.follow_up_status,
+            client_mutation_id: mutationId,
+          },
+          { onConflict: 'client_mutation_id' }
+        )
+        .select('*, doctors(name, specialty)')
+        .single();
+      if (error) throw error;
+
+      if (input.product_ids?.length) {
+        await client.from('visit_products').insert(
+          input.product_ids.map((product_id) => ({
+            organization_id: orgId,
+            visit_id: data.id,
+            product_id,
+          }))
+        );
+      }
+
+      const doc = data.doctors as unknown as { name?: string; specialty?: string | null } | null;
+      return {
+        id: data.id as string,
+        organization_id: orgId,
+        doctor_id: data.doctor_id as string,
+        doctor_name: doc?.name ?? '',
+        doctor_specialty: doc?.specialty ?? null,
+        visited_at: data.visited_at as string,
+        notes: data.notes as string,
+        follow_up_date: data.follow_up_date as string | null,
+        follow_up_status: data.follow_up_status as VisitItem['follow_up_status'],
+        product_ids: input.product_ids ?? [],
+        created_at: data.created_at as string,
+        updated_at: data.updated_at as string,
+      };
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        await enqueueSyncMutation({
+          id: mutationId,
+          entity: 'visit',
+          action: 'create',
+          payload: { ...input, client_mutation_id: mutationId },
+          organizationId: orgId,
+        });
+        throw new Error('Offline: visit queued and will sync when internet returns.');
+      }
+      throw err;
+    }
+  }
+
+  async updateVisitFollowUp(orgId: string, visitId: string, status: VisitItem['follow_up_status']): Promise<void> {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('visits')
+      .update({ follow_up_status: status })
+      .eq('organization_id', orgId)
+      .eq('id', visitId);
+    if (error) throw error;
+  }
+
+  async deleteVisit(orgId: string, visitId: string): Promise<void> {
+    const client = getSupabaseClient();
+    const { error } = await client.from('visits').delete().eq('organization_id', orgId).eq('id', visitId);
+    if (error) throw error;
+  }
+
+  async recordImportBatch(
+    orgId: string,
+    batch: Omit<ImportBatchSummary, 'id' | 'created_at'>
+  ): Promise<ImportBatchSummary> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('import_batches')
+      .insert({
+        organization_id: orgId,
+        ...batch,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data as ImportBatchSummary;
+  }
+
+  async listImportBatches(orgId: string): Promise<ImportBatchSummary[]> {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('import_batches')
+      .select('*')
+      .eq('organization_id', orgId)
+      .order('created_at', { ascending: false })
+      .limit(25);
+    if (error) throw error;
+    return (data ?? []) as ImportBatchSummary[];
+  }
+}
