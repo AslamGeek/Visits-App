@@ -18,7 +18,6 @@ import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctor
 import { DoctorFiltersSheet } from './DoctorFiltersSheet';
 import { DoctorFormModal } from './DoctorFormModal';
 import { DoctorDetailView } from './DoctorDetailView';
-import { VisitFormModal } from '../visits/VisitFormModal';
 
 const DEFAULT_FILTERS: DoctorFilters = {
   search: '',
@@ -54,7 +53,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [addEditOpen, setAddEditOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState(false);
-  const [visitModalOpen, setVisitModalOpen] = useState(false);
 
   const orgId = activeOrg?.id ?? '';
 
@@ -200,7 +198,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             setEditingDetail(true);
             setAddEditOpen(true);
           }}
-          onRecordVisit={() => setVisitModalOpen(true)}
           onDeleted={() => {
             onSelectDoctorId(null);
             invalidateAll();
@@ -222,15 +219,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           camps={campsQuery.data ?? []}
           onSaved={() => invalidateAll()}
           onEntitiesUpdated={invalidateAll}
-        />
-
-        <VisitFormModal
-          open={visitModalOpen}
-          onClose={() => setVisitModalOpen(false)}
-          defaultDoctorId={doc.id}
-          doctors={[{ id: doc.id, name: doc.name, specialty: doc.specialty, city: doc.city, area: doc.area }]}
-          products={productsQuery.data ?? []}
-          onSaved={invalidateAll}
         />
       </>
     );

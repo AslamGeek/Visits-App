@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Building2,
-  CalendarPlus,
   ChevronDown,
   Clock,
   Edit3,
@@ -16,11 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Camp, DoctorDetail, Hospital, Pharmacy, Product } from '../../types/crm';
-import {
-  formatDateTime,
-  formatMapHref,
-  formatShortDate,
-} from '../../lib/utils/format';
+import { formatMapHref } from '../../lib/utils/format';
 import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
@@ -37,7 +32,6 @@ interface DoctorDetailViewProps {
   allCamps: Camp[];
   onBack: () => void;
   onEdit: () => void;
-  onRecordVisit: () => void;
   onDeleted: () => void;
   onRefresh: () => void;
   onOpenDirectory?: (section: 'pharmacies' | 'hospitals' | 'camps') => void;
@@ -50,7 +44,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   allHospitals,
   onBack,
   onEdit,
-  onRecordVisit,
   onDeleted,
   onRefresh,
   onOpenDirectory,
@@ -339,14 +332,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
         >
           <button
             type="button"
-            onClick={onRecordVisit}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
-          >
-            <CalendarPlus className="h-3.5 w-3.5" />
-            Record Visit
-          </button>
-          <button
-            type="button"
             onClick={() => {
               setNoteText(parsedMeta.cleanNotes);
               setNoteOpen(true);
@@ -550,63 +535,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
           </p>
         </section>
       )}
-
-      {/* Visit History */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Visit History
-            {doctor.visits.length > 0 && (
-              <span className="ml-1.5 tabular-nums text-xs font-normal text-slate-400">
-                ({doctor.visits.length})
-              </span>
-            )}
-          </h2>
-          <button
-            type="button"
-            onClick={onRecordVisit}
-            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50"
-          >
-            <CalendarPlus className="h-3.5 w-3.5" />
-            Record Visit
-          </button>
-        </div>
-
-        {doctor.visits.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-400">No visits logged yet.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-slate-100">
-            {doctor.visits.map((v) => (
-              <li key={v.id} className="space-y-1 py-3 first:pt-1 last:pb-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span className="font-mono tabular-nums text-slate-700">
-                    {formatDateTime(v.visited_at)}
-                  </span>
-                  {v.follow_up_date && (
-                    <span
-                      className={
-                        v.follow_up_status === 'completed'
-                          ? 'text-emerald-700'
-                          : v.follow_up_status === 'missed'
-                            ? 'text-rose-700'
-                            : 'text-amber-700'
-                      }
-                    >
-                      Follow-up {formatShortDate(v.follow_up_date)} · {v.follow_up_status}
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm leading-relaxed text-slate-800">{v.notes}</p>
-                {v.product_names && v.product_names.length > 0 && (
-                  <p className="text-xs text-slate-500">
-                    Discussed: {v.product_names.join(', ')}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
       {/* Secondary Details — tucked cleanly at the bottom */}
       {secondaryRows.length > 0 && (
