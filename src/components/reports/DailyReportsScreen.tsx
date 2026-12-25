@@ -275,10 +275,14 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const currentEntry: DailyScriptEntry = entriesByDate[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
 
   const [drafts, setDrafts] = useState<NumberDrafts>(() => draftsFromEntry(currentEntry));
+  const [draftWorkPlace, setDraftWorkPlace] = useState<string>(
+    () => currentEntry.workPlace || DEFAULT_WORK_PLACE
+  );
 
   useEffect(() => {
     const entry = entriesByDate[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
     setDrafts(draftsFromEntry(entry));
+    setDraftWorkPlace(entry.workPlace || DEFAULT_WORK_PLACE);
     setHistoryMonth(getMonthKey(selectedDate));
     // Intentionally sync drafts only when switching date or workspace
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -323,7 +327,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     updateEntry({ [field]: next });
   };
 
-  const selectedWorkPlace = currentEntry.workPlace || DEFAULT_WORK_PLACE;
+  const committedWorkPlace = currentEntry.workPlace || DEFAULT_WORK_PLACE;
 
   const totals = useMemo(
     () => computeDailyScriptTotals(selectedDate, entriesByDate),
@@ -331,13 +335,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   );
 
   const morningScript = useMemo(
-    () => formatMorningScript(selectedDate, selectedWorkPlace),
-    [selectedDate, selectedWorkPlace]
+    () => formatMorningScript(selectedDate, draftWorkPlace),
+    [selectedDate, draftWorkPlace]
   );
 
   const eveningScript = useMemo(
-    () => formatEveningScript(selectedDate, selectedWorkPlace, totals),
-    [selectedDate, selectedWorkPlace, totals]
+    () => formatEveningScript(selectedDate, committedWorkPlace, totals),
+    [selectedDate, committedWorkPlace, totals]
   );
 
   const isDefaultCamp = (camp: string) =>
@@ -414,6 +418,9 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     const text = tab === 'morning' ? morningScript : eveningScript;
     const ok = await copyTextToClipboard(text);
     if (ok) {
+      if (tab === 'morning') {
+        updateEntry({ workPlace: draftWorkPlace });
+      }
       triggerCopiedFeedback(tab);
       showToast(tab === 'morning' ? 'Morning report copied' : 'Evening report copied', {
         description: 'Ready to paste into WhatsApp.',
@@ -474,7 +481,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       </div>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Work Place">
         {campOptions.map((camp) => {
-          const active = selectedWorkPlace === camp;
+          const active = draftWorkPlace === camp;
           const isDefault = isDefaultCamp(camp);
           const cycle = cycleByCamp.get(camp.trim().toLowerCase());
           const dotClass = isDefault
@@ -514,7 +521,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
               type="button"
               role="radio"
               aria-checked={active}
-              onClick={() => updateEntry({ workPlace: camp })}
+              onClick={() => setDraftWorkPlace(camp)}
               className={`inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm font-medium transition-colors ${
                 active
                   ? 'border-blue-700 bg-blue-50 text-blue-800'
@@ -661,7 +668,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                       <button
                         key={item.camp}
                         type="button"
-                        onClick={() => updateEntry({ workPlace: item.camp })}
+                        onClick={() => setDraftWorkPlace(item.camp)}
                         className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
                           isOverdue
                             ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100/70'
