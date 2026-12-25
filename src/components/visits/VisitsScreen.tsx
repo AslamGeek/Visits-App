@@ -415,41 +415,31 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           </div>
         </section>
 
-        {/* Live Counts & Preview Panel */}
+        {/* Live Preview Panel */}
         <section className="flex flex-col space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6 lg:self-start">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-slate-50 px-3.5 py-3">
-              <p className="text-[11px] font-medium text-slate-500">Unique Doctors</p>
-              <p className="mt-0.5 font-display text-2xl font-semibold text-slate-900 tabular-nums">
-                {selectedDoctors.length}
-              </p>
-            </div>
-            <div className="rounded-xl bg-slate-50 px-3.5 py-3">
-              <p className="text-[11px] font-medium text-slate-500">Unique Pharmacies</p>
-              <p className="mt-0.5 font-display text-2xl font-semibold text-slate-900 tabular-nums">
-                {uniquePharmacies.length}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3 border-t border-slate-100 pt-3.5 text-sm">
+          <div className="space-y-4 text-sm">
             <div>
-              <p className="mb-1.5 text-xs font-medium text-slate-600">Selected Doctors</p>
+              <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
+                Doctors ({selectedDoctors.length})
+              </p>
               {selectedDoctors.length === 0 ? (
                 <p className="text-xs text-slate-400">No doctors selected yet.</p>
               ) : (
-                <ul className="space-y-1.5">
-                  {selectedDoctors.map((doc) => (
+                <ul className="divide-y divide-slate-100">
+                  {selectedDoctors.map((doc, idx) => (
                     <li
                       key={doc.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2"
+                      className="flex items-center justify-between gap-2 py-1.5"
                     >
                       <button
                         type="button"
                         onClick={() => onOpenDoctor(doc.id)}
-                        className="truncate text-left text-sm font-medium text-slate-900 hover:text-blue-700"
+                        className="flex min-w-0 items-baseline gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
                       >
-                        {doc.name}
+                        <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
+                          {idx + 1}.
+                        </span>
+                        <span className="truncate">{doc.name}</span>
                       </button>
                       <button
                         type="button"
@@ -465,20 +455,25 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               )}
             </div>
 
-            <div className="border-t border-slate-100 pt-3">
-              <p className="mb-1.5 text-xs font-medium text-slate-600">Linked Pharmacies</p>
+            <div className="border-t border-slate-100 pt-3.5">
+              <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
+                Pharmacies ({uniquePharmacies.length})
+              </p>
               {selectedDoctors.length === 0 ? (
                 <p className="text-xs text-slate-400">Select doctors to preview linked pharmacies.</p>
               ) : uniquePharmacies.length === 0 ? (
                 <p className="text-xs text-slate-400">No linked pharmacies for selected doctors.</p>
               ) : (
-                <ul className="space-y-1.5">
-                  {uniquePharmacies.map((p) => (
+                <ul className="divide-y divide-slate-100">
+                  {uniquePharmacies.map((p, idx) => (
                     <li
                       key={p.key}
-                      className="truncate rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-sm text-slate-800"
+                      className="flex items-baseline gap-2 py-1.5 text-sm text-slate-800"
                     >
-                      {p.name}
+                      <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
+                        {idx + 1}.
+                      </span>
+                      <span className="truncate">{p.name}</span>
                     </li>
                   ))}
                 </ul>
