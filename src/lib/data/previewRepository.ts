@@ -973,6 +973,44 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     return updated;
   }
 
+  async deleteProducts(orgId: string, productIds: string[]): Promise<void> {
+    const idSet = new Set(productIds);
+    if (idSet.size === 0) return;
+
+    const db = await this.ready();
+    const tx = db.transaction(['products', 'doctor_products', 'visits'], 'readwrite');
+
+    const prodStore = tx.objectStore('products');
+    for (const id of idSet) {
+      const existing = await prodStore.get(id);
+      if (existing && existing.organization_id === orgId) {
+        await prodStore.delete(id);
+      }
+    }
+
+    const joinStore = tx.objectStore('doctor_products');
+    const orgJoins = await joinStore.index('by-org').getAll(orgId);
+    for (const join of orgJoins) {
+      if (idSet.has(join.entity_id)) {
+        await joinStore.delete(join.key);
+      }
+    }
+
+    const visitStore = tx.objectStore('visits');
+    const orgVisits = await visitStore.index('by-org').getAll(orgId);
+    for (const visit of orgVisits) {
+      if (visit.product_ids.some((pid) => idSet.has(pid))) {
+        await visitStore.put({
+          ...visit,
+          product_ids: visit.product_ids.filter((pid) => !idSet.has(pid)),
+          updated_at: new Date().toISOString(),
+        });
+      }
+    }
+
+    await tx.done;
+  }
+
   // ---- Camps ----
   async listCamps(orgId: string, search?: string, status?: string): Promise<Camp[]> {
     const db = await this.ready();

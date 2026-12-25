@@ -50,6 +50,7 @@ export interface CrmRepository {
   createProduct(orgId: string, input: ProductInput): Promise<Product>;
   updateProduct(orgId: string, productId: string, input: ProductInput): Promise<Product>;
   archiveProduct(orgId: string, productId: string, archived: boolean): Promise<Product>;
+  deleteProducts(orgId: string, productIds: string[]): Promise<void>;
 
   // Camps
   listCamps(orgId: string, search?: string, status?: string): Promise<Camp[]>;

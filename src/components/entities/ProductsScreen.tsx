@@ -2,7 +2,19 @@ import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Archive, ChevronRight, Edit3, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
+import {
+  Archive,
+  CheckSquare,
+  ChevronRight,
+  Edit3,
+  Plus,
+  RotateCcw,
+  Search,
+  Square,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import type { Doctor, Product, ProductInput } from '../../types/crm';
 import { productSchema, type ProductFormValues } from '../../lib/validation';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +22,7 @@ import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 const inputClass =
   'mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15';
@@ -29,6 +42,11 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
   const [editing, setEditing] = useState<Product | null>(null);
   const [viewing, setViewing] = useState<Product | null>(null);
   const [viewingDoctors, setViewingDoctors] = useState<Doctor[]>([]);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null);
+  const [deleteTargetLabel, setDeleteTargetLabel] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ['products', orgId, debounced, showArchived],
@@ -49,6 +67,7 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
     void queryClient.invalidateQueries({ queryKey: ['products', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
+    void queryClient.invalidateQueries({ queryKey: ['visits', orgId] });
   };
 
   const openCreate = () => {
@@ -101,6 +120,80 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
   };
 
   const items = listQuery.data ?? [];
+  const visibleIds = items.map((p) => p.id);
+  const selectedVisibleCount = visibleIds.filter((id) => selectedIds.has(id)).length;
+  const allVisibleSelected = items.length > 0 && selectedVisibleCount === items.length;
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const id of visibleIds) next.delete(id);
+      } else {
+        for (const id of visibleIds) next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  };
+
+  const requestSingleDelete = (p: Product) => {
+    setDeleteTargetIds([p.id]);
+    setDeleteTargetLabel(p.name);
+  };
+
+  const requestBulkDelete = () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setDeleteTargetIds(ids);
+    setDeleteTargetLabel(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!orgId || !deleteTargetIds || deleteTargetIds.length === 0) return;
+    setDeleteBusy(true);
+    try {
+      await repository.deleteProducts(orgId, deleteTargetIds);
+      const count = deleteTargetIds.length;
+      showToast(
+        count === 1 ? 'Product deleted' : `Deleted ${count} products`,
+        count === 1 && deleteTargetLabel
+          ? { description: deleteTargetLabel }
+          : { description: 'Removed permanently from catalog, doctors, and visits.' }
+      );
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of deleteTargetIds) next.delete(id);
+        return next;
+      });
+      if (selectMode && count >= selectedIds.size) {
+        setSelectMode(false);
+      }
+      setDeleteTargetIds(null);
+      setDeleteTargetLabel(null);
+      refreshAll();
+    } catch (err) {
+      showToast('Could not delete products', {
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -136,17 +229,74 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowArchived((v) => !v)}
-          className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap ${
-            showArchived ? 'border-blue-700 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <Archive className="h-4 w-4" />
-          {showArchived ? 'Showing archived' : 'Include archived'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowArchived((v) => !v)}
+            className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap sm:flex-initial ${
+              showArchived ? 'border-blue-700 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Archive className="h-4 w-4" />
+            {showArchived ? 'Showing archived' : 'Include archived'}
+          </button>
+
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap ${
+                selectMode
+                  ? 'border-blue-700 bg-blue-50 text-blue-800'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <CheckSquare className="h-4 w-4" />
+              {selectMode ? 'Done' : 'Select'}
+            </button>
+          )}
+        </div>
       </div>
+
+      {selectMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              className="inline-flex min-h-[34px] items-center gap-2 text-xs font-semibold text-slate-800 hover:text-slate-950"
+            >
+              {allVisibleSelected ? (
+                <CheckSquare className="h-4 w-4 text-blue-700" />
+              ) : (
+                <Square className="h-4 w-4 text-slate-400" />
+              )}
+              {allVisibleSelected ? 'Deselect all' : `Select all (${items.length})`}
+            </button>
+            <span className="text-xs text-slate-600 tabular-nums">
+              {selectedIds.size} selected
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exitSelectMode}
+              className="min-h-[34px] rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0}
+              onClick={requestBulkDelete}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-rose-700 px-3 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-50 whitespace-nowrap"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
+            </button>
+          </div>
+        </div>
+      )}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {listQuery.isLoading ? (
@@ -160,40 +310,77 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {items.map((p) => (
-              <li key={p.id} className="flex items-center gap-2 px-4 py-3 hover:bg-slate-50/80 md:px-5">
-                <button type="button" onClick={() => void openDetail(p)} className="min-w-0 flex-1 text-left">
-                  <div className="flex items-baseline gap-2">
-                    <p className="truncate text-sm font-semibold text-slate-900">{p.name}</p>
-                    {p.archived_at ? (
-                      <span className="text-xs font-medium text-amber-700">Archived</span>
-                    ) : !p.is_active ? (
-                      <span className="text-xs font-medium text-slate-500">Inactive</span>
-                    ) : null}
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-600">
-                    {[p.brand_name, p.category].filter(Boolean).join(' · ') || 'General'}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                    {p.doctor_count ?? 0} associated doctor{p.doctor_count === 1 ? '' : 's'}
-                  </p>
-                </button>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button type="button" onClick={() => void openEdit(p)} aria-label={`Edit ${p.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
-                    <Edit3 className="h-4 w-4" />
-                  </button>
+            {items.map((p) => {
+              const isSelected = selectedIds.has(p.id);
+              return (
+                <li
+                  key={p.id}
+                  className={`flex items-center gap-2 px-4 py-3 md:px-5 ${
+                    selectMode && isSelected ? 'bg-blue-50/55' : 'hover:bg-slate-50/80'
+                  }`}
+                >
+                  {selectMode && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSelectId(p.id)}
+                      aria-label={isSelected ? `Deselect ${p.name}` : `Select ${p.name}`}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="h-4.5 w-4.5 text-blue-700" />
+                      ) : (
+                        <Square className="h-4.5 w-4.5 text-slate-400" />
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => void toggleArchive(p)}
-                    aria-label={p.archived_at ? `Restore ${p.name}` : `Archive ${p.name}`}
-                    title={p.archived_at ? 'Restore product' : 'Archive product'}
-                    className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-amber-50 hover:text-amber-700"
+                    onClick={() => (selectMode ? toggleSelectId(p.id) : void openDetail(p))}
+                    className="min-w-0 flex-1 text-left"
                   >
-                    {p.archived_at ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                    <div className="flex items-baseline gap-2">
+                      <p className="truncate text-sm font-semibold text-slate-900">{p.name}</p>
+                      {p.archived_at ? (
+                        <span className="text-xs font-medium text-amber-700">Archived</span>
+                      ) : !p.is_active ? (
+                        <span className="text-xs font-medium text-slate-500">Inactive</span>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-slate-600">
+                      {[p.brand_name, p.category].filter(Boolean).join(' · ') || 'General'}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                      {p.doctor_count ?? 0} associated doctor{p.doctor_count === 1 ? '' : 's'}
+                    </p>
                   </button>
-                </div>
-              </li>
-            ))}
+                  {!selectMode && (
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button type="button" onClick={() => void openEdit(p)} aria-label={`Edit ${p.name}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void toggleArchive(p)}
+                        aria-label={p.archived_at ? `Restore ${p.name}` : `Archive ${p.name}`}
+                        title={p.archived_at ? 'Restore product' : 'Archive product'}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-amber-50 hover:text-amber-700"
+                      >
+                        {p.archived_at ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => requestSingleDelete(p)}
+                        aria-label={`Delete ${p.name}`}
+                        title="Delete product"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -298,6 +485,29 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetIds && deleteTargetIds.length > 0)}
+        onClose={() => {
+          if (!deleteBusy) {
+            setDeleteTargetIds(null);
+            setDeleteTargetLabel(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmDelete()}
+        title={
+          deleteTargetIds && deleteTargetIds.length === 1
+            ? `Permanently delete ${deleteTargetLabel ?? 'product'}?`
+            : `Permanently delete ${deleteTargetIds?.length ?? 0} products?`
+        }
+        description="This cannot be undone. These products will be permanently removed from your catalog and unlinked from associated doctors and visits."
+        confirmLabel={
+          deleteTargetIds && deleteTargetIds.length > 1
+            ? `Delete ${deleteTargetIds.length} products`
+            : 'Delete product'
+        }
+        isBusy={deleteBusy}
+      />
     </div>
   );
 };

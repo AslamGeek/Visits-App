@@ -1206,6 +1206,23 @@ export class SupabaseRepository implements CrmRepository {
     return data as Product;
   }
 
+  async deleteProducts(orgId: string, productIds: string[]): Promise<void> {
+    const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return;
+
+    const client = getSupabaseClient();
+    const CHUNK_SIZE = 100;
+    for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+      const { error } = await client
+        .from('products')
+        .delete()
+        .eq('organization_id', orgId)
+        .in('id', chunk);
+      if (error) throw error;
+    }
+  }
+
   // ---- Camps ----
   async listCamps(orgId: string, search?: string, status?: string): Promise<Camp[]> {
     const client = getSupabaseClient();
