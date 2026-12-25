@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,6 +22,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const orgId = activeOrg?.id ?? '';
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 250);
@@ -139,6 +140,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
+          ref={searchInputRef}
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -146,7 +148,16 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
           className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
         />
         {search && (
-          <button type="button" onClick={() => setSearch('')} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setSearch('');
+              searchInputRef.current?.focus();
+            }}
+            aria-label="Clear search"
+            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400"
+          >
             <X className="h-4 w-4" />
           </button>
         )}

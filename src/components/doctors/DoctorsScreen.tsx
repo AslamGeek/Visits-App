@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -53,6 +53,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const queryClient = useQueryClient();
 
   const [filters, setFilters] = useState<DoctorFilters>(DEFAULT_FILTERS);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState('');
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -356,6 +357,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 sm:left-3 sm:h-4 sm:w-4" />
           <input
+            ref={searchInputRef}
             type="search"
             value={searchInput}
             onChange={(e) => {
@@ -369,7 +371,12 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           {searchInput && (
             <button
               type="button"
-              onClick={() => setSearchInput('')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setSearchInput('');
+                setFilters((f) => ({ ...f, page: 1 }));
+                searchInputRef.current?.focus();
+              }}
               aria-label="Clear search"
               className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
