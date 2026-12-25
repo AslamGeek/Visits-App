@@ -97,6 +97,20 @@ function parseNonNegativeNumber(value: string): number {
   return num;
 }
 
+function normalizeEntry(entry?: Partial<DailyScriptEntry>): DailyScriptEntry {
+  const nonNeg = (v: unknown, fallback: number): number => {
+    const n = Number(v);
+    return typeof v === 'number' && Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  return {
+    workPlace: typeof entry?.workPlace === 'string' && entry.workPlace.trim() ? entry.workPlace : DEFAULT_WORK_PLACE,
+    doctorsVisited: nonNeg(entry?.doctorsVisited, EMPTY_SCRIPT_ENTRY.doctorsVisited),
+    chemistsVisited: nonNeg(entry?.chemistsVisited, EMPTY_SCRIPT_ENTRY.chemistsVisited),
+    weekNewConversions: nonNeg(entry?.weekNewConversions, 0),
+    todayPob: nonNeg(entry?.todayPob, 0),
+  };
+}
+
 interface NumberDrafts {
   doctorsVisited: string;
   chemistsVisited: string;
@@ -105,11 +119,12 @@ interface NumberDrafts {
 }
 
 function draftsFromEntry(entry: DailyScriptEntry): NumberDrafts {
+  const normalized = normalizeEntry(entry);
   return {
-    doctorsVisited: String(entry.doctorsVisited ?? EMPTY_SCRIPT_ENTRY.doctorsVisited),
-    chemistsVisited: String(entry.chemistsVisited ?? EMPTY_SCRIPT_ENTRY.chemistsVisited),
-    weekNewConversions: String(entry.weekNewConversions ?? 0),
-    todayPob: String(entry.todayPob ?? 0),
+    doctorsVisited: String(normalized.doctorsVisited),
+    chemistsVisited: String(normalized.chemistsVisited),
+    weekNewConversions: String(normalized.weekNewConversions),
+    todayPob: String(normalized.todayPob),
   };
 }
 
@@ -266,21 +281,25 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyScriptEntry>>(() =>
     loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId))
   );
+  const loadedOrgIdRef = useRef(orgId);
 
-  // Reload stored entries whenever the active workspace changes
-  useEffect(() => {
-    setEntriesByDate(loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId)));
-  }, [orgId]);
-
-  const currentEntry: DailyScriptEntry = entriesByDate[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
+  const currentEntry: DailyScriptEntry = normalizeEntry(entriesByDate[selectedDate]);
+  const hasSavedCurrentEntry = Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate);
 
   const [drafts, setDrafts] = useState<NumberDrafts>(() => draftsFromEntry(currentEntry));
   const [draftWorkPlace, setDraftWorkPlace] = useState<string>(
     () => currentEntry.workPlace || DEFAULT_WORK_PLACE
   );
 
+  // Sync workspace reload and selected-date drafts atomically to avoid stale reads
   useEffect(() => {
-    const entry = entriesByDate[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
+    let sourceEntries = entriesByDate;
+    if (loadedOrgIdRef.current !== orgId) {
+      loadedOrgIdRef.current = orgId;
+      sourceEntries = loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId));
+      setEntriesByDate(sourceEntries);
+    }
+    const entry = normalizeEntry(sourceEntries[selectedDate]);
     setDrafts(draftsFromEntry(entry));
     setDraftWorkPlace(entry.workPlace || DEFAULT_WORK_PLACE);
     setHistoryMonth(getMonthKey(selectedDate));
@@ -293,7 +312,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const updateEntry = (patch: Partial<DailyScriptEntry>) => {
     if (isSunday) return;
     setEntriesByDate((prev) => {
-      const existing = prev[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
+      const existing = normalizeEntry(prev[selectedDate]);
       const next: Record<string, DailyScriptEntry> = {
         ...prev,
         [selectedDate]: { ...existing, ...patch },
@@ -303,13 +322,33 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     });
   };
 
+  const handleResetDay = () => {
+    setEntriesByDate((prev) => {
+      if (!Object.prototype.hasOwnProperty.call(prev, selectedDate)) return prev;
+      const next = { ...prev };
+      delete next[selectedDate];
+      saveJsonMap(entriesStorageKey(orgId), next);
+      return next;
+    });
+    setDrafts(draftsFromEntry(EMPTY_SCRIPT_ENTRY));
+    setDraftWorkPlace(DEFAULT_WORK_PLACE);
+  };
+
   const handleNumberChange = (field: keyof NumberDrafts, raw: string) => {
     setDrafts((prev) => ({ ...prev, [field]: raw }));
+    if (raw.trim() === '') return;
     updateEntry({ [field]: parseNonNegativeNumber(raw) });
   };
 
   const handleNumberBlur = (field: keyof NumberDrafts) => {
-    const parsed = parseNonNegativeNumber(drafts[field]);
+    const raw = drafts[field].trim();
+    const fallback =
+      field === 'doctorsVisited'
+        ? EMPTY_SCRIPT_ENTRY.doctorsVisited
+        : field === 'chemistsVisited'
+          ? EMPTY_SCRIPT_ENTRY.chemistsVisited
+          : 0;
+    const parsed = raw === '' ? fallback : parseNonNegativeNumber(raw);
     setDrafts((prev) => ({ ...prev, [field]: String(parsed) }));
     updateEntry({ [field]: parsed });
   };
@@ -713,7 +752,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           sundayNotice
         ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
-          <section className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-3.5 pt-4 sm:p-5 lg:col-span-6 lg:col-start-1 lg:row-start-1">
+          <section className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-3.5 pt-4 sm:p-5 lg:col-span-6 lg:self-start">
             <h2 className="sr-only sm:not-sr-only sm:mb-4 sm:text-sm sm:font-semibold sm:text-slate-900">
               Evening Entry
             </h2>
@@ -772,60 +811,32 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             </div>
           </section>
 
-          <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1">
+          <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-6">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 sm:px-5 sm:py-3">
               <h2 className="text-sm font-semibold text-slate-900">Evening Message</h2>
-              <button
-                type="button"
-                onClick={() => void handleCopy('evening')}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
-              >
-                {copiedTab === 'evening' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedTab === 'evening' ? 'Copied' : 'Copy'}
-              </button>
+              <div className="flex items-center gap-2.5">
+                {hasSavedCurrentEntry && (
+                  <button
+                    type="button"
+                    onClick={handleResetDay}
+                    className="text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap"
+                  >
+                    Reset day
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleCopy('evening')}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+                >
+                  {copiedTab === 'evening' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedTab === 'evening' ? 'Copied' : 'Copy'}
+                </button>
+              </div>
             </div>
             <pre className="flex-1 whitespace-pre-wrap break-words bg-slate-50/70 px-3.5 py-2.5 font-mono text-[12.5px] leading-[1.35] text-slate-900 sm:p-5 sm:text-sm sm:leading-relaxed">
               {eveningScript}
             </pre>
-          </section>
-
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6 lg:col-start-1 lg:row-start-2">
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">Cumulative Totals</h2>
-              <span className="text-xs text-slate-500 tabular-nums">as of {displayDate}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500">Cum Drs.</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums">
-                  {totals.cumDoctors}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500">Cum Chs.</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums">
-                  {totals.cumChemists}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500">Cum POB</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums">
-                  {totals.cumPob}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500">{totals.weekLabel} Wk Cum Conv.</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums">
-                  {totals.weekCumNewConversions}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2.5 sm:col-span-2">
-                <p className="text-[11px] font-medium text-slate-500">Total New Conversions</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums">
-                  {totals.totalNewConversions}
-                </p>
-              </div>
-            </div>
           </section>
         </div>
         ))}
