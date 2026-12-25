@@ -498,10 +498,10 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         </button>
       </div>
 
-      {/* Slim Inline Summary Strip (reacts dynamically to search & filters) */}
-      <section aria-label="Workspace summary" className="grid grid-cols-3 gap-1.5 sm:gap-3">
-        <div className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:h-10 sm:px-3.5">
-          <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
+      {/* Inline Summary Strip (reacts dynamically to search & filters) */}
+      <section aria-label="Workspace summary" className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="flex h-11 items-center justify-between gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 sm:px-3.5">
+          <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
             <span className="sm:hidden">Doctors</span>
             <span className="hidden sm:inline">{hasAnyFilter ? 'Matching Doctors' : 'Total Doctors'}</span>
           </p>
@@ -512,9 +512,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         <button
           type="button"
           onClick={() => onNavigateToSection?.('pharmacies')}
-          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-[border-color,background-color,transform] duration-150 hover:border-blue-200 active:scale-[0.97] sm:h-10 sm:px-3.5"
+          className="flex h-11 items-center justify-between gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-left transition-[border-color,background-color,transform] duration-150 hover:border-blue-200 active:scale-[0.97] sm:px-3.5"
         >
-          <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
+          <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
             <span className="sm:hidden">Pharmacies</span>
             <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Pharmacies' : 'Total Pharmacies'}</span>
           </p>
@@ -525,9 +525,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         <button
           type="button"
           onClick={() => onNavigateToSection?.('hospitals')}
-          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-[border-color,background-color,transform] duration-150 hover:border-blue-200 active:scale-[0.97] sm:h-10 sm:px-3.5"
+          className="flex h-11 items-center justify-between gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-left transition-[border-color,background-color,transform] duration-150 hover:border-blue-200 active:scale-[0.97] sm:px-3.5"
         >
-          <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
+          <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
             <span className="sm:hidden">Hospitals</span>
             <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Hospitals' : 'Total Hospitals'}</span>
           </p>

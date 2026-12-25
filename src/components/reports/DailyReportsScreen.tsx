@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -127,12 +127,23 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
 
   const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
   const [selectedDate, setSelectedDate] = useState(todayKey);
-  const [activeTab, setActiveTab] = useState<ReportTab>(() =>
-    new Date().getHours() < 12 ? 'morning' : 'evening'
-  );
+  const [activeTab, setActiveTab] = useState<ReportTab>('morning');
   const [visitModalOpen, setVisitModalOpen] = useState(false);
   const [copiedTab, setCopiedTab] = useState<ReportTab | null>(null);
   const [baselineOpen, setBaselineOpen] = useState(false);
+  const subTabsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      const el = subTabsRef.current;
+      if (!el) return;
+      const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 8);
+      if (top > 0) {
+        window.scrollTo({ top, behavior: 'auto' });
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
 
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyScriptEntry>>(() =>
     loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId))
@@ -362,59 +373,50 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <button
-            type="button"
-            onClick={() => void handleCopy(activeTab)}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap"
-          >
-            {copiedTab === activeTab ? (
-              <>
-                <Check className="h-4 w-4" />
-                Copied
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" />
-                Copy
-              </>
-            )}
-          </button>
-
-          {activeTab === 'log' && (
-            <>
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                disabled={report.rows.length === 0}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-45 whitespace-nowrap"
-              >
-                <Download className="h-3.5 w-3.5" />
-                CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Print
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisitModalOpen(true)}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Log Visit
-              </button>
-            </>
-          )}
-        </div>
+        {activeTab === 'log' && (
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={() => void handleCopy('log')}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+            >
+              {copiedTab === 'log' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedTab === 'log' ? 'Copied' : 'Copy'}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={report.rows.length === 0}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-45 whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Print
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisitModalOpen(true)}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Log Visit
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Tabs + Date Navigator */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+      <div
+        ref={subTabsRef}
+        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden"
+      >
         <div
           role="tablist"
           aria-label="Report type"
