@@ -589,15 +589,55 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
         </p>
       </div>
 
-      {/* Tabs + Date Navigator */}
+      {/* Date Navigator + Tabs */}
       <div
         ref={subTabsRef}
-        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden"
+        className="flex flex-col gap-3 print:hidden"
       >
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
+            aria-label="Previous day"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <input
+            type="date"
+            aria-label="Select report date"
+            value={selectedDate}
+            onChange={(e) => {
+              if (e.target.value) setSelectedDate(e.target.value);
+            }}
+            className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:w-[168px] sm:flex-none"
+          />
+
+          <button
+            type="button"
+            onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
+            aria-label="Next day"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+
+          {selectedDate !== todayKey && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(todayKey)}
+              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 whitespace-nowrap"
+            >
+              Today
+            </button>
+          )}
+        </div>
+
         <div
           role="tablist"
           aria-label="Report type"
-          className="inline-grid grid-cols-3 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-auto"
+          className="inline-grid grid-cols-3 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-fit"
         >
           <button
             type="button"
@@ -641,46 +681,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             <History className="h-3.5 w-3.5" />
             History
           </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
-            aria-label="Previous day"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-
-          <input
-            type="date"
-            aria-label="Select report date"
-            value={selectedDate}
-            onChange={(e) => {
-              if (e.target.value) setSelectedDate(e.target.value);
-            }}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:w-[168px] sm:flex-none"
-          />
-
-          <button
-            type="button"
-            onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
-            aria-label="Next day"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-
-          {selectedDate !== todayKey && (
-            <button
-              type="button"
-              onClick={() => setSelectedDate(todayKey)}
-              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 whitespace-nowrap"
-            >
-              Today
-            </button>
-          )}
         </div>
       </div>
 
