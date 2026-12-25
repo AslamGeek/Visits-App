@@ -668,18 +668,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   </div>
-
-                  {meta.callSchedule && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectDoctorId(doc.id)}
-                      className={`mt-auto flex items-center border-t px-4 py-2 text-left text-[11px] font-medium text-slate-700 ${
-                        isRx ? 'border-blue-200/80' : 'border-slate-100'
-                      }`}
-                    >
-                      <span className="whitespace-nowrap">{meta.callSchedule}</span>
-                    </button>
-                  )}
                 </li>
               );
             })}

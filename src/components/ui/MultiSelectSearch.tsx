@@ -87,7 +87,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
     );
   }, [options, query]);
 
-  const toggle = (id: string) => {
+  const toggle = (id: string, clearQuery = false) => {
     if (single) {
       if (selectedSet.has(id)) {
         onChange([]);
@@ -95,6 +95,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
         onChange([id]);
         setOpen(false);
       }
+      if (clearQuery) setQuery('');
       return;
     }
     if (selectedSet.has(id)) {
@@ -102,6 +103,14 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
     } else {
       onChange([...selectedIds, id]);
     }
+    if (clearQuery) setQuery('');
+  };
+
+  const handleQuickCreate = () => {
+    if (!onQuickCreate) return;
+    const initial = query.trim();
+    setQuery('');
+    onQuickCreate(initial);
   };
 
   return (
@@ -115,7 +124,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
           {onQuickCreate && (
             <button
               type="button"
-              onClick={() => onQuickCreate(query.trim())}
+              onClick={handleQuickCreate}
               className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -179,7 +188,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
               <button
                 type="button"
                 aria-label={quickCreateAriaLabel ?? quickCreateLabel}
-                onClick={() => onQuickCreate(query.trim())}
+                onClick={handleQuickCreate}
                 className="inline-flex min-h-[30px] items-center gap-0.5 rounded-md px-2 text-xs font-medium text-blue-700 hover:bg-blue-50 whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -208,7 +217,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onQuickCreate(query.trim());
+                      handleQuickCreate();
                       setOpen(false);
                     }}
                     className="mt-2 inline-flex items-center gap-1 rounded-md bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
@@ -225,7 +234,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => toggle(opt.id)}
+                    onClick={() => toggle(opt.id, true)}
                     className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
                       active ? 'bg-blue-50 text-blue-900' : 'text-slate-700 hover:bg-slate-50'
                     }`}
