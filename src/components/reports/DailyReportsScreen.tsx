@@ -287,8 +287,8 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   );
 
   const campCycleItems = useMemo(
-    () => buildCampCycleStatus(PRESET_CAMP_NAMES, selectedDate, entriesByDate),
-    [selectedDate, entriesByDate]
+    () => buildCampCycleStatus(PRESET_CAMP_NAMES, todayKey, entriesByDate),
+    [todayKey, entriesByDate]
   );
 
   const monthRecords = useMemo(
@@ -337,6 +337,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     }
   };
 
+  const todayDisplayDate = useMemo(() => formatReportDisplayDate(todayKey), [todayKey]);
   const displayDate = useMemo(() => formatReportDisplayDate(selectedDate), [selectedDate]);
   const weekdayLabel = useMemo(() => {
     const [y, m, d] = selectedDate.split('-').map(Number);
@@ -694,7 +695,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
               <h2 className="text-sm font-semibold text-slate-900">Camp Visit Tracker</h2>
-              <span className="text-xs text-slate-500">{CAMP_CYCLE_DAYS}-day cycle · as of {displayDate}</span>
+              <span className="text-xs text-slate-500">{CAMP_CYCLE_DAYS}-day cycle · as of {todayDisplayDate}</span>
             </div>
             <ul className="divide-y divide-slate-100">
               {campCycleItems.map((item) => {

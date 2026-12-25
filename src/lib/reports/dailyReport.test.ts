@@ -244,6 +244,19 @@ test('14-day camp cycle tracker computes cross-month elapsed days and statuses',
   assert.equal(decRecords.length, 2);
   assert.equal(decRecords[0].dateKey, '2026-12-10');
   assert.equal(decRecords[1].dateKey, '2026-12-06');
+
+  const todayCheck = buildCampCycleStatus(
+    ['Proddatur'],
+    '2026-12-25',
+    {
+      '2026-12-17': { workPlace: 'Proddatur', doctorsVisited: 5, chemistsVisited: 2, weekNewConversions: 0, todayPob: 0 },
+      '2026-12-28': { workPlace: 'Proddatur', doctorsVisited: 1, chemistsVisited: 1, weekNewConversions: 0, todayPob: 0 },
+    }
+  );
+  assert.equal(todayCheck[0].lastDateKey, '2026-12-17');
+  assert.equal(todayCheck[0].daysSince, 8);
+  assert.equal(todayCheck[0].daysRemaining, 6);
+  assert.equal(todayCheck[0].state, 'ok');
 });
 
 
