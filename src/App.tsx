@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { hydrateQueryCache, startQueryCachePersistence } from './lib/offline/queryCache';
 import type { AppSection } from './types/crm';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -18,8 +19,9 @@ import { DailyReportsScreen } from './components/reports/DailyReportsScreen';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 3 * 60_000,
-      gcTime: 15 * 60_000,
+      staleTime: 5 * 60_000,
+      gcTime: 24 * 60 * 60_000,
+      networkMode: 'offlineFirst',
       retry: 1,
       refetchOnWindowFocus: false,
     },
@@ -106,12 +108,39 @@ const WorkspaceApp: React.FC = () => {
 };
 
 export default function App() {
+  const [cacheReady, setCacheReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let stopPersistence: (() => void) | null = null;
+
+    void hydrateQueryCache(queryClient).finally(() => {
+      if (!active) return;
+      setCacheReady(true);
+      stopPersistence = startQueryCachePersistence(queryClient);
+    });
+
+    return () => {
+      active = false;
+      stopPersistence?.();
+    };
+  }, []);
+
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <AuthProvider>
-            <WorkspaceApp />
+            {cacheReady ? (
+              <WorkspaceApp />
+            ) : (
+              <div className="flex min-h-screen items-center justify-center bg-[#F7F9FC]">
+                <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
+                  <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
+                  Loading CuraField...
+                </div>
+              </div>
+            )}
           </AuthProvider>
         </ToastProvider>
       </QueryClientProvider>

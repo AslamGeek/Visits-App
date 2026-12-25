@@ -1,10 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Organization, UserProfile } from '../types/crm';
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
 import type { CrmRepository } from '../lib/data/repository';
 import { SupabaseRepository } from '../lib/data/supabaseRepository';
 import { PREVIEW_ORG_ID, PreviewIndexedDbRepository } from '../lib/data/previewRepository';
 import { listSyncQueue } from '../lib/offline/db';
+import { clearPersistedQueryCache } from '../lib/offline/queryCache';
 import { replaySyncQueue } from '../lib/data/syncEngine';
 
 interface AuthContextValue {
@@ -45,6 +47,7 @@ const PREVIEW_ORG: Organization = {
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const queryClient = useQueryClient();
   const supabaseRepo = useMemo(() => new SupabaseRepository(), []);
   const previewRepo = useMemo(() => new PreviewIndexedDbRepository(), []);
 
@@ -214,11 +217,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await supabase.auth.signOut();
     }
     window.sessionStorage.removeItem('curafield_preview_session');
+    queryClient.clear();
+    await clearPersistedQueryCache();
     setPreviewActive(false);
     setUser(null);
     setOrganizations([]);
     setActiveOrgId(null);
-  }, [previewActive]);
+  }, [previewActive, queryClient]);
 
   const createWorkspace = useCallback(async (name: string, territory?: string) => {
     if (mode === 'supabase') {
