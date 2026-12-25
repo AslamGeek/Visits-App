@@ -139,8 +139,8 @@ test('Morning and Evening scripts match exact required format and cumulative tot
     [
       'Good Morning Sir!',
       "Today's Daily Work Report",
-      'Name : Aslam K. S.',
       'Date : 25/12/2026',
+      'Name : Aslam K. S.',
       'HQ : Proddatur',
       'Work Place : Proddatur',
     ].join('\n')

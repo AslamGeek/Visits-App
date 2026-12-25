@@ -319,8 +319,8 @@ export function formatMorningScript(dateKey: string, workPlace: string): string 
   return [
     'Good Morning Sir!',
     "Today's Daily Work Report",
-    `Name : ${REPORT_REP_NAME}`,
     `Date : ${displayDate}`,
+    `Name : ${REPORT_REP_NAME}`,
     `HQ : ${REPORT_HQ}`,
     `Work Place : ${camp}`,
   ].join('\n');

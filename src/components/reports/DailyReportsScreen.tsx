@@ -494,14 +494,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
                 </option>
               ))}
             </FloatingSelect>
-            <FloatingInput
-              id="morning-date-display"
-              label="Date (DD/MM/YYYY)"
-              alwaysFloat
-              readOnly
-              value={displayDate}
-              className="opacity-90"
-            />
           </section>
 
           <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-7">
