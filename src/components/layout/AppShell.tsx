@@ -23,14 +23,14 @@ interface AppShellProps {
 
 const PRIMARY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'doctors', label: 'Doctors', icon: Stethoscope },
-  { id: 'visits', label: 'Visits', icon: ClipboardList },
+  { id: 'visits', label: 'DCR', icon: ClipboardList },
   { id: 'reports', label: 'Daily Reports', icon: BarChart3 },
   { id: 'products', label: 'Products', icon: Package },
 ];
 
 const MOBILE_BOTTOM_TABS: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'doctors', label: 'Doctors', icon: Stethoscope },
-  { id: 'visits', label: 'Visits', icon: ClipboardList },
+  { id: 'visits', label: 'DCR', icon: ClipboardList },
   { id: 'reports', label: 'Reports', icon: BarChart3 },
   { id: 'products', label: 'Products', icon: Package },
 ];
