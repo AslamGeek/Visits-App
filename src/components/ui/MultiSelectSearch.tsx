@@ -44,7 +44,42 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   useEffect(() => {
     if (!open) return;
 
-    const handleOutside = (e: Event) => {
+    let pointerActive = false;
+    let resetTimer: number | null = null;
+
+    const clearResetTimer = () => {
+      if (resetTimer !== null) {
+        window.clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+    };
+
+    const handlePointerDown = () => {
+      clearResetTimer();
+      pointerActive = true;
+    };
+
+    const handlePointerReset = () => {
+      clearResetTimer();
+      resetTimer = window.setTimeout(() => {
+        pointerActive = false;
+        resetTimer = null;
+      }, 80);
+    };
+
+    // Close on bubble-phase `click` (after the tapped control receives its own click)
+    // so collapsing the inline dropdown never shifts fields below out from under a finger.
+    const handleOutsideClick = (e: MouseEvent) => {
+      clearResetTimer();
+      pointerActive = false;
+      const target = e.target as Node | null;
+      if (containerRef.current && target && !containerRef.current.contains(target)) {
+        setOpen(false);
+      }
+    };
+
+    const handleFocusIn = (e: FocusEvent) => {
+      if (pointerActive) return;
       const target = e.target as Node | null;
       if (containerRef.current && target && !containerRef.current.contains(target)) {
         setOpen(false);
@@ -58,13 +93,20 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
       }
     };
 
-    document.addEventListener('pointerdown', handleOutside);
-    document.addEventListener('focusin', handleOutside);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('pointerup', handlePointerReset, true);
+    document.addEventListener('pointercancel', handlePointerReset, true);
+    document.addEventListener('click', handleOutsideClick);
+    document.addEventListener('focusin', handleFocusIn);
     document.addEventListener('keydown', handleEscape, true);
 
     return () => {
-      document.removeEventListener('pointerdown', handleOutside);
-      document.removeEventListener('focusin', handleOutside);
+      clearResetTimer();
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('pointerup', handlePointerReset, true);
+      document.removeEventListener('pointercancel', handlePointerReset, true);
+      document.removeEventListener('click', handleOutsideClick);
+      document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('keydown', handleEscape, true);
     };
   }, [open]);
