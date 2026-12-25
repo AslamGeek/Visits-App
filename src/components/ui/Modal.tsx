@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useBackButtonHandler } from '../../lib/utils/backStack';
 
 interface ModalProps {
   open: boolean;
@@ -62,9 +63,12 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
 
   const [rendered, setRendered] = useState(open);
   const [closing, setClosing] = useState(false);
+
+  useBackButtonHandler(open, () => onCloseRef.current());
 
   useEffect(() => {
     ensureResumeUnlockListener();
@@ -106,6 +110,57 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [open]);
 
+  // Auto-scroll focused form controls above the mobile keyboard (leaving room for dropdown suggestions)
+  useEffect(() => {
+    if (!open || !rendered) return;
+    const body = scrollBodyRef.current;
+    if (!body) return;
+
+    let timer: number | null = null;
+
+    const ensureFocusedVisible = () => {
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !body.contains(active)) return;
+      if (!/^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName)) return;
+
+      const bodyRect = body.getBoundingClientRect();
+      const elRect = active.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const visibleBottom = Math.min(bodyRect.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
+      const isMultiSelect = active.dataset.multiselectInput === 'true';
+      const bottomClearance = isMultiSelect ? 116 : 28;
+      const topClearance = 16;
+
+      if (elRect.bottom + bottomClearance > visibleBottom) {
+        const needed = elRect.bottom + bottomClearance - visibleBottom;
+        const maxSafeScroll = Math.max(0, elRect.top - bodyRect.top - topClearance);
+        const delta = Math.min(needed, maxSafeScroll);
+        if (delta > 4) {
+          body.scrollBy({ top: delta, behavior: 'smooth' });
+        }
+      } else if (elRect.top - topClearance < bodyRect.top) {
+        body.scrollBy({ top: elRect.top - topClearance - bodyRect.top, behavior: 'smooth' });
+      }
+    };
+
+    const scheduleCheck = (delay = 140) => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(ensureFocusedVisible, delay);
+    };
+
+    const handleFocusIn = () => scheduleCheck(160);
+    const handleViewportResize = () => scheduleCheck(60);
+
+    body.addEventListener('focusin', handleFocusIn);
+    window.visualViewport?.addEventListener('resize', handleViewportResize);
+
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      body.removeEventListener('focusin', handleFocusIn);
+      window.visualViewport?.removeEventListener('resize', handleViewportResize);
+    };
+  }, [open, rendered]);
+
   if (!rendered || typeof document === 'undefined') return null;
 
   return createPortal(
@@ -142,7 +197,12 @@ export const Modal: React.FC<ModalProps> = ({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 [touch-action:pan-y] md:px-6 md:py-5">{children}</div>
+        <div
+          ref={scrollBodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 [touch-action:pan-y] md:px-6 md:py-5"
+        >
+          {children}
+        </div>
         {footer && (
           <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3 pb-safe md:px-6 md:py-3.5">
             {footer}

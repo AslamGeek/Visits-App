@@ -54,11 +54,21 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleNavigate = (next: AppSection) => {
+    if (next === section) {
+      if (next === 'doctors' && selectedDoctorId) {
+        setSelectedDoctorId(null);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
     setSection(next);
     if (next !== 'doctors') {
       setSelectedDoctorId(null);
     }
   };
+
+  const hideMobileBottomNav = section === 'doctors' && Boolean(selectedDoctorId);
 
   const backToDoctors = (
     <div className="mb-3 flex justify-end">
@@ -74,7 +84,11 @@ const WorkspaceApp: React.FC = () => {
   );
 
   return (
-    <AppShell activeSection={section} onNavigate={handleNavigate}>
+    <AppShell
+      activeSection={section}
+      onNavigate={handleNavigate}
+      hideMobileBottomNav={hideMobileBottomNav}
+    >
       <div key={section} className="cf-page-in">
         {section === 'doctors' && (
           <DoctorsScreen

@@ -199,6 +199,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
           <input
             id={inputId}
             type="text"
+            data-multiselect-input="true"
             value={query}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}

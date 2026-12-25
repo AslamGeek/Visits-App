@@ -18,6 +18,7 @@ import { getEffectivePrescriberStatus, parseDoctorMeta, parseSpecialties } from 
 import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctors/doctorFilter';
 import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
 import { normalizeText, stripDoctorTitle } from '../../lib/utils/format';
+import { useBackButtonHandler } from '../../lib/utils/backStack';
 import { DoctorFiltersSheet } from './DoctorFiltersSheet';
 import { DoctorFormModal } from './DoctorFormModal';
 import { DoctorDetailView } from './DoctorDetailView';
@@ -56,6 +57,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const savedListScrollYRef = useRef<number | null>(null);
   const shouldRestoreScrollRef = useRef(false);
   const lastScrolledDoctorIdRef = useRef<string | null>(null);
+  const lastOpenedDoctorIdRef = useRef<string | null>(null);
+  const [highlightedDoctorId, setHighlightedDoctorId] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState('');
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -277,13 +280,17 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     }
   };
 
+  useBackButtonHandler(Boolean(selectedDoctorId), () => onSelectDoctorId(null));
+
   const openDoctorProfile = (doctorId: string) => {
     savedListScrollYRef.current = window.scrollY;
+    lastOpenedDoctorIdRef.current = doctorId;
     shouldRestoreScrollRef.current = true;
+    setHighlightedDoctorId(null);
     onSelectDoctorId(doctorId);
   };
 
-  // Auto-scroll past the mobile header when opening a profile; restore exact list position on return
+  // Auto-scroll past the mobile header when opening a profile; restore exact list position & highlight card on return
   useLayoutEffect(() => {
     if (selectedDoctorId) {
       if (lastScrolledDoctorIdRef.current === selectedDoctorId) return;
@@ -309,12 +316,29 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       shouldRestoreScrollRef.current = false;
       const targetY = savedListScrollYRef.current;
       savedListScrollYRef.current = null;
+      const returningId = lastOpenedDoctorIdRef.current;
+      if (returningId) {
+        setHighlightedDoctorId(returningId);
+      }
       if (targetY !== null) {
         window.scrollTo({ top: targetY, behavior: 'auto' });
         const raf = window.requestAnimationFrame(() => {
           window.scrollTo({ top: targetY, behavior: 'auto' });
         });
-        return () => window.cancelAnimationFrame(raf);
+        const highlightTimer = returningId
+          ? window.setTimeout(() => setHighlightedDoctorId((cur) => (cur === returningId ? null : cur)), 1100)
+          : null;
+        return () => {
+          window.cancelAnimationFrame(raf);
+          if (highlightTimer !== null) window.clearTimeout(highlightTimer);
+        };
+      }
+      if (returningId) {
+        const highlightTimer = window.setTimeout(
+          () => setHighlightedDoctorId((cur) => (cur === returningId ? null : cur)),
+          1100
+        );
+        return () => window.clearTimeout(highlightTimer);
       }
     }
   }, [selectedDoctorId]);
@@ -641,7 +665,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                     isRx
                       ? 'border-blue-300 bg-blue-50/55 hover:border-blue-400 hover:bg-blue-50/80'
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
-                  }`}
+                  } ${highlightedDoctorId === doc.id ? 'cf-card-return-highlight' : ''}`}
                 >
                   <button
                     type="button"

@@ -17,6 +17,7 @@ import { Modal } from '../ui/Modal';
 interface AppShellProps {
   activeSection: AppSection;
   onNavigate: (section: AppSection) => void;
+  hideMobileBottomNav?: boolean;
   children: React.ReactNode;
 }
 
@@ -36,7 +37,12 @@ const MOBILE_BOTTOM_TABS: { id: AppSection; label: string; icon: React.Component
 
 const DOCTOR_SUBSECTIONS: AppSection[] = ['doctors', 'pharmacies', 'hospitals', 'camps'];
 
-export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, children }) => {
+export const AppShell: React.FC<AppShellProps> = ({
+  activeSection,
+  onNavigate,
+  hideMobileBottomNav = false,
+  children,
+}) => {
   const { user, activeOrg, organizations, switchOrganization, signOut, mode } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -146,47 +152,53 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
 
         <OfflineBanner />
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-3 pt-2.5 pb-[76px] md:px-8 md:py-5 md:pb-8">
+        <main
+          className={`mx-auto w-full max-w-6xl flex-1 px-3 pt-2.5 md:px-8 md:py-5 md:pb-8 ${
+            hideMobileBottomNav ? 'pb-6' : 'pb-[76px]'
+          }`}
+        >
           {children}
         </main>
 
-        {/* Compact Mobile Bottom Navigation (60px + safe area => 52 + 60 = 112px <= 15% of 844px) */}
-        <nav
-          aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-40 grid h-[60px] grid-cols-5 items-center border-t border-slate-200 bg-white/95 pb-safe backdrop-blur-md md:hidden print:hidden"
-        >
-          {MOBILE_BOTTOM_TABS.map((item) => {
-            const Icon = item.icon;
-            const active = isNavActive(item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,transform] duration-150 active:scale-92 ${
-                  active ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="cf-pill-in absolute top-0 h-[2.5px] w-7 rounded-b-full bg-blue-700"
-                  />
-                )}
-                <Icon className={`h-5 w-5 transition-transform duration-150 ${active ? '-translate-y-px scale-105' : ''}`} />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setMoreOpen(true)}
-            className="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500 transition-[color,transform] duration-150 hover:text-slate-900 active:scale-92"
+        {/* Compact Mobile Bottom Navigation (hidden inside doctor profiles for more reading space) */}
+        {!hideMobileBottomNav && (
+          <nav
+            aria-label="Mobile navigation"
+            className="fixed inset-x-0 bottom-0 z-40 grid h-[60px] grid-cols-5 items-center border-t border-slate-200 bg-white/95 pb-safe backdrop-blur-md md:hidden print:hidden"
           >
-            <MoreHorizontal className="h-5 w-5" />
-            <span>More</span>
-          </button>
-        </nav>
+            {MOBILE_BOTTOM_TABS.map((item) => {
+              const Icon = item.icon;
+              const active = isNavActive(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,transform] duration-150 active:scale-92 ${
+                    active ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="cf-pill-in absolute top-0 h-[2.5px] w-7 rounded-b-full bg-blue-700"
+                    />
+                  )}
+                  <Icon className={`h-5 w-5 transition-transform duration-150 ${active ? '-translate-y-px scale-105' : ''}`} />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              className="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500 transition-[color,transform] duration-150 hover:text-slate-900 active:scale-92"
+            >
+              <MoreHorizontal className="h-5 w-5" />
+              <span>More</span>
+            </button>
+          </nav>
+        )}
 
         {/* Mobile More Menu Bottom Sheet */}
         <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More" size="sm">
