@@ -1,46 +1,43 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
-  Download,
+  History,
   Moon,
-  Plus,
-  Printer,
   Sun,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { FloatingInput } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
-import { formatShortDate } from '../../lib/utils/format';
 import {
-  buildDailyReport,
+  buildCampCycleStatus,
+  CAMP_CYCLE_DAYS,
   computeDailyScriptTotals,
   DEFAULT_WORK_PLACE,
   EMPTY_MONTHLY_BASELINE,
   EMPTY_SCRIPT_ENTRY,
-  formatDailyReportCsv,
-  formatDailyReportText,
   formatEveningScript,
   formatMorningScript,
   formatReportDisplayDate,
   getMonthKey,
+  listMonthRecords,
   shiftDateKey,
+  shiftMonthKey,
   toLocalDateKey,
+  type CampCycleItem,
   type DailyScriptEntry,
   type MonthlyBaseline,
 } from '../../lib/reports/dailyReport';
-import { VisitFormModal } from '../visits/VisitFormModal';
 
 interface DailyReportsScreenProps {
-  onOpenDoctor: (doctorId: string) => void;
+  onOpenDoctor?: (doctorId: string) => void;
 }
 
-type ReportTab = 'morning' | 'evening' | 'log';
+type ReportTab = 'morning' | 'evening' | 'history';
 
 function entriesStorageKey(orgId: string): string {
   return `curafield_report_entries_${orgId || 'default'}`;
@@ -119,16 +116,74 @@ function draftsFromEntry(entry: DailyScriptEntry): NumberDrafts {
   };
 }
 
-export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDoctor }) => {
-  const { repository, activeOrg } = useAuth();
+function formatMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  if (!y || !m) return monthKey;
+  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+}
+
+function formatShortWeekday(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' });
+}
+
+function renderCycleBadge(item: CampCycleItem): {
+  statusText: string;
+  elapsedText: string;
+  badgeClass: string;
+  barClass: string;
+} {
+  if (item.state === 'never' || item.daysSince === null || item.daysRemaining === null) {
+    return {
+      statusText: 'Not visited',
+      elapsedText: 'No record yet',
+      badgeClass: 'bg-slate-100 text-slate-600',
+      barClass: 'bg-slate-300',
+    };
+  }
+  if (item.state === 'today') {
+    return {
+      statusText: 'Today',
+      elapsedText: `${CAMP_CYCLE_DAYS}d until next`,
+      badgeClass: 'bg-blue-50 text-blue-700',
+      barClass: 'bg-blue-600',
+    };
+  }
+  if (item.state === 'overdue') {
+    const over = Math.abs(item.daysRemaining);
+    return {
+      statusText: `${over}d overdue`,
+      elapsedText: `${item.daysSince}d ago`,
+      badgeClass: 'bg-rose-50 text-rose-700',
+      barClass: 'bg-rose-600',
+    };
+  }
+  if (item.state === 'due_soon') {
+    return {
+      statusText: item.daysRemaining === 0 ? 'Due today' : `${item.daysRemaining}d left`,
+      elapsedText: `${item.daysSince}d ago`,
+      badgeClass: 'bg-amber-50 text-amber-800',
+      barClass: 'bg-amber-500',
+    };
+  }
+  return {
+    statusText: `${item.daysRemaining}d left`,
+    elapsedText: `${item.daysSince}d ago`,
+    badgeClass: 'bg-emerald-50 text-emerald-700',
+    barClass: 'bg-emerald-500',
+  };
+}
+
+export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
+  const { activeOrg } = useAuth();
   const { showToast } = useToast();
-  const queryClient = useQueryClient();
   const orgId = activeOrg?.id ?? '';
 
   const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
   const [selectedDate, setSelectedDate] = useState(todayKey);
+  const [historyMonth, setHistoryMonth] = useState(() => getMonthKey(todayKey));
   const [activeTab, setActiveTab] = useState<ReportTab>('morning');
-  const [visitModalOpen, setVisitModalOpen] = useState(false);
   const [copiedTab, setCopiedTab] = useState<ReportTab | null>(null);
   const [baselineOpen, setBaselineOpen] = useState(false);
   const subTabsRef = useRef<HTMLDivElement>(null);
@@ -167,6 +222,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
   useEffect(() => {
     const entry = entriesByDate[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
     setDrafts(draftsFromEntry(entry));
+    setHistoryMonth(getMonthKey(selectedDate));
     // Intentionally sync drafts only when switching date or workspace
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate, orgId]);
@@ -230,41 +286,33 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
     [selectedDate, selectedWorkPlace, totals]
   );
 
-  const visitsQuery = useQuery({
-    queryKey: ['visits', orgId, '', 'all'],
-    queryFn: () => repository.listVisits(orgId, { search: '', followUpStatus: 'all' }),
-    enabled: Boolean(orgId) && activeTab === 'log',
-  });
-
-  const doctorsQuery = useQuery({
-    queryKey: ['doctors-slim', orgId],
-    queryFn: () => repository.listAllDoctorsSlim(orgId),
-    enabled: Boolean(orgId) && activeTab === 'log',
-  });
-
-  const productsQuery = useQuery({
-    queryKey: ['products', orgId],
-    queryFn: () => repository.listProducts(orgId, undefined, false),
-    enabled: Boolean(orgId) && activeTab === 'log',
-  });
-
-  const report = useMemo(
-    () => buildDailyReport(visitsQuery.data ?? [], doctorsQuery.data ?? [], selectedDate),
-    [visitsQuery.data, doctorsQuery.data, selectedDate]
+  const campCycleItems = useMemo(
+    () => buildCampCycleStatus(PRESET_CAMP_NAMES, selectedDate, entriesByDate),
+    [selectedDate, entriesByDate]
   );
 
-  const upcomingFollowUps = useMemo(() => {
-    return (visitsQuery.data ?? [])
-      .filter((v) => v.follow_up_status === 'pending' && v.follow_up_date && v.follow_up_date >= selectedDate)
-      .sort((a, b) => (a.follow_up_date ?? '').localeCompare(b.follow_up_date ?? ''))
-      .slice(0, 8);
-  }, [visitsQuery.data, selectedDate]);
+  const monthRecords = useMemo(
+    () => listMonthRecords(historyMonth, entriesByDate),
+    [historyMonth, entriesByDate]
+  );
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['visits', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
-  };
+  const historyMonthSummary = useMemo(() => {
+    const base = baselinesByMonth[historyMonth] ?? EMPTY_MONTHLY_BASELINE;
+    return monthRecords.reduce(
+      (acc, r) => ({
+        doctors: acc.doctors + r.doctorsVisited,
+        chemists: acc.chemists + r.chemistsVisited,
+        conversions: acc.conversions + r.weekNewConversions,
+        pob: acc.pob + r.todayPob,
+      }),
+      {
+        doctors: base.doctors,
+        chemists: base.chemists,
+        conversions: base.conversions,
+        pob: base.pob,
+      }
+    );
+  }, [monthRecords, baselinesByMonth, historyMonth]);
 
   const triggerCopiedFeedback = (tab: ReportTab) => {
     setCopiedTab(tab);
@@ -273,45 +321,20 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
     }, 2000);
   };
 
-  const handleCopy = async (tab: ReportTab) => {
-    const text =
-      tab === 'morning'
-        ? morningScript
-        : tab === 'evening'
-          ? eveningScript
-          : formatDailyReportText(report, activeOrg?.name);
-
+  const handleCopy = async (tab: 'morning' | 'evening') => {
+    const text = tab === 'morning' ? morningScript : eveningScript;
     const ok = await copyTextToClipboard(text);
     if (ok) {
       triggerCopiedFeedback(tab);
-      showToast(
-        tab === 'morning'
-          ? 'Morning report copied'
-          : tab === 'evening'
-            ? 'Evening report copied'
-            : 'Report copied',
-        { description: 'Ready to paste into WhatsApp.' }
-      );
+      showToast(tab === 'morning' ? 'Morning report copied' : 'Evening report copied', {
+        description: 'Ready to paste into WhatsApp.',
+      });
     } else {
       showToast('Could not copy report', {
         description: 'Clipboard access was blocked by the browser.',
         variant: 'error',
       });
     }
-  };
-
-  const handleExportCsv = () => {
-    const csv = formatDailyReportCsv(report);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `daily-report-${report.dateKey}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showToast('CSV exported', { description: `daily-report-${report.dateKey}.csv` });
   };
 
   const displayDate = useMemo(() => formatReportDisplayDate(selectedDate), [selectedDate]);
@@ -321,19 +344,14 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long' });
   }, [selectedDate]);
 
-  const monthLabel = useMemo(() => {
-    const [y, m] = monthKey.split('-').map(Number);
-    if (!y || !m) return monthKey;
-    return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  }, [monthKey]);
+  const monthLabel = useMemo(() => formatMonthLabel(monthKey), [monthKey]);
+  const historyMonthLabel = useMemo(() => formatMonthLabel(historyMonth), [historyMonth]);
 
   const hasBaseline =
     currentBaseline.doctors > 0 ||
     currentBaseline.chemists > 0 ||
     currentBaseline.conversions > 0 ||
     currentBaseline.pob > 0;
-
-  const isLoading = visitsQuery.isLoading || doctorsQuery.isLoading;
 
   const workPlacePicker = (
     <div className="space-y-2">
@@ -365,51 +383,11 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
   return (
     <div className="space-y-4 md:space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Daily Reports</h1>
-          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-            {displayDate}{weekdayLabel ? ` · ${weekdayLabel}` : ''}
-          </p>
-        </div>
-
-        {activeTab === 'log' && (
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <button
-              type="button"
-              onClick={() => void handleCopy('log')}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-            >
-              {copiedTab === 'log' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedTab === 'log' ? 'Copied' : 'Copy'}
-            </button>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={report.rows.length === 0}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-45 whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5" />
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              Print
-            </button>
-            <button
-              type="button"
-              onClick={() => setVisitModalOpen(true)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Log Visit
-            </button>
-          </div>
-        )}
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Daily Reports</h1>
+        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+          {displayDate}{weekdayLabel ? ` · ${weekdayLabel}` : ''}
+        </p>
       </div>
 
       {/* Tabs + Date Navigator */}
@@ -453,15 +431,16 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'log'}
-            onClick={() => setActiveTab('log')}
+            aria-selected={activeTab === 'history'}
+            onClick={() => setActiveTab('history')}
             className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap ${
-              activeTab === 'log'
+              activeTab === 'history'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Call Log
+            <History className="h-3.5 w-3.5" />
+            History
           </button>
         </div>
 
@@ -708,163 +687,161 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
         </div>
       )}
 
-      {/* Existing Visit Call Log Tab */}
-      {activeTab === 'log' && (
-        <>
-          <section aria-label="Daily report metrics" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3">
-              <p className="text-[11px] font-medium text-slate-500 md:text-xs">Calls Logged</p>
-              <p className="mt-0.5 font-display text-xl font-semibold text-slate-900 tabular-nums md:text-2xl">
-                {isLoading ? '—' : report.totalVisits}
-              </p>
+      {/* History Tab: 14-day Camp Visit Tracker + Monthly Daily Records */}
+      {activeTab === 'history' && (
+        <div className="space-y-4">
+          {/* 14-day Camp Visit Tracker */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
+              <h2 className="text-sm font-semibold text-slate-900">Camp Visit Tracker</h2>
+              <span className="text-xs text-slate-500">{CAMP_CYCLE_DAYS}-day cycle · as of {displayDate}</span>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3">
-              <p className="text-[11px] font-medium text-slate-500 md:text-xs">Doctors Met</p>
-              <p className="mt-0.5 font-display text-xl font-semibold text-slate-900 tabular-nums md:text-2xl">
-                {isLoading ? '—' : report.uniqueDoctors}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3">
-              <p className="text-[11px] font-medium text-slate-500 md:text-xs">Products Detailed</p>
-              <p className="mt-0.5 font-display text-xl font-semibold text-slate-900 tabular-nums md:text-2xl">
-                {isLoading ? '—' : report.uniqueProducts}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3">
-              <p className="text-[11px] font-medium text-slate-500 md:text-xs">Follow-ups Set</p>
-              <p className="mt-0.5 font-display text-xl font-semibold text-slate-900 tabular-nums md:text-2xl">
-                {isLoading ? '—' : report.followUpsSet}
-              </p>
-            </div>
+            <ul className="divide-y divide-slate-100">
+              {campCycleItems.map((item) => {
+                const badge = renderCycleBadge(item);
+                return (
+                  <li key={item.camp} className="space-y-2 px-4 py-3 sm:px-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900">{item.camp}</p>
+                        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                          {item.lastDateKey
+                            ? `Last: ${formatReportDisplayDate(item.lastDateKey)} · ${badge.elapsedText}`
+                            : badge.elapsedText}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium tabular-nums whitespace-nowrap ${badge.badgeClass}`}
+                      >
+                        {badge.statusText}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${badge.barClass}`}
+                        style={{ width: `${item.state === 'today' ? 100 : item.progressPercent}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
+          {/* Monthly Daily Records */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 px-4 py-3 md:px-5">
-              <h2 className="text-sm font-semibold text-slate-900">Doctor Call Log</h2>
-            </div>
-            {isLoading ? (
-              <div className="space-y-3 p-5">
-                {[1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-lg bg-slate-100" />)}
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Daily Records</h2>
+                <p className="text-xs text-slate-500 tabular-nums">
+                  {monthRecords.length} {monthRecords.length === 1 ? 'day' : 'days'} recorded
+                </p>
               </div>
-            ) : report.rows.length === 0 ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setHistoryMonth((m) => shiftMonthKey(m, -1))}
+                  aria-label="Previous month"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="min-w-[116px] text-center text-xs font-medium text-slate-800 sm:text-sm whitespace-nowrap">
+                  {historyMonthLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHistoryMonth((m) => shiftMonthKey(m, 1))}
+                  aria-label="Next month"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Monthly Totals Strip */}
+            <div className="grid grid-cols-4 gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-5">
+              <div>
+                <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">Drs</p>
+                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                  {historyMonthSummary.doctors}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">Chs</p>
+                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                  {historyMonthSummary.chemists}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">Conv</p>
+                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                  {historyMonthSummary.conversions}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">POB</p>
+                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                  {historyMonthSummary.pob}
+                </p>
+              </div>
+            </div>
+
+            {monthRecords.length === 0 ? (
               <div className="px-6 py-12 text-center">
-                <p className="text-sm font-semibold text-slate-900">No visits logged on {displayDate}</p>
+                <p className="text-sm font-semibold text-slate-900">No daily records in {historyMonthLabel}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Record calls under Visits or directly from a doctor profile to build your daily report automatically.
+                  Select a work place in Morning or enter counts in Evening to track days here.
                 </p>
               </div>
             ) : (
               <ul className="divide-y divide-slate-100">
-                {report.rows.map((row) => {
-                  const time = new Date(row.visitedAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-                  const meta = [row.specialty, row.clinicName, row.location].filter(Boolean).join(' · ');
-
-                  return (
-                    <li key={row.visitId} className="px-4 py-3.5 md:px-5">
-                      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-baseline gap-x-2">
-                            <button
-                              type="button"
-                              onClick={() => onOpenDoctor(row.doctorId)}
-                              className="text-sm font-semibold text-slate-900 hover:text-blue-700"
-                            >
-                              {row.doctorName}
-                            </button>
-                            {meta && <span className="text-xs text-slate-500">{meta}</span>}
-                          </div>
-                          {row.notes && (
-                            <p className="text-sm leading-relaxed text-slate-700">{row.notes}</p>
-                          )}
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                            {row.products.length > 0 && (
-                              <span>Products: {row.products.join(', ')}</span>
-                            )}
-                            {row.products.length > 0 && row.followUpDate && (
-                              <span aria-hidden="true">·</span>
-                            )}
-                            {row.followUpDate && (
-                              <span className="font-medium text-amber-700">
-                                Follow-up {formatShortDate(row.followUpDate)} ({row.followUpStatus})
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <span className="shrink-0 font-mono text-xs text-slate-500 tabular-nums">
-                          {time}
-                        </span>
+                {monthRecords.map((rec) => (
+                  <li key={rec.dateKey}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDate(rec.dateKey);
+                        setActiveTab('evening');
+                      }}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 sm:px-5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 tabular-nums">
+                          {rec.displayDate}{' '}
+                          <span className="text-xs font-normal text-slate-500">
+                            {formatShortWeekday(rec.dateKey)}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-slate-600">{rec.workPlace}</p>
                       </div>
-                    </li>
-                  );
-                })}
+                      <div className="grid shrink-0 grid-cols-4 gap-3 text-right font-mono text-xs tabular-nums sm:gap-5">
+                        <div>
+                          <span className="block text-[10px] font-sans text-slate-400">Drs</span>
+                          <span className="font-medium text-slate-900">{rec.doctorsVisited}</span>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-sans text-slate-400">Chs</span>
+                          <span className="font-medium text-slate-900">{rec.chemistsVisited}</span>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-sans text-slate-400">Conv</span>
+                          <span className="font-medium text-slate-900">{rec.weekNewConversions}</span>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] font-sans text-slate-400">POB</span>
+                          <span className="font-medium text-slate-900">{rec.todayPob}</span>
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                ))}
               </ul>
             )}
           </section>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="border-b border-slate-100 px-4 py-3 md:px-5">
-                <h2 className="text-sm font-semibold text-slate-900">Products Discussed</h2>
-              </div>
-              {report.productsBreakdown.length === 0 ? (
-                <p className="px-5 py-8 text-center text-xs text-slate-500">
-                  No products logged on this date.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {report.productsBreakdown.map((item) => (
-                    <li key={item.name} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm md:px-5">
-                      <span className="truncate text-slate-800">{item.name}</span>
-                      <span className="shrink-0 font-mono text-xs text-slate-500 tabular-nums">
-                        {item.count} {item.count === 1 ? 'call' : 'calls'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="border-b border-slate-100 px-4 py-3 md:px-5">
-                <h2 className="text-sm font-semibold text-slate-900">Upcoming Follow-ups</h2>
-              </div>
-              {upcomingFollowUps.length === 0 ? (
-                <p className="px-5 py-8 text-center text-xs text-slate-500">
-                  No pending follow-ups scheduled from {displayDate}.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {upcomingFollowUps.map((v) => (
-                    <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm md:px-5">
-                      <button
-                        type="button"
-                        onClick={() => onOpenDoctor(v.doctor_id)}
-                        className="truncate text-left font-medium text-slate-800 hover:text-blue-700"
-                      >
-                        {v.doctor_name}
-                      </button>
-                      <span className="shrink-0 font-mono text-xs text-amber-700 tabular-nums">
-                        {formatShortDate(v.follow_up_date)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        </>
+        </div>
       )}
-
-      <VisitFormModal
-        open={visitModalOpen}
-        onClose={() => setVisitModalOpen(false)}
-        doctors={doctorsQuery.data ?? []}
-        products={productsQuery.data ?? []}
-        onSaved={refresh}
-      />
     </div>
   );
 };

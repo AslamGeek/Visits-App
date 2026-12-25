@@ -2,14 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { VisitItem } from '../../types/crm';
 import {
+  buildCampCycleStatus,
   buildDailyReport,
   computeDailyScriptTotals,
+  diffDateKeys,
   formatDailyReportCsv,
   formatDailyReportText,
   formatEveningScript,
   formatMorningScript,
   formatReportDisplayDate,
+  listMonthRecords,
   shiftDateKey,
+  shiftMonthKey,
   toLocalDateKey,
 } from './dailyReport';
 
@@ -201,4 +205,45 @@ test('Morning and Evening scripts match exact required format and cumulative tot
     ].join('\n')
   );
 });
+
+test('14-day camp cycle tracker computes cross-month elapsed days and statuses', () => {
+  assert.equal(diffDateKeys('2026-12-10', '2026-11-28'), 12);
+  assert.equal(shiftMonthKey('2026-12', 1), '2027-01');
+  assert.equal(shiftMonthKey('2026-01', -1), '2025-12');
+
+  const entries = {
+    '2026-11-25': { workPlace: 'Porumamilla/Kalasapadu', doctorsVisited: 6, chemistsVisited: 3, weekNewConversions: 0, todayPob: 0 },
+    '2026-11-28': { workPlace: 'Jammalamadugu', doctorsVisited: 8, chemistsVisited: 4, weekNewConversions: 1, todayPob: 300 },
+    '2026-12-06': { workPlace: 'Mydukuru/GV Satram', doctorsVisited: 7, chemistsVisited: 2, weekNewConversions: 0, todayPob: 100 },
+    '2026-12-10': { workPlace: 'Proddatur', doctorsVisited: 10, chemistsVisited: 5, weekNewConversions: 2, todayPob: 500 },
+  };
+
+  const camps = [
+    'Proddatur',
+    'Jammalamadugu',
+    'Mydukuru/GV Satram',
+    'Yerraguntla/Kamalapuram',
+    'Porumamilla/Kalasapadu',
+  ] as const;
+
+  const statuses = buildCampCycleStatus(camps, '2026-12-10', entries);
+  assert.equal(statuses[0].state, 'today');
+  assert.equal(statuses[0].daysSince, 0);
+  assert.equal(statuses[1].state, 'due_soon');
+  assert.equal(statuses[1].daysSince, 12);
+  assert.equal(statuses[1].daysRemaining, 2);
+  assert.equal(statuses[2].state, 'ok');
+  assert.equal(statuses[2].daysSince, 4);
+  assert.equal(statuses[3].state, 'never');
+  assert.equal(statuses[3].lastDateKey, null);
+  assert.equal(statuses[4].state, 'overdue');
+  assert.equal(statuses[4].daysSince, 15);
+  assert.equal(statuses[4].daysRemaining, -1);
+
+  const decRecords = listMonthRecords('2026-12', entries);
+  assert.equal(decRecords.length, 2);
+  assert.equal(decRecords[0].dateKey, '2026-12-10');
+  assert.equal(decRecords[1].dateKey, '2026-12-06');
+});
+
 

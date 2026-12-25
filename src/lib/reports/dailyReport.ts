@@ -356,3 +356,114 @@ export function formatEveningScript(
   ].join('\n');
 }
 
+export const CAMP_CYCLE_DAYS = 14;
+
+export type CampCycleState = 'never' | 'today' | 'ok' | 'due_soon' | 'overdue';
+
+export interface CampCycleItem {
+  camp: string;
+  lastDateKey: string | null;
+  daysSince: number | null;
+  daysRemaining: number | null;
+  state: CampCycleState;
+  progressPercent: number;
+}
+
+export interface MonthlyRecordItem {
+  dateKey: string;
+  displayDate: string;
+  workPlace: string;
+  doctorsVisited: number;
+  chemistsVisited: number;
+  weekNewConversions: number;
+  todayPob: number;
+}
+
+export function diffDateKeys(laterKey: string, earlierKey: string): number {
+  const [ly, lm, ld] = laterKey.split('-').map(Number);
+  const [ey, em, ed] = earlierKey.split('-').map(Number);
+  if (!ly || !lm || !ld || !ey || !em || !ed) return 0;
+  const laterUtc = Date.UTC(ly, lm - 1, ld);
+  const earlierUtc = Date.UTC(ey, em - 1, ed);
+  return Math.round((laterUtc - earlierUtc) / 86_400_000);
+}
+
+export function shiftMonthKey(monthKey: string, months: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  if (!y || !m) return monthKey;
+  const dt = new Date(Date.UTC(y, m - 1 + months, 1));
+  const nextY = dt.getUTCFullYear();
+  const nextM = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  return `${nextY}-${nextM}`;
+}
+
+export function buildCampCycleStatus(
+  campNames: readonly string[],
+  referenceDateKey: string,
+  entriesByDate: Record<string, DailyScriptEntry>
+): CampCycleItem[] {
+  const latestByCamp = new Map<string, string>();
+
+  for (const [dateKey, entry] of Object.entries(entriesByDate)) {
+    if (dateKey > referenceDateKey) continue;
+    const campKey = (entry.workPlace ?? '').trim().toLowerCase();
+    if (!campKey) continue;
+    const prev = latestByCamp.get(campKey);
+    if (!prev || dateKey > prev) {
+      latestByCamp.set(campKey, dateKey);
+    }
+  }
+
+  return campNames.map((camp) => {
+    const lastDateKey = latestByCamp.get(camp.trim().toLowerCase()) ?? null;
+    if (!lastDateKey) {
+      return {
+        camp,
+        lastDateKey: null,
+        daysSince: null,
+        daysRemaining: null,
+        state: 'never' as const,
+        progressPercent: 0,
+      };
+    }
+
+    const daysSince = Math.max(0, diffDateKeys(referenceDateKey, lastDateKey));
+    const daysRemaining = CAMP_CYCLE_DAYS - daysSince;
+    const progressPercent = Math.min(100, Math.round((daysSince / CAMP_CYCLE_DAYS) * 100));
+
+    let state: CampCycleState;
+    if (daysSince === 0) state = 'today';
+    else if (daysSince > CAMP_CYCLE_DAYS) state = 'overdue';
+    else if (daysSince >= CAMP_CYCLE_DAYS - 3) state = 'due_soon';
+    else state = 'ok';
+
+    return {
+      camp,
+      lastDateKey,
+      daysSince,
+      daysRemaining,
+      state,
+      progressPercent,
+    };
+  });
+}
+
+export function listMonthRecords(
+  monthKey: string,
+  entriesByDate: Record<string, DailyScriptEntry>
+): MonthlyRecordItem[] {
+  return Object.entries(entriesByDate)
+    .filter(([dateKey]) => dateKey.startsWith(`${monthKey}-`))
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([dateKey, entry]) => ({
+      dateKey,
+      displayDate: formatReportDisplayDate(dateKey),
+      workPlace: (entry.workPlace ?? '').trim() || DEFAULT_WORK_PLACE,
+      doctorsVisited: Number(entry.doctorsVisited) || 0,
+      chemistsVisited: Number(entry.chemistsVisited) || 0,
+      weekNewConversions: Number(entry.weekNewConversions) || 0,
+      todayPob: Number(entry.todayPob) || 0,
+    }));
+}
+
+
