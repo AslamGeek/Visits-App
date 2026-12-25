@@ -1,4 +1,5 @@
 import { normalizePhoneDigits, normalizeText, stripDoctorTitle } from '../utils/format';
+import { resolvePharmacyTokenLabel } from './sheetMeta';
 
 export type ImportTargetEntity = 'doctors' | 'pharmacies' | 'hospitals' | 'products' | 'camps';
 
@@ -12,8 +13,14 @@ export interface TargetFieldDef {
 
 export const TARGET_FIELDS: Record<ImportTargetEntity, TargetFieldDef[]> = {
   doctors: [
+    { key: 'external_id', label: 'Doctor ID', aliases: ['doctor id', 'doc id', 'external id'] },
     { key: 'name', label: 'Doctor Name', required: true, aliases: ['doctor', 'doctor name', 'dr name', 'name', 'physician'] },
-    { key: 'specialty', label: 'Specialty', aliases: ['specialty', 'speciality', 'specialization', 'department', 'dept'] },
+    { key: 'specialty', label: 'Specialty', aliases: ['specialty', 'specialties', 'speciality', 'specialities', 'specialization', 'department', 'dept'] },
+    { key: 'prescriber_status', label: 'Prescriber Status (Rx / NRx)', aliases: ['prescriber status', 'prescriber', 'rx status'] },
+    { key: 'call_schedule', label: 'Call Schedule', aliases: ['call schedule', 'schedule', 'visit schedule', 'frequency'] },
+    { key: 'potential', label: 'Potential', aliases: ['potential', 'doctor potential', 'tier', 'class'] },
+    { key: 'stockist', label: 'Stockist', aliases: ['stockist', 'distributor', 'supplier'] },
+    { key: 'op_timing', label: 'OP Timing', aliases: ['op timing', 'opd timing', 'timing', 'timings', 'visiting hours'] },
     { key: 'qualification', label: 'Qualification', aliases: ['qualification', 'degree', 'degrees', 'qual'] },
     { key: 'registration_number', label: 'Registration Number', aliases: ['reg', 'reg no', 'registration', 'registration number', 'kmc', 'mci', 'license'] },
     { key: 'phone', label: 'Phone Number', aliases: ['phone', 'mobile', 'contact', 'phone number', 'mobile no', 'tel'] },
@@ -27,13 +34,14 @@ export const TARGET_FIELDS: Record<ImportTargetEntity, TargetFieldDef[]> = {
     { key: 'district', label: 'District', aliases: ['district', 'dist'] },
     { key: 'state', label: 'State', aliases: ['state', 'province'] },
     { key: 'pin_code', label: 'PIN Code', aliases: ['pin', 'pincode', 'pin code', 'zip', 'postal code'] },
-    { key: 'pharmacies', label: 'Linked Pharmacies (multi)', isMultiRelation: true, aliases: ['pharmacy', 'pharmacies', 'chemist', 'chemists', 'medical store', 'linked pharmacy'] },
-    { key: 'products', label: 'Associated Products (multi)', isMultiRelation: true, aliases: ['product', 'products', 'brand', 'brands', 'medicine', 'prescribed products', 'sku'] },
+    { key: 'pharmacies', label: 'Linked Pharmacies / Pharmacy ID (multi)', isMultiRelation: true, aliases: ['pharmacy id', 'pharmacy ids', 'pharmacy', 'pharmacies', 'chemist', 'chemists', 'medical store', 'linked pharmacy'] },
+    { key: 'products', label: 'Associated Products (multi)', isMultiRelation: true, aliases: ['create product links', 'product links', 'product', 'products', 'brand', 'brands', 'medicine', 'prescribed products', 'sku'] },
     { key: 'camps', label: 'Associated Camps (multi)', isMultiRelation: true, aliases: ['camp', 'camps', 'event', 'campaign'] },
     { key: 'notes', label: 'Notes', aliases: ['notes', 'remarks', 'comments', 'comment'] },
     { key: 'status', label: 'Status (Active/Inactive)', aliases: ['status', 'active', 'is active'] },
   ],
   pharmacies: [
+    { key: 'external_id', label: 'Pharmacy ID', aliases: ['pharmacy id', 'pharm id', 'external id'] },
     { key: 'name', label: 'Pharmacy Name', required: true, aliases: ['pharmacy', 'pharmacy name', 'chemist', 'store', 'name'] },
     { key: 'contact_person', label: 'Contact Person', aliases: ['contact', 'contact person', 'owner', 'pharmacist', 'manager'] },
     { key: 'phone', label: 'Phone Number', aliases: ['phone', 'mobile', 'phone number', 'tel'] },
@@ -44,8 +52,12 @@ export const TARGET_FIELDS: Record<ImportTargetEntity, TargetFieldDef[]> = {
     { key: 'district', label: 'District', aliases: ['district'] },
     { key: 'state', label: 'State', aliases: ['state'] },
     { key: 'pin_code', label: 'PIN Code', aliases: ['pin', 'pincode', 'pin code', 'zip'] },
+    { key: 'camp', label: 'Camp', aliases: ['camp', 'camps'] },
+    { key: 'stockist', label: 'Stockist', aliases: ['stockist', 'distributor', 'supplier'] },
+    { key: 'identity_status', label: 'Identity Status', aliases: ['identity status', 'verification status'] },
     { key: 'doctors', label: 'Linked Doctors (multi)', isMultiRelation: true, aliases: ['doctor', 'doctors', 'linked doctors', 'attached doctors'] },
     { key: 'notes', label: 'Notes', aliases: ['notes', 'remarks'] },
+    { key: 'status', label: 'Status (Active/Inactive)', aliases: ['status', 'active', 'is active'] },
   ],
   hospitals: [
     { key: 'name', label: 'Hospital Name', required: true, aliases: ['hospital', 'hospital name', 'name', 'institution'] },
@@ -134,6 +146,7 @@ export function autoSuggestMapping(
 export interface ExistingRecordRef {
   id: string;
   name: string;
+  external_id?: string | null;
   city?: string | null;
   phone?: string | null;
   registration_number?: string | null;
@@ -172,17 +185,22 @@ export function buildImportPlan(
   knownRelations?: {
     hospitals?: string[];
     pharmacies?: string[];
+    pharmacyIdToName?: Record<string, string>;
     products?: string[];
     camps?: string[];
     doctors?: string[];
   }
 ): ImportPlanSummary {
+  const byExternalId = new Map<string, ExistingRecordRef>();
   const byReg = new Map<string, ExistingRecordRef>();
   const byNameCity = new Map<string, ExistingRecordRef>();
   const byName = new Map<string, ExistingRecordRef[]>();
   const byPhone = new Map<string, ExistingRecordRef[]>();
 
   for (const rec of existingRecords) {
+    if (rec.external_id?.trim()) {
+      byExternalId.set(normalizeText(rec.external_id), rec);
+    }
     if (rec.registration_number?.trim()) {
       byReg.set(normalizeText(rec.registration_number), rec);
     }
@@ -230,11 +248,12 @@ export function buildImportPlan(
       return;
     }
 
-    // Track in-file duplicates
+    // Track in-file duplicates (prefer external_id when provided so same-name records stay distinct)
     const baseName = target === 'doctors' ? stripDoctorTitle(nameVal) : nameVal;
     const nName = normalizeText(baseName);
     const nCity = normalizeText(mapped.city ?? mapped.brand_name ?? '');
-    const fileKey = `${nName}::${nCity}`;
+    const nExtId = mapped.external_id ? normalizeText(mapped.external_id) : '';
+    const fileKey = nExtId ? `id::${nExtId}` : `${nName}::${nCity}`;
     const prevRow = seenInFile.get(fileKey);
     if (prevRow !== undefined) {
       planned.push({
@@ -252,11 +271,16 @@ export function buildImportPlan(
     let matched: ExistingRecordRef | undefined;
     let ambiguousReason: string | undefined;
 
-    if (target === 'doctors' && mapped.registration_number) {
+    if (nExtId) {
+      matched = byExternalId.get(nExtId);
+    }
+    if (!matched && target === 'doctors' && mapped.registration_number) {
       matched = byReg.get(normalizeText(mapped.registration_number));
     }
-    if (!matched) {
+    if (!matched && !nExtId) {
       matched = byNameCity.get(fileKey);
+    } else if (!matched && nExtId) {
+      matched = byNameCity.get(`${nName}::${nCity}`);
     }
     if (!matched && mapped.phone) {
       const digits = normalizePhoneDigits(mapped.phone);
@@ -291,8 +315,18 @@ export function buildImportPlan(
       }
       if (mapped.pharmacies && knownRelations.pharmacies) {
         for (const p of splitMultiValue(mapped.pharmacies)) {
-          if (!knownRelations.pharmacies.some((kp) => normalizeText(kp) === normalizeText(p))) {
-            unresolvedRelations.push(`New pharmacy: ${p}`);
+          const resolved = resolvePharmacyTokenLabel(p, knownRelations.pharmacyIdToName);
+          const exists = knownRelations.pharmacies.some(
+            (kp) => normalizeText(kp) === normalizeText(resolved.label)
+          );
+          if (!exists) {
+            unresolvedRelations.push(
+              resolved.fromIdLookup
+                ? `Link pharmacy: ${resolved.label}`
+                : `New pharmacy: ${resolved.label}`
+            );
+          } else if (resolved.fromIdLookup) {
+            unresolvedRelations.push(`Matched pharmacy: ${resolved.label}`);
           }
         }
       }

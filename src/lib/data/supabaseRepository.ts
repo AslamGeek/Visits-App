@@ -392,14 +392,14 @@ export class SupabaseRepository implements CrmRepository {
     const client = getSupabaseClient();
     const { data, error } = await client
       .from('doctors')
-      .select('id, name, specialty, city, area, phone, registration_number, clinic_name, is_active')
+      .select('id, name, specialty, city, area, phone, registration_number, clinic_name, is_active, notes')
       .eq('organization_id', orgId)
       .is('archived_at', null)
       .order('name', { ascending: true });
     if (error) throw error;
     return (data ?? []) as Pick<
       Doctor,
-      'id' | 'name' | 'specialty' | 'city' | 'area' | 'phone' | 'registration_number' | 'clinic_name' | 'is_active'
+      'id' | 'name' | 'specialty' | 'city' | 'area' | 'phone' | 'registration_number' | 'clinic_name' | 'is_active' | 'notes'
     >[];
   }
 
@@ -508,12 +508,13 @@ export class SupabaseRepository implements CrmRepository {
     const ops: Promise<unknown>[] = [];
 
     if (input.pharmacy_ids !== undefined) {
+      const uniquePharmacyIds = Array.from(new Set(input.pharmacy_ids));
       ops.push(
         (async () => {
           await client.from('doctor_pharmacies').delete().eq('doctor_id', doctorId).eq('organization_id', orgId);
-          if (input.pharmacy_ids!.length > 0) {
+          if (uniquePharmacyIds.length > 0) {
             const { error } = await client.from('doctor_pharmacies').insert(
-              input.pharmacy_ids!.map((pharmacy_id) => ({
+              uniquePharmacyIds.map((pharmacy_id) => ({
                 organization_id: orgId,
                 doctor_id: doctorId,
                 pharmacy_id,
@@ -551,12 +552,13 @@ export class SupabaseRepository implements CrmRepository {
     }
 
     if (input.product_ids !== undefined) {
+      const uniqueProductIds = Array.from(new Set(input.product_ids));
       ops.push(
         (async () => {
           await client.from('doctor_products').delete().eq('doctor_id', doctorId).eq('organization_id', orgId);
-          if (input.product_ids!.length > 0) {
+          if (uniqueProductIds.length > 0) {
             const { error } = await client.from('doctor_products').insert(
-              input.product_ids!.map((product_id) => ({
+              uniqueProductIds.map((product_id) => ({
                 organization_id: orgId,
                 doctor_id: doctorId,
                 product_id,
@@ -569,12 +571,13 @@ export class SupabaseRepository implements CrmRepository {
     }
 
     if (input.camp_ids !== undefined) {
+      const uniqueCampIds = Array.from(new Set(input.camp_ids));
       ops.push(
         (async () => {
           await client.from('doctor_camps').delete().eq('doctor_id', doctorId).eq('organization_id', orgId);
-          if (input.camp_ids!.length > 0) {
+          if (uniqueCampIds.length > 0) {
             const { error } = await client.from('doctor_camps').insert(
-              input.camp_ids!.map((camp_id) => ({
+              uniqueCampIds.map((camp_id) => ({
                 organization_id: orgId,
                 doctor_id: doctorId,
                 camp_id,

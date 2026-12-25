@@ -7,6 +7,13 @@ import {
   splitMultiValue,
 } from './mapper';
 import { formatMapHref, formatPhoneHref, getInitials, normalizePhoneDigits } from '../utils/format';
+import {
+  buildPharmacyLookupFromMatrix,
+  composeImportedDoctorNotes,
+  composeImportedPharmacyNotes,
+  extractExternalId,
+} from './sheetMeta';
+import { parseDoctorMeta } from '../doctors/doctorMeta';
 
 test('autoSuggestMapping matches varied spreadsheet headers', () => {
   const headers = ['Dr Name', 'Speciality', 'Mobile No', 'Clinic', 'Chemist', 'Prescribed Products', 'HQ'];
@@ -18,6 +25,116 @@ test('autoSuggestMapping matches varied spreadsheet headers', () => {
   assert.equal(mapping.pharmacies, 'Chemist');
   assert.equal(mapping.products, 'Prescribed Products');
   assert.equal(mapping.city, 'HQ');
+});
+
+test('autoSuggestMapping maps exact Google Sheet Doctors and Pharmacies headers cleanly', () => {
+  const docHeaders = [
+    'Doctor_ID',
+    'Doctor_Name',
+    'Specialties',
+    'Hospital',
+    'Pharmacy_ID',
+    'Area',
+    'Camp',
+    'Potential',
+    'Prescriber_Status',
+    'Stockist',
+    'OP_Timing',
+    'Call_Schedule',
+    'Notes',
+    'Active',
+    'Create_Request_ID',
+    'Create_Product_Links',
+  ];
+  const docMap = autoSuggestMapping(docHeaders, 'doctors');
+  assert.equal(docMap.external_id, 'Doctor_ID');
+  assert.equal(docMap.name, 'Doctor_Name');
+  assert.equal(docMap.specialty, 'Specialties');
+  assert.equal(docMap.hospital_name, 'Hospital');
+  assert.equal(docMap.pharmacies, 'Pharmacy_ID');
+  assert.equal(docMap.area, 'Area');
+  assert.equal(docMap.camps, 'Camp');
+  assert.equal(docMap.potential, 'Potential');
+  assert.equal(docMap.prescriber_status, 'Prescriber_Status');
+  assert.equal(docMap.stockist, 'Stockist');
+  assert.equal(docMap.op_timing, 'OP_Timing');
+  assert.equal(docMap.call_schedule, 'Call_Schedule');
+  assert.equal(docMap.notes, 'Notes');
+  assert.equal(docMap.status, 'Active');
+  assert.equal(docMap.products, 'Create_Product_Links');
+
+  const pharmHeaders = [
+    'Pharmacy_ID',
+    'Pharmacy_Name',
+    'Area',
+    'Camp',
+    'Stockist',
+    'Identity_Status',
+    'Notes',
+    'Active',
+  ];
+  const pharmMap = autoSuggestMapping(pharmHeaders, 'pharmacies');
+  assert.equal(pharmMap.external_id, 'Pharmacy_ID');
+  assert.equal(pharmMap.name, 'Pharmacy_Name');
+  assert.equal(pharmMap.area, 'Area');
+  assert.equal(pharmMap.camp, 'Camp');
+  assert.equal(pharmMap.stockist, 'Stockist');
+  assert.equal(pharmMap.identity_status, 'Identity_Status');
+  assert.equal(pharmMap.notes, 'Notes');
+  assert.equal(pharmMap.status, 'Active');
+});
+
+test('sheetMeta composes and extracts IDs and doctor metadata without losing notes', () => {
+  const docNotes = composeImportedDoctorNotes({
+    external_id: 'DOC-042',
+    prescriber_status: 'Rx',
+    call_schedule: 'Tue & Fri',
+    potential: 'High',
+    stockist: 'Sri Sai Pharma',
+    op_timing: '10 AM - 2 PM',
+    notes: 'Prefers morning calls',
+  });
+  assert.equal(extractExternalId(docNotes, 'doctor'), 'DOC-042');
+  const parsed = parseDoctorMeta(docNotes);
+  assert.equal(parsed.prescriberStatus, 'Rx');
+  assert.equal(parsed.callSchedule, 'Tue & Fri');
+  assert.ok(parsed.cleanNotes.includes('Potential: High'));
+  assert.ok(parsed.cleanNotes.includes('OP Timing: 10 AM - 2 PM'));
+  assert.ok(parsed.cleanNotes.includes('Prefers morning calls'));
+
+  const pharmNotes = composeImportedPharmacyNotes({
+    external_id: 'PHM-009',
+    camp: 'Proddatur',
+    stockist: 'Sri Sai Pharma',
+    identity_status: 'Verified',
+    notes: 'Near RTC bus stand',
+  });
+  assert.equal(extractExternalId(pharmNotes, 'pharmacy'), 'PHM-009');
+  assert.ok(pharmNotes?.includes('Camp: Proddatur'));
+  assert.ok(pharmNotes?.includes('Identity Status: Verified'));
+});
+
+test('buildPharmacyLookupFromMatrix resolves Pharmacy_ID to real pharmacy names during import plan', () => {
+  const lookup = buildPharmacyLookupFromMatrix('Pharmacies', [
+    ['Pharmacy_ID', 'Pharmacy_Name', 'Area', 'Camp', 'Stockist', 'Identity_Status', 'Notes', 'Active'],
+    ['PHM-001', 'Sri Sai Medicals', 'Proddatur', 'Proddatur', 'ABC Stockist', 'Verified', '', 'TRUE'],
+  ]);
+  assert.ok(lookup);
+  assert.equal(lookup.count, 1);
+
+  const plan = buildImportPlan(
+    [{ Doctor_ID: 'DOC-001', Doctor_Name: 'Dr. Ravi Kumar', Pharmacy_ID: 'PHM-001' }],
+    { external_id: 'Doctor_ID', name: 'Doctor_Name', pharmacies: 'Pharmacy_ID' },
+    'doctors',
+    [{ id: 'd1', name: 'Dr. Ravi Kumar', external_id: 'DOC-001' }],
+    'update',
+    {
+      pharmacies: ['Sri Sai Medicals'],
+      pharmacyIdToName: { 'phm 001': 'Sri Sai Medicals' },
+    }
+  );
+  assert.equal(plan.updateCount, 1);
+  assert.deepEqual(plan.rows[0].unresolvedRelations, ['Matched pharmacy: Sri Sai Medicals']);
 });
 
 test('splitMultiValue splits delimited relation strings and deduplicates', () => {

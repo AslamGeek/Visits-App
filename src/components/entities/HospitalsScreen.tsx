@@ -12,6 +12,8 @@ import { Modal } from '../ui/Modal';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { formatPhoneHref, joinLocation } from '../../lib/utils/format';
+import { composeHospitalMeta, parseHospitalMeta } from '../../lib/hospitals/hospitalMeta';
+import { extractExternalId } from '../../lib/import/sheetMeta';
 
 const inputClass =
   'mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15';
@@ -31,6 +33,7 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
   const [viewing, setViewing] = useState<Hospital | null>(null);
   const [viewingDoctors, setViewingDoctors] = useState<Doctor[]>([]);
   const [deleting, setDeleting] = useState<Hospital | null>(null);
+  const [selectedPharmacyIds, setSelectedPharmacyIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const listQuery = useQuery({
@@ -42,6 +45,12 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
   const doctorsQuery = useQuery({
     queryKey: ['doctors-slim', orgId],
     queryFn: () => repository.listAllDoctorsSlim(orgId),
+    enabled: Boolean(orgId),
+  });
+
+  const pharmaciesQuery = useQuery({
+    queryKey: ['pharmacies', orgId],
+    queryFn: () => repository.listPharmacies(orgId),
     enabled: Boolean(orgId),
   });
 
@@ -57,6 +66,7 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
 
   const openCreate = () => {
     setEditing(null);
+    setSelectedPharmacyIds([]);
     reset({
       name: '', phone: '', alternate_phone: '', email: '', address: '',
       area: '', city: '', district: '', state: '', pin_code: '', notes: '',
@@ -67,12 +77,14 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
 
   const openEdit = async (h: Hospital) => {
     setEditing(h);
+    const meta = parseHospitalMeta(h.notes);
+    setSelectedPharmacyIds(meta.linkedPharmacyId ? [meta.linkedPharmacyId] : []);
     const linked = await repository.getHospitalDoctors(orgId, h.id);
     reset({
       name: h.name, phone: h.phone ?? '', alternate_phone: h.alternate_phone ?? '',
       email: h.email ?? '', address: h.address ?? '', area: h.area ?? '',
       city: h.city ?? '', district: h.district ?? '', state: h.state ?? '',
-      pin_code: h.pin_code ?? '', notes: h.notes ?? '', is_active: h.is_active,
+      pin_code: h.pin_code ?? '', notes: meta.cleanNotes, is_active: h.is_active,
       doctor_ids: linked.map((d) => d.id),
     });
     setFormOpen(true);
@@ -86,7 +98,19 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
   const onSubmit = async (raw: HospitalFormValues) => {
     if (!orgId) return;
     try {
-      const parsed = hospitalSchema.parse(raw) as HospitalInput;
+      const pharmacyId = selectedPharmacyIds[0] ?? null;
+      const pharmacy = pharmacyId
+        ? (pharmaciesQuery.data ?? []).find((p) => p.id === pharmacyId)
+        : null;
+      const composedNotes = composeHospitalMeta({
+        linkedPharmacyId: pharmacy?.id ?? null,
+        linkedPharmacyName: pharmacy?.name ?? null,
+        notes: raw.notes,
+      });
+      const parsed = hospitalSchema.parse({
+        ...raw,
+        notes: composedNotes,
+      }) as HospitalInput;
       if (editing) {
         await repository.updateHospital(orgId, editing.id, parsed);
         showToast('Hospital updated', { description: parsed.name });
@@ -167,6 +191,11 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
           <ul className="divide-y divide-slate-100">
             {items.map((h) => {
               const phoneHref = formatPhoneHref(h.phone);
+              const meta = parseHospitalMeta(h.notes);
+              const linkedPharm =
+                (meta.linkedPharmacyId
+                  ? (pharmaciesQuery.data ?? []).find((p) => p.id === meta.linkedPharmacyId)?.name
+                  : null) || meta.linkedPharmacyName;
               return (
                 <li key={h.id} className="flex items-center gap-2 px-4 py-3 hover:bg-slate-50/80 md:px-5">
                   <button type="button" onClick={() => void openDetail(h)} className="min-w-0 flex-1 text-left">
@@ -175,7 +204,11 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
                       {joinLocation(h.area, h.city) || h.address || 'Location not set'}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      {[h.phone, `${h.doctor_count ?? 0} associated doctor${h.doctor_count === 1 ? '' : 's'}`]
+                      {[
+                        linkedPharm ? `Pharmacy: ${linkedPharm}` : null,
+                        h.phone,
+                        `${h.doctor_count ?? 0} doctor${h.doctor_count === 1 ? '' : 's'}`,
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
@@ -249,12 +282,28 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
             </div>
           </div>
 
+          <MultiSelectSearch
+            label="Linked Pharmacy (one per hospital)"
+            single
+            selectedIds={selectedPharmacyIds}
+            onChange={(ids) => setSelectedPharmacyIds(ids.slice(0, 1))}
+            options={(pharmaciesQuery.data ?? []).map((p) => {
+              const extId = extractExternalId(p.notes, 'pharmacy');
+              return {
+                id: p.id,
+                label: p.name,
+                sublabel: [extId, joinLocation(p.area, p.city)].filter(Boolean).join(' · ') || undefined,
+              };
+            })}
+            placeholder="Search pharmacy to link..."
+          />
+
           <Controller
             control={control}
             name="doctor_ids"
             render={({ field }) => (
               <MultiSelectSearch
-                label="Associated Doctors"
+                label="Associated Doctors (multiple)"
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
                 options={(doctorsQuery.data ?? []).map((d) => ({
@@ -281,10 +330,22 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
         subtitle={viewing ? [joinLocation(viewing.area, viewing.city), viewing.phone].filter(Boolean).join(' · ') : undefined}
         size="sm"
       >
-        {viewing && (
+        {viewing && (() => {
+          const meta = parseHospitalMeta(viewing.notes);
+          const linkedPharm =
+            (meta.linkedPharmacyId
+              ? (pharmaciesQuery.data ?? []).find((p) => p.id === meta.linkedPharmacyId)?.name
+              : null) || meta.linkedPharmacyName;
+          return (
           <div className="space-y-4">
             {viewing.address && <p className="text-xs text-slate-600">{viewing.address}</p>}
-            {viewing.notes && <p className="text-xs text-slate-600">{viewing.notes}</p>}
+            {linkedPharm && (
+              <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs">
+                <span className="text-slate-500">Linked Pharmacy</span>
+                <span className="font-medium text-slate-900">{linkedPharm}</span>
+              </div>
+            )}
+            {meta.cleanNotes && <p className="text-xs text-slate-600">{meta.cleanNotes}</p>}
             <div className="border-t border-slate-100 pt-3">
               <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                 <Users className="h-3.5 w-3.5" /> Affiliated Doctors ({viewingDoctors.length})
@@ -315,7 +376,8 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
       </Modal>
 
       <ConfirmDialog

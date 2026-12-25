@@ -519,8 +519,8 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     return docs
       .filter((d) => !d.archived_at)
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map(({ id, name, specialty, city, area, phone, registration_number, clinic_name, is_active }) => ({
-        id, name, specialty, city, area, phone, registration_number, clinic_name, is_active,
+      .map(({ id, name, specialty, city, area, phone, registration_number, clinic_name, is_active, notes }) => ({
+        id, name, specialty, city, area, phone, registration_number, clinic_name, is_active, notes,
       }));
   }
 

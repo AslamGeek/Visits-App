@@ -22,6 +22,14 @@ import {
   type PlannedImportRow,
 } from '../../lib/import/mapper';
 import { formatDateTime, normalizeText } from '../../lib/utils/format';
+import {
+  buildPharmacyLookupFromMatrix,
+  composeImportedDoctorNotes,
+  composeImportedPharmacyNotes,
+  extractExternalId,
+  resolvePharmacyTokenLabel,
+  type PharmacySheetLookup,
+} from '../../lib/import/sheetMeta';
 
 type WizardStep = 'upload' | 'map' | 'preview' | 'summary';
 
@@ -61,6 +69,7 @@ export const ImportScreen: React.FC = () => {
   const [duplicateStrategy, setDuplicateStrategy] = useState<'update' | 'skip'>('update');
   const [createMissingRelations, setCreateMissingRelations] = useState(true);
   const [flaggedOverrides, setFlaggedOverrides] = useState<Record<number, 'create' | 'skip'>>({});
+  const [pharmacySheetLookup, setPharmacySheetLookup] = useState<PharmacySheetLookup | null>(null);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ExecutionResult | null>(null);
 
@@ -118,6 +127,24 @@ export const ImportScreen: React.FC = () => {
     setRows(parsedRows);
     setMapping(autoSuggestMapping(rawHeaders, targetEntity));
     setFlaggedOverrides({});
+
+    if (targetEntity === 'doctors') {
+      let foundLookup: PharmacySheetLookup | null = null;
+      for (const otherName of wb.SheetNames) {
+        if (otherName === sheetName) continue;
+        const otherWs = wb.Sheets[otherName];
+        if (!otherWs) continue;
+        const otherMatrix = XLSX.utils.sheet_to_json<unknown[]>(otherWs, { header: 1, defval: '' });
+        const parsedLookup = buildPharmacyLookupFromMatrix(otherName, otherMatrix);
+        if (parsedLookup) {
+          foundLookup = parsedLookup;
+          break;
+        }
+      }
+      setPharmacySheetLookup(foundLookup);
+    } else {
+      setPharmacySheetLookup(null);
+    }
   };
 
   const handleFile = async (file: File) => {
@@ -149,14 +176,41 @@ export const ImportScreen: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const existingPharmacyIdToName = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (pharmacySheetLookup) {
+      for (const [key, entry] of Object.entries(pharmacySheetLookup.entriesById)) {
+        map[key] = entry.name;
+      }
+    }
+    for (const p of pharmaciesQuery.data ?? []) {
+      const extId = extractExternalId(p.notes, 'pharmacy');
+      if (extId) {
+        map[normalizeText(extId)] = p.name;
+      }
+    }
+    return map;
+  }, [pharmacySheetLookup, pharmaciesQuery.data]);
+
   const existingRecords = useMemo(() => {
     if (target === 'doctors') {
       return (doctorsSlimQuery.data ?? []).map((d) => ({
-        id: d.id, name: d.name, city: d.city, phone: d.phone, registration_number: d.registration_number,
+        id: d.id,
+        name: d.name,
+        external_id: extractExternalId(d.notes, 'doctor'),
+        city: d.city,
+        phone: d.phone,
+        registration_number: d.registration_number,
       }));
     }
     if (target === 'pharmacies') {
-      return (pharmaciesQuery.data ?? []).map((p) => ({ id: p.id, name: p.name, city: p.city, phone: p.phone }));
+      return (pharmaciesQuery.data ?? []).map((p) => ({
+        id: p.id,
+        name: p.name,
+        external_id: extractExternalId(p.notes, 'pharmacy'),
+        city: p.city,
+        phone: p.phone,
+      }));
     }
     if (target === 'hospitals') {
       return (hospitalsQuery.data ?? []).map((h) => ({ id: h.id, name: h.name, city: h.city, phone: h.phone }));
@@ -172,10 +226,11 @@ export const ImportScreen: React.FC = () => {
     return buildImportPlan(rows, mapping, target, existingRecords, duplicateStrategy, {
       hospitals: (hospitalsQuery.data ?? []).map((h) => h.name),
       pharmacies: (pharmaciesQuery.data ?? []).map((p) => p.name),
+      pharmacyIdToName: existingPharmacyIdToName,
       products: (productsQuery.data ?? []).map((p) => p.name),
       camps: (campsQuery.data ?? []).map((c) => c.name),
     });
-  }, [rows, mapping, target, existingRecords, duplicateStrategy, hospitalsQuery.data, pharmaciesQuery.data, productsQuery.data, campsQuery.data]);
+  }, [rows, mapping, target, existingRecords, duplicateStrategy, existingPharmacyIdToName, hospitalsQuery.data, pharmaciesQuery.data, productsQuery.data, campsQuery.data]);
 
   const executeImport = async () => {
     if (!plan || !orgId) return;
@@ -190,6 +245,13 @@ export const ImportScreen: React.FC = () => {
     // Local lookup caches so relations created mid-import are reused
     const hospitalCache = new Map((hospitalsQuery.data ?? []).map((h) => [normalizeText(h.name), h.id]));
     const pharmacyCache = new Map((pharmaciesQuery.data ?? []).map((p) => [normalizeText(p.name), p.id]));
+    const pharmacyByExtId = new Map<string, string>();
+    for (const p of pharmaciesQuery.data ?? []) {
+      const extId = extractExternalId(p.notes, 'pharmacy');
+      if (extId) {
+        pharmacyByExtId.set(normalizeText(extId), p.id);
+      }
+    }
     const productCache = new Map((productsQuery.data ?? []).map((p) => [normalizeText(p.name), p.id]));
     const campCache = new Map((campsQuery.data ?? []).map((c) => [normalizeText(c.name), c.id]));
     const doctorCache = new Map((doctorsSlimQuery.data ?? []).map((d) => [normalizeText(d.name), d.id]));
@@ -202,12 +264,36 @@ export const ImportScreen: React.FC = () => {
       hospitalCache.set(key, h.id);
       return h.id;
     };
-    const ensurePharmacy = async (name: string): Promise<string | null> => {
-      const key = normalizeText(name);
-      if (pharmacyCache.has(key)) return pharmacyCache.get(key)!;
+    const ensurePharmacy = async (token: string): Promise<string | null> => {
+      const tokenKey = normalizeText(token);
+      if (pharmacyByExtId.has(tokenKey)) return pharmacyByExtId.get(tokenKey)!;
+
+      const resolved = resolvePharmacyTokenLabel(token, existingPharmacyIdToName);
+      const nameKey = normalizeText(resolved.label);
+      if (pharmacyCache.has(nameKey)) {
+        const existingId = pharmacyCache.get(nameKey)!;
+        if (resolved.fromIdLookup) pharmacyByExtId.set(tokenKey, existingId);
+        return existingId;
+      }
+
       if (!createMissingRelations) return null;
-      const p = await repository.createPharmacy(orgId, { name: name.trim(), is_active: true });
-      pharmacyCache.set(key, p.id);
+      const lookupEntry = pharmacySheetLookup?.entriesById[tokenKey];
+      const p = await repository.createPharmacy(orgId, {
+        name: resolved.label,
+        area: lookupEntry?.area ?? null,
+        notes: lookupEntry
+          ? composeImportedPharmacyNotes({
+              external_id: lookupEntry.externalId,
+              camp: lookupEntry.camp,
+              stockist: lookupEntry.stockist,
+              identity_status: lookupEntry.identity_status,
+              notes: lookupEntry.notes,
+            })
+          : null,
+        is_active: lookupEntry ? parseStatusBoolean(lookupEntry.active ?? undefined) : true,
+      });
+      pharmacyCache.set(nameKey, p.id);
+      if (lookupEntry) pharmacyByExtId.set(tokenKey, p.id);
       return p.id;
     };
     const ensureProduct = async (name: string): Promise<string | null> => {
@@ -252,21 +338,24 @@ export const ImportScreen: React.FC = () => {
           const m = row.mapped;
           if (target === 'doctors') {
             const primaryHospitalId = m.hospital_name ? await ensureHospital(m.hospital_name) : null;
-            const pharmacyIds: string[] = [];
+            const pharmacyIdSet = new Set<string>();
             for (const pName of splitMultiValue(m.pharmacies)) {
               const id = await ensurePharmacy(pName);
-              if (id) pharmacyIds.push(id);
+              if (id) pharmacyIdSet.add(id);
             }
-            const productIds: string[] = [];
+            const pharmacyIds = Array.from(pharmacyIdSet).slice(0, 1);
+            const productIdSet = new Set<string>();
             for (const pName of splitMultiValue(m.products)) {
               const id = await ensureProduct(pName);
-              if (id) productIds.push(id);
+              if (id) productIdSet.add(id);
             }
-            const campIds: string[] = [];
+            const productIds = Array.from(productIdSet);
+            const campIdSet = new Set<string>();
             for (const cName of splitMultiValue(m.camps)) {
               const id = await ensureCamp(cName);
-              if (id) campIds.push(id);
+              if (id) campIdSet.add(id);
             }
+            const campIds = Array.from(campIdSet);
 
             const payload = {
               name: m.name,
@@ -284,7 +373,15 @@ export const ImportScreen: React.FC = () => {
               district: m.district || null,
               state: m.state || null,
               pin_code: m.pin_code || null,
-              notes: m.notes || null,
+              notes: composeImportedDoctorNotes({
+                external_id: m.external_id,
+                prescriber_status: m.prescriber_status,
+                call_schedule: m.call_schedule,
+                potential: m.potential,
+                stockist: m.stockist,
+                op_timing: m.op_timing,
+                notes: m.notes,
+              }),
               is_active: parseStatusBoolean(m.status),
               ...(pharmacyIds.length > 0 ? { pharmacy_ids: pharmacyIds } : {}),
               ...(productIds.length > 0 ? { product_ids: productIds } : {}),
@@ -314,8 +411,14 @@ export const ImportScreen: React.FC = () => {
               district: m.district || null,
               state: m.state || null,
               pin_code: m.pin_code || null,
-              notes: m.notes || null,
-              is_active: true,
+              notes: composeImportedPharmacyNotes({
+                external_id: m.external_id,
+                camp: m.camp,
+                stockist: m.stockist,
+                identity_status: m.identity_status,
+                notes: m.notes,
+              }),
+              is_active: parseStatusBoolean(m.status),
               ...(docIds.length > 0 ? { doctor_ids: docIds } : {}),
             };
             if (effectiveAction === 'update' && row.matchedId) {
@@ -436,6 +539,7 @@ export const ImportScreen: React.FC = () => {
     setMapping({});
     setFileName('');
     setFlaggedOverrides({});
+    setPharmacySheetLookup(null);
     setResult(null);
   };
 
@@ -587,6 +691,14 @@ export const ImportScreen: React.FC = () => {
               </select>
             )}
           </div>
+
+          {target === 'doctors' && pharmacySheetLookup && (
+            <p className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs text-blue-900">
+              Detected <span className="font-semibold">{pharmacySheetLookup.count}</span> pharmacies in tab{' '}
+              <span className="font-semibold">{pharmacySheetLookup.sheetName}</span> —{' '}
+              <span className="font-medium">Pharmacy_ID</span> values will auto-link to their real pharmacy names.
+            </p>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {TARGET_FIELDS[target].map((field) => (

@@ -30,7 +30,7 @@ export interface CrmRepository {
 
   // Doctors
   listDoctors(orgId: string, filters: DoctorFilters): Promise<PaginatedResult<DoctorListItem>>;
-  listAllDoctorsSlim(orgId: string): Promise<Pick<Doctor, 'id' | 'name' | 'specialty' | 'city' | 'area' | 'phone' | 'registration_number' | 'clinic_name' | 'is_active'>[]>;
+  listAllDoctorsSlim(orgId: string): Promise<Pick<Doctor, 'id' | 'name' | 'specialty' | 'city' | 'area' | 'phone' | 'registration_number' | 'clinic_name' | 'is_active' | 'notes'>[]>;
   getDoctorDetail(orgId: string, doctorId: string): Promise<DoctorDetail | null>;
   createDoctor(orgId: string, input: DoctorInput): Promise<Doctor>;
   updateDoctor(orgId: string, doctorId: string, input: DoctorInput): Promise<Doctor>;

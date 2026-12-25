@@ -295,12 +295,15 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
         notes: raw.notes,
       });
 
-      const primaryHospitalId = raw.hospital_ids?.[0] ?? raw.primary_hospital_id ?? null;
+      const singleHospitalId = raw.hospital_ids?.[0] ?? null;
+      const singlePharmacyId = raw.pharmacy_ids?.[0] ?? null;
 
       const parsed = doctorSchema.parse({
         ...raw,
         specialty: formatSpecialties(selectedSpecialties),
-        primary_hospital_id: primaryHospitalId,
+        primary_hospital_id: singleHospitalId,
+        hospital_ids: singleHospitalId ? [singleHospitalId] : [],
+        pharmacy_ids: singlePharmacyId ? [singlePharmacyId] : [],
         product_ids:
           prescriberStatus.toLowerCase() === 'nrx' ? [] : (raw.product_ids ?? []),
         camp_ids: Array.from(new Set(finalCampIds)),
@@ -339,13 +342,8 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
           is_active: true,
         });
         setLocalHospitals((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
-        const currentIds = watch('hospital_ids') ?? [];
-        if (!currentIds.includes(created.id)) {
-          setValue('hospital_ids', [...currentIds, created.id]);
-        }
-        if (!watch('primary_hospital_id')) {
-          setValue('primary_hospital_id', created.id);
-        }
+        setValue('hospital_ids', [created.id]);
+        setValue('primary_hospital_id', created.id);
         showToast('Hospital created and linked', { description: created.name });
       } else if (quickCreate.type === 'pharmacy') {
         const created = await repository.createPharmacy(activeOrg.id, {
@@ -355,10 +353,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
           is_active: true,
         });
         setLocalPharmacies((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
-        const currentIds = watch('pharmacy_ids') ?? [];
-        if (!currentIds.includes(created.id)) {
-          setValue('pharmacy_ids', [...currentIds, created.id]);
-        }
+        setValue('pharmacy_ids', [created.id]);
         showToast('Pharmacy created and linked', { description: created.name });
       } else if (quickCreate.type === 'product') {
         const created = await repository.createProduct(activeOrg.id, {
@@ -553,7 +548,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
             </div>
           </div>
 
-          {/* 6. Hospital */}
+          {/* 6. Hospital (one per doctor) */}
           <Controller
             control={control}
             name="hospital_ids"
@@ -561,6 +556,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
               <MultiSelectSearch
                 label="Hospital"
                 floatingLabel
+                single
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
                 options={localHospitals.map((h) => ({
@@ -582,7 +578,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
             )}
           />
 
-          {/* 7. Pharmacy */}
+          {/* 7. Pharmacy (one per doctor) */}
           <Controller
             control={control}
             name="pharmacy_ids"
@@ -590,6 +586,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
               <MultiSelectSearch
                 label="Pharmacy"
                 floatingLabel
+                single
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
                 options={localPharmacies.map((p) => ({

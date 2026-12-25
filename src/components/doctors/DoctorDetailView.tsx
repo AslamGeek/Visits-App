@@ -25,6 +25,8 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { composeDoctorMeta, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
+import { extractExternalId } from '../../lib/import/sheetMeta';
+import { SearchableLinkList } from './SearchableLinkList';
 
 type DetailTab = 'overview' | 'products' | 'pharmacies' | 'hospitals' | 'camps' | 'visits' | 'notes';
 
@@ -117,33 +119,87 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
     }
   };
 
+  const buildDoctorPayload = (overrides: Record<string, unknown> = {}) => ({
+    name: doctor.name,
+    specialty: doctor.specialty,
+    qualification: doctor.qualification,
+    registration_number: doctor.registration_number,
+    phone: doctor.phone,
+    alternate_phone: doctor.alternate_phone,
+    email: doctor.email,
+    clinic_name: doctor.clinic_name,
+    primary_hospital_id: doctor.primary_hospital_id,
+    address: doctor.address,
+    area: doctor.area,
+    city: doctor.city,
+    district: doctor.district,
+    state: doctor.state,
+    pin_code: doctor.pin_code,
+    notes: doctor.notes,
+    is_active: doctor.is_active,
+    ...overrides,
+  });
+
+  const handleSetSinglePharmacy = async (pharmacyId: string | null) => {
+    if (!activeOrg) return;
+    setBusy(true);
+    try {
+      await repository.updateDoctor(
+        activeOrg.id,
+        doctor.id,
+        buildDoctorPayload({ pharmacy_ids: pharmacyId ? [pharmacyId] : [] })
+      );
+      showToast(pharmacyId ? (doctor.pharmacies.length > 0 ? 'Pharmacy updated' : 'Pharmacy linked') : 'Pharmacy unlinked');
+      onRefresh();
+    } catch (err) {
+      showToast('Could not update pharmacy', {
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSetSingleHospital = async (hospitalId: string | null) => {
+    if (!activeOrg) return;
+    setBusy(true);
+    try {
+      await repository.updateDoctor(
+        activeOrg.id,
+        doctor.id,
+        buildDoctorPayload({
+          primary_hospital_id: hospitalId,
+          hospital_ids: hospitalId ? [hospitalId] : [],
+        })
+      );
+      showToast(hospitalId ? (doctor.hospitals.length > 0 ? 'Hospital updated' : 'Hospital linked') : 'Hospital unlinked');
+      onRefresh();
+    } catch (err) {
+      showToast('Could not update hospital', {
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSaveNote = async () => {
     if (!activeOrg) return;
     setBusy(true);
     try {
-      await repository.updateDoctor(activeOrg.id, doctor.id, {
-        name: doctor.name,
-        specialty: doctor.specialty,
-        qualification: doctor.qualification,
-        registration_number: doctor.registration_number,
-        phone: doctor.phone,
-        alternate_phone: doctor.alternate_phone,
-        email: doctor.email,
-        clinic_name: doctor.clinic_name,
-        primary_hospital_id: doctor.primary_hospital_id,
-        address: doctor.address,
-        area: doctor.area,
-        city: doctor.city,
-        district: doctor.district,
-        state: doctor.state,
-        pin_code: doctor.pin_code,
-        notes: composeDoctorMeta({
-          prescriberStatus: parsedMeta.prescriberStatus,
-          callSchedule: parsedMeta.callSchedule,
-          notes: noteText.trim() || null,
-        }),
-        is_active: doctor.is_active,
-      });
+      await repository.updateDoctor(
+        activeOrg.id,
+        doctor.id,
+        buildDoctorPayload({
+          notes: composeDoctorMeta({
+            prescriberStatus: parsedMeta.prescriberStatus,
+            callSchedule: parsedMeta.callSchedule,
+            notes: noteText.trim() || null,
+          }),
+        })
+      );
       showToast('Notes updated');
       setNoteOpen(false);
       onRefresh();
@@ -184,8 +240,8 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   const tabs: { id: DetailTab; label: string; count?: number }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'products', label: 'Products', count: doctor.products.length },
-    { id: 'pharmacies', label: 'Pharmacies', count: doctor.pharmacies.length },
-    { id: 'hospitals', label: 'Hospitals', count: doctor.hospitals.length },
+    { id: 'pharmacies', label: 'Pharmacy', count: doctor.pharmacies.length },
+    { id: 'hospitals', label: 'Hospital', count: doctor.hospitals.length },
     { id: 'camps', label: 'Camps', count: doctor.camps.length },
     { id: 'visits', label: 'Visit History', count: doctor.visits.length },
     { id: 'notes', label: 'Notes' },
@@ -295,7 +351,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
-            Link Pharmacy
+            {doctor.pharmacies.length > 0 ? 'Change Pharmacy' : 'Link Pharmacy'}
           </button>
           <button
             type="button"
@@ -382,8 +438,8 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
             <div className="grid grid-cols-2 divide-slate-100 border-t border-slate-100 pt-4 sm:grid-cols-4 sm:divide-x md:col-span-2">
               {([
                 { label: 'Products', count: doctor.products.length, targetTab: 'products' as DetailTab },
-                { label: 'Pharmacies', count: doctor.pharmacies.length, targetTab: 'pharmacies' as DetailTab },
-                { label: 'Hospitals', count: doctor.hospitals.length, targetTab: 'hospitals' as DetailTab },
+                { label: 'Pharmacy', count: doctor.pharmacies.length, targetTab: 'pharmacies' as DetailTab },
+                { label: 'Hospital', count: doctor.hospitals.length, targetTab: 'hospitals' as DetailTab },
                 { label: 'Visits', count: doctor.visits.length, targetTab: 'visits' as DetailTab },
               ]).map((item) => (
                 <button
@@ -444,7 +500,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
         {tab === 'pharmacies' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">Linked Pharmacies</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Linked Pharmacy</h2>
               <div className="flex items-center gap-2">
                 {onOpenDirectory && (
                   <button
@@ -461,12 +517,12 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                   className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-800"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Link Pharmacy
+                  {doctor.pharmacies.length > 0 ? 'Change Pharmacy' : 'Link Pharmacy'}
                 </button>
               </div>
             </div>
             {doctor.pharmacies.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">No pharmacies linked yet.</p>
+              <p className="py-8 text-center text-sm text-slate-500">No pharmacy linked yet.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {doctor.pharmacies.map((ph) => (
@@ -496,7 +552,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
         {tab === 'hospitals' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">Affiliated Hospitals</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Linked Hospital</h2>
               <div className="flex items-center gap-2">
                 {onOpenDirectory && (
                   <button
@@ -513,38 +569,31 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                   className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-800"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Link Hospital
+                  {doctor.hospitals.length > 0 ? 'Change Hospital' : 'Link Hospital'}
                 </button>
               </div>
             </div>
             {doctor.hospitals.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">No hospitals linked yet.</p>
+              <p className="py-8 text-center text-sm text-slate-500">No hospital linked yet.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {doctor.hospitals.map((h) => (
                   <li key={h.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
-                        {h.name}
-                        {h.id === doctor.primary_hospital_id && (
-                          <span className="ml-2 text-xs font-normal text-blue-700">· Primary</span>
-                        )}
-                      </p>
+                      <p className="truncate text-sm font-medium text-slate-900">{h.name}</p>
                       <p className="truncate text-xs text-slate-500">
                         {[joinLocation(h.area, h.city), h.phone].filter(Boolean).join(' · ') || 'No contact info'}
                       </p>
                     </div>
-                    {h.id !== doctor.primary_hospital_id && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void handleUnlink('hospital', h.id)}
-                        aria-label={`Unlink ${h.name}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSetSingleHospital(null)}
+                      aria-label={`Unlink ${h.name}`}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -677,120 +726,99 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
       {/* Link Product Modal */}
       <Modal open={linkProductOpen} onClose={() => setLinkProductOpen(false)} title="Associate product" size="sm">
-        {availableProducts.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">All active products are already linked.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {availableProducts.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    void handleLink('product', p.id);
-                    setLinkProductOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{p.name}</p>
-                    <p className="text-xs text-slate-500">{[p.brand_name, p.category].filter(Boolean).join(' · ')}</p>
-                  </div>
-                  <Plus className="h-4 w-4 text-blue-700" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <SearchableLinkList
+          items={availableProducts.map((p) => ({
+            id: p.id,
+            label: p.name,
+            sublabel: [p.brand_name, p.category].filter(Boolean).join(' · ') || undefined,
+            searchText: p.description ?? undefined,
+          }))}
+          nounSingular="product"
+          nounPlural="products"
+          placeholder="Search products by name or brand..."
+          emptyAllLinkedText="All active products are already linked."
+          busy={busy}
+          onSelect={(id) => {
+            void handleLink('product', id);
+            setLinkProductOpen(false);
+          }}
+        />
       </Modal>
 
       {/* Link Pharmacy Modal */}
-      <Modal open={linkPharmacyOpen} onClose={() => setLinkPharmacyOpen(false)} title="Link pharmacy" size="sm">
-        {availablePharmacies.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">All pharmacies are already linked.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {availablePharmacies.map((ph) => (
-              <li key={ph.id}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    void handleLink('pharmacy', ph.id);
-                    setLinkPharmacyOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{ph.name}</p>
-                    <p className="text-xs text-slate-500">{joinLocation(ph.area, ph.city)}</p>
-                  </div>
-                  <Plus className="h-4 w-4 text-blue-700" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Modal
+        open={linkPharmacyOpen}
+        onClose={() => setLinkPharmacyOpen(false)}
+        title={doctor.pharmacies.length > 0 ? 'Change pharmacy' : 'Link pharmacy'}
+        size="sm"
+      >
+        <SearchableLinkList
+          items={availablePharmacies.map((ph) => {
+            const extId = extractExternalId(ph.notes, 'pharmacy');
+            return {
+              id: ph.id,
+              label: ph.name,
+              sublabel: [extId, joinLocation(ph.area, ph.city)].filter(Boolean).join(' · ') || undefined,
+              searchText: [extId, ph.phone, ph.notes].filter(Boolean).join(' '),
+            };
+          })}
+          nounSingular="pharmacy"
+          nounPlural="pharmacies"
+          placeholder="Search pharmacies by name, area, or ID..."
+          emptyAllLinkedText="No other pharmacies available."
+          busy={busy}
+          onSelect={(id) => {
+            void handleSetSinglePharmacy(id);
+            setLinkPharmacyOpen(false);
+          }}
+        />
       </Modal>
 
       {/* Link Hospital Modal */}
-      <Modal open={linkHospitalOpen} onClose={() => setLinkHospitalOpen(false)} title="Link hospital" size="sm">
-        {availableHospitals.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">All hospitals are already linked.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {availableHospitals.map((h) => (
-              <li key={h.id}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    void handleLink('hospital', h.id);
-                    setLinkHospitalOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{h.name}</p>
-                    <p className="text-xs text-slate-500">{joinLocation(h.area, h.city)}</p>
-                  </div>
-                  <Plus className="h-4 w-4 text-blue-700" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Modal
+        open={linkHospitalOpen}
+        onClose={() => setLinkHospitalOpen(false)}
+        title={doctor.hospitals.length > 0 ? 'Change hospital' : 'Link hospital'}
+        size="sm"
+      >
+        <SearchableLinkList
+          items={availableHospitals.map((h) => ({
+            id: h.id,
+            label: h.name,
+            sublabel: joinLocation(h.area, h.city) || undefined,
+            searchText: [h.phone, h.notes].filter(Boolean).join(' '),
+          }))}
+          nounSingular="hospital"
+          nounPlural="hospitals"
+          placeholder="Search hospitals by name or area..."
+          emptyAllLinkedText="No other hospitals available."
+          busy={busy}
+          onSelect={(id) => {
+            void handleSetSingleHospital(id);
+            setLinkHospitalOpen(false);
+          }}
+        />
       </Modal>
 
       {/* Link Camp Modal */}
       <Modal open={linkCampOpen} onClose={() => setLinkCampOpen(false)} title="Associate camp" size="sm">
-        {availableCamps.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">All camps are already associated.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {availableCamps.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    void handleLink('camp', c.id);
-                    setLinkCampOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{c.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {[c.camp_date ? formatShortDate(c.camp_date) : null, c.venue].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <Plus className="h-4 w-4 text-blue-700" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <SearchableLinkList
+          items={availableCamps.map((c) => ({
+            id: c.id,
+            label: c.name,
+            sublabel: [c.camp_date ? formatShortDate(c.camp_date) : null, c.venue, c.area].filter(Boolean).join(' · ') || undefined,
+            searchText: c.description ?? undefined,
+          }))}
+          nounSingular="camp"
+          nounPlural="camps"
+          placeholder="Search camps by name or venue..."
+          emptyAllLinkedText="All camps are already associated."
+          busy={busy}
+          onSelect={(id) => {
+            void handleLink('camp', id);
+            setLinkCampOpen(false);
+          }}
+        />
       </Modal>
 
       {/* Edit Note Modal */}
