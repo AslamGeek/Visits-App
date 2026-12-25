@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Building2,
-  ChevronDown,
   Clock,
   Edit3,
+  Flag,
+  MapPin,
   Pill,
   Plus,
   Store,
@@ -46,7 +47,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
   const [linkProductOpen, setLinkProductOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [secondaryOpen, setSecondaryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const handleLinkProduct = async (entityId: string) => {
@@ -100,16 +100,8 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
   const primaryHospital = doctor.hospitals[0] ?? doctor.primary_hospital ?? null;
   const linkedPharmacy = doctor.pharmacies[0] ?? null;
-
-  const secondaryRows: [string, string][] = [
-    ['Phone', doctor.phone ?? ''],
-    ['Alternate Phone', doctor.alternate_phone ?? ''],
-    ['Email', doctor.email ?? ''],
-    ['Registration No.', doctor.registration_number ?? ''],
-    ['Clinic', doctor.clinic_name ?? ''],
-    ['Address', doctor.address ?? ''],
-    ['District / State / PIN', [doctor.district, doctor.state, doctor.pin_code].filter(Boolean).join(', ')],
-  ].filter((row): row is [string, string] => Boolean(row[1].trim()));
+  const campNames = doctor.camps.map((c) => c.name).filter(Boolean);
+  const areaName = doctor.area?.trim() || null;
 
   return (
     <div className="space-y-4">
@@ -191,7 +183,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
       {/* Critical Snapshot Grid — Prescribing Products, Hospital, and Pharmacy up front */}
       <section aria-label="Doctor snapshot" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {/* Prescribing Products */}
-        <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 sm:order-2 sm:row-span-2">
+        <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 sm:order-2 sm:row-span-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
               <Pill className={`h-3.5 w-3.5 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
@@ -298,6 +290,48 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
             <p className="mt-2 text-sm text-slate-400">Not linked</p>
           )}
         </div>
+
+        {/* Camp & Area (read-only) */}
+        <div className="grid grid-cols-2 gap-3 sm:order-4">
+          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                <Flag className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <span>Camp</span>
+              </div>
+              {onOpenDirectory && campNames.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDirectory('camps')}
+                  className="min-h-[28px] rounded-md px-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                >
+                  All
+                </button>
+              )}
+            </div>
+            {campNames.length > 0 ? (
+              <p className="mt-2 text-sm font-semibold text-slate-900 leading-snug">
+                {campNames.join(', ')}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-slate-400">Not linked</p>
+            )}
+          </div>
+
+          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+              <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <span>Area</span>
+            </div>
+            {areaName ? (
+              <p className="mt-2 text-sm font-semibold text-slate-900 leading-snug">
+                {areaName}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-slate-400">Not set</p>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* Notes (shown cleanly right after the snapshot when present) */}
@@ -307,35 +341,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
             {parsedMeta.cleanNotes}
           </p>
-        </section>
-      )}
-
-      {/* Secondary Details — tucked cleanly at the bottom */}
-      {secondaryRows.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white">
-          <button
-            type="button"
-            onClick={() => setSecondaryOpen((prev) => !prev)}
-            aria-expanded={secondaryOpen}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50/70 md:px-5 rounded-2xl"
-          >
-            <span>More Details</span>
-            <ChevronDown
-              className={`h-4 w-4 text-slate-400 transition-transform ${
-                secondaryOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-          {secondaryOpen && (
-            <dl className="divide-y divide-slate-100 border-t border-slate-100 px-4 pb-2 md:px-5 text-sm">
-              {secondaryRows.map(([label, val]) => (
-                <div key={label} className="flex items-start justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-xs text-slate-500">{label}</dt>
-                  <dd className="text-right font-medium text-slate-900">{val}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </section>
       )}
 

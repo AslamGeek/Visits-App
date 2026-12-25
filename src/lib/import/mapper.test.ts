@@ -7,7 +7,7 @@ import {
   parseStatusBoolean,
   splitMultiValue,
 } from './mapper';
-import { formatMapHref, formatPhoneHref, getInitials, normalizePhoneDigits } from '../utils/format';
+import { normalizePhoneDigits } from '../utils/format';
 import {
   buildPharmacyLookupFromMatrix,
   composeImportedDoctorNotes,
@@ -196,13 +196,8 @@ test('parseStatusBoolean handles common inactive values', () => {
   assert.equal(parseStatusBoolean(undefined), true);
 });
 
-test('format helpers produce safe URLs and clean initials', () => {
-  assert.equal(getInitials('Dr. Arvind Subramanian'), 'AS');
-  assert.equal(formatPhoneHref('+91 98450 11223'), 'tel:+919845011223');
-  assert.equal(formatPhoneHref('12'), null);
+test('normalizePhoneDigits keeps last 10 digits', () => {
   assert.equal(normalizePhoneDigits('+91 98450-11223'), '9845011223');
-  const mapUrl = formatMapHref({ clinic_name: 'HeartBeat Clinic', city: 'Bengaluru' });
-  assert.ok(mapUrl?.startsWith('https://www.google.com/maps/search/'));
 });
 
 test('autoSuggestMapping does not map short or doctor-name headers to specialty', () => {

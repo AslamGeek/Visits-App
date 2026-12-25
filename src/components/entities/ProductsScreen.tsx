@@ -47,7 +47,7 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['products', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctors', orgId] });
+    void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
   };
 

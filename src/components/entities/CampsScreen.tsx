@@ -59,7 +59,7 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['camps', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctors', orgId] });
+    void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
   };
 

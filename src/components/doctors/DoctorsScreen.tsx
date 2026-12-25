@@ -67,19 +67,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     [filters, searchInput]
   );
 
-  // Compact dashboard counts
-  const countsQuery = useQuery({
-    queryKey: ['counts', orgId],
-    queryFn: () => repository.getDashboardCounts(orgId),
-    enabled: Boolean(orgId),
-  });
-
   // Reference datasets for filters, forms, and instant detail hydration
-  const facetsQuery = useQuery({
-    queryKey: ['doctor-facets', orgId],
-    queryFn: () => repository.getDoctorFacets(orgId),
-    enabled: Boolean(orgId),
-  });
   const hospitalsQuery = useQuery({
     queryKey: ['hospitals', orgId],
     queryFn: () => repository.listHospitals(orgId),
@@ -136,7 +124,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     filters.status !== 'all' ||
     searchInput.trim().length > 0;
 
-  const filteredAll = useMemo(
+  const result = useMemo(
     () =>
       directoryQuery.data
         ? filterAndSortDoctors(allDoctors, {
@@ -148,13 +136,11 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     [directoryQuery.data, allDoctors, effectiveFilters]
   );
 
-  const result = filteredAll;
-
   const filteredCounts = useMemo(() => {
-    if (!filteredAll) return null;
+    if (!result) return null;
     const pharmacyKeys = new Set<string>();
     const hospitalKeys = new Set<string>();
-    for (const d of filteredAll.items) {
+    for (const d of result.items) {
       if (d.linked_pharmacy_ids && d.linked_pharmacy_ids.length > 0) {
         for (const id of d.linked_pharmacy_ids) pharmacyKeys.add(id);
       } else {
@@ -171,11 +157,11 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       }
     }
     return {
-      doctors: filteredAll.total,
+      doctors: result.total,
       pharmacies: pharmacyKeys.size,
       hospitals: hospitalKeys.size,
     };
-  }, [filteredAll]);
+  }, [result]);
 
   const selectedListItem = useMemo(
     () => (selectedDoctorId ? allDoctors.find((d) => d.id === selectedDoctorId) ?? null : null),
@@ -212,9 +198,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
   const invalidateAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctors', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['counts', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctor-facets', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['hospitals', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['pharmacies', orgId] });
@@ -324,13 +307,13 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     );
   }
 
-  const workspaceCounts = countsQuery.data ?? {
+  const workspaceCounts = {
     doctors: directoryQuery.data?.total ?? 0,
     pharmacies: pharmaciesQuery.data?.length ?? 0,
     hospitals: hospitalsQuery.data?.length ?? 0,
   };
   const counts = hasAnyFilter && filteredCounts ? filteredCounts : workspaceCounts;
-  const countsLoading = hasAnyFilter ? directoryQuery.isLoading : countsQuery.isLoading;
+  const countsLoading = directoryQuery.isLoading || (!hasAnyFilter && (pharmaciesQuery.isLoading || hospitalsQuery.isLoading));
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -569,7 +552,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               const productNames = doc.linked_product_names ?? [];
               const meta = parseDoctorMeta(doc.notes);
               const isRx = meta.prescriberStatus.toLowerCase() === 'rx';
-              const footerParts = [meta.callSchedule, doc.phone].filter(Boolean);
 
               return (
                 <li
@@ -661,30 +643,15 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                     </button>
                   </div>
 
-                  {footerParts.length > 0 && (
+                  {meta.callSchedule && (
                     <button
                       type="button"
                       onClick={() => onSelectDoctorId(doc.id)}
-                      className={`mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t px-4 py-2 text-left text-[11px] text-slate-500 ${
+                      className={`mt-auto flex items-center border-t px-4 py-2 text-left text-[11px] font-medium text-slate-700 ${
                         isRx ? 'border-blue-200/80' : 'border-slate-100'
                       }`}
                     >
-                      {footerParts.map((part, idx) => (
-                        <React.Fragment key={`${doc.id}-foot-${idx}`}>
-                          {idx > 0 && <span aria-hidden="true">·</span>}
-                          <span
-                            className={
-                              part === meta.callSchedule
-                                ? 'font-medium text-slate-700 whitespace-nowrap'
-                                : part === doc.phone
-                                  ? 'font-mono tabular-nums whitespace-nowrap'
-                                  : 'truncate'
-                            }
-                          >
-                            {part}
-                          </span>
-                        </React.Fragment>
-                      ))}
+                      <span className="whitespace-nowrap">{meta.callSchedule}</span>
                     </button>
                   )}
                 </li>
@@ -700,9 +667,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         onClose={() => setFilterSheetOpen(false)}
         filters={filters}
         doctors={allDoctors}
-        facets={facetsQuery.data ?? { specialties: [], areas: [] }}
-        hospitals={hospitalsQuery.data ?? []}
-        pharmacies={pharmaciesQuery.data ?? []}
         products={productsQuery.data ?? []}
         camps={campsQuery.data ?? []}
         onApply={(patch) => setFilters((f) => ({ ...f, ...patch }))}

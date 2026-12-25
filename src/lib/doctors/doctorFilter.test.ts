@@ -135,7 +135,7 @@ test('computeFacetedFilterOptions narrows options mutually across camp, specialt
   ];
 
   // Selecting Camp c1 should only allow products p1 & p2 and specialties Cardiology, Diabetology, Orthopedics
-  const byCamp = computeFacetedFilterOptions(docs, camps, products, [], {
+  const byCamp = computeFacetedFilterOptions(docs, camps, products, {
     campIds: ['c1'],
     specialties: [],
     productIds: [],
@@ -145,7 +145,7 @@ test('computeFacetedFilterOptions narrows options mutually across camp, specialt
   assert.equal(byCamp.matchingCount, 2);
 
   // Selecting Camp c1 + Specialty Cardiology should only allow Product p1
-  const byCampAndSpec = computeFacetedFilterOptions(docs, camps, products, [], {
+  const byCampAndSpec = computeFacetedFilterOptions(docs, camps, products, {
     campIds: ['c1'],
     specialties: ['Cardiology'],
     productIds: [],
@@ -155,7 +155,7 @@ test('computeFacetedFilterOptions narrows options mutually across camp, specialt
   assert.equal(byCampAndSpec.matchingCount, 1);
 
   // Selecting Product p3 should only allow Camp c2 and Specialty Pediatrics
-  const byProd = computeFacetedFilterOptions(docs, camps, products, [], {
+  const byProd = computeFacetedFilterOptions(docs, camps, products, {
     campIds: [],
     specialties: [],
     productIds: ['p3'],

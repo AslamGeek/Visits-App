@@ -1,10 +1,8 @@
 import type {
   Camp,
   CampInput,
-  DashboardCounts,
   Doctor,
   DoctorDetail,
-  DoctorFacetOptions,
   DoctorFilters,
   DoctorInput,
   DoctorListItem,
@@ -84,57 +82,6 @@ export class SupabaseRepository implements CrmRepository {
       .single();
     if (fetchErr) throw toReadableError(fetchErr, 'Workspace was created, but could not be loaded.');
     return org as Organization;
-  }
-
-  async getDashboardCounts(orgId: string): Promise<DashboardCounts> {
-    const client = getSupabaseClient();
-    const [docs, pharms, hosps] = await Promise.all([
-      client
-        .from('doctors')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', orgId)
-        .is('archived_at', null),
-      client
-        .from('pharmacies')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', orgId)
-        .is('archived_at', null),
-      client
-        .from('hospitals')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', orgId)
-        .is('archived_at', null),
-    ]);
-    if (docs.error) throw docs.error;
-    if (pharms.error) throw pharms.error;
-    if (hosps.error) throw hosps.error;
-    return {
-      doctors: docs.count ?? 0,
-      pharmacies: pharms.count ?? 0,
-      hospitals: hosps.count ?? 0,
-    };
-  }
-
-  async getDoctorFacets(orgId: string): Promise<DoctorFacetOptions> {
-    const client = getSupabaseClient();
-    const { data, error } = await client
-      .from('doctors')
-      .select('specialty, area, city')
-      .eq('organization_id', orgId)
-      .is('archived_at', null);
-    if (error) throw error;
-
-    const specialtySet = new Set<string>();
-    const areaSet = new Set<string>();
-    for (const row of data ?? []) {
-      if (row.specialty?.trim()) specialtySet.add(row.specialty.trim());
-      if (row.area?.trim()) areaSet.add(row.area.trim());
-      if (row.city?.trim()) areaSet.add(row.city.trim());
-    }
-    return {
-      specialties: Array.from(specialtySet).sort((a, b) => a.localeCompare(b)),
-      areas: Array.from(areaSet).sort((a, b) => a.localeCompare(b)),
-    };
   }
 
   private async resolveMatchingDoctorIds(orgId: string, filters: DoctorFilters): Promise<string[] | null> {

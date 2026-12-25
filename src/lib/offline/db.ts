@@ -154,11 +154,6 @@ export async function updateSyncQueueItem(item: SyncQueueItem): Promise<void> {
   await db.put('sync_queue', item);
 }
 
-export async function clearSyncQueue(): Promise<void> {
-  const db = await getOfflineDb();
-  await db.clear('sync_queue');
-}
-
 export async function setMeta(key: string, value: string): Promise<void> {
   const db = await getOfflineDb();
   await db.put('meta', { key, value });

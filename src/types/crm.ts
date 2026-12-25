@@ -164,12 +164,6 @@ export interface VisitItem {
   updated_at: string;
 }
 
-export interface DashboardCounts {
-  doctors: number;
-  pharmacies: number;
-  hospitals: number;
-}
-
 export type DoctorSortOption = 'name_asc' | 'name_desc' | 'updated_desc' | 'created_desc' | 'rx_first';
 
 export interface DoctorFilters {
@@ -192,11 +186,6 @@ export interface PaginatedResult<T> {
   page: number;
   pageSize: number;
   hasMore: boolean;
-}
-
-export interface DoctorFacetOptions {
-  specialties: string[];
-  areas: string[];
 }
 
 export interface DoctorInput {

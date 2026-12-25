@@ -1,10 +1,8 @@
 import type {
   Camp,
   CampInput,
-  DashboardCounts,
   Doctor,
   DoctorDetail,
-  DoctorFacetOptions,
   DoctorFilters,
   DoctorInput,
   DoctorListItem,
@@ -406,36 +404,6 @@ export class PreviewIndexedDbRepository implements CrmRepository {
   private async ready() {
     await ensurePreviewSeeded();
     return getOfflineDb();
-  }
-
-  async getDashboardCounts(orgId: string): Promise<DashboardCounts> {
-    const db = await this.ready();
-    const [docs, pharms, hosps] = await Promise.all([
-      db.getAllFromIndex('doctors', 'by-org', orgId),
-      db.getAllFromIndex('pharmacies', 'by-org', orgId),
-      db.getAllFromIndex('hospitals', 'by-org', orgId),
-    ]);
-    return {
-      doctors: docs.filter((d) => !d.archived_at).length,
-      pharmacies: pharms.filter((p) => !p.archived_at).length,
-      hospitals: hosps.filter((h) => !h.archived_at).length,
-    };
-  }
-
-  async getDoctorFacets(orgId: string): Promise<DoctorFacetOptions> {
-    const db = await this.ready();
-    const docs = (await db.getAllFromIndex('doctors', 'by-org', orgId)).filter((d) => !d.archived_at);
-    const specialties = new Set<string>();
-    const areas = new Set<string>();
-    for (const d of docs) {
-      if (d.specialty?.trim()) specialties.add(d.specialty.trim());
-      if (d.area?.trim()) areas.add(d.area.trim());
-      if (d.city?.trim()) areas.add(d.city.trim());
-    }
-    return {
-      specialties: Array.from(specialties).sort((a, b) => a.localeCompare(b)),
-      areas: Array.from(areas).sort((a, b) => a.localeCompare(b)),
-    };
   }
 
   async listDoctors(orgId: string, filters: DoctorFilters): Promise<PaginatedResult<DoctorListItem>> {

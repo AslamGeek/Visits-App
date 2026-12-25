@@ -1,10 +1,8 @@
 import type {
   Camp,
   CampInput,
-  DashboardCounts,
   Doctor,
   DoctorDetail,
-  DoctorFacetOptions,
   DoctorFilters,
   DoctorInput,
   DoctorListItem,
@@ -23,10 +21,6 @@ import type {
 
 export interface CrmRepository {
   readonly mode: 'supabase' | 'preview';
-
-  // Counts & Facets
-  getDashboardCounts(orgId: string): Promise<DashboardCounts>;
-  getDoctorFacets(orgId: string): Promise<DoctorFacetOptions>;
 
   // Doctors
   listDoctors(orgId: string, filters: DoctorFilters): Promise<PaginatedResult<DoctorListItem>>;

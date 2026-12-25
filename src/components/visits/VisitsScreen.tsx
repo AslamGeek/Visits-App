@@ -45,7 +45,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['visits', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctors', orgId] });
+    void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
   };
 
   const markCompleted = async (visit: VisitItem) => {

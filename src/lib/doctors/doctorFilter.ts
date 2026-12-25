@@ -75,10 +75,8 @@ export function filterAndSortDoctors(
         d.clinic_name,
         ...(d.linked_pharmacy_names ?? []),
         ...(d.linked_product_names ?? []),
-        d.phone,
         d.area,
         d.city,
-        d.district,
       ]
         .filter(Boolean)
         .join(' ')
@@ -162,7 +160,7 @@ export interface FacetOptionItem {
   count: number;
 }
 
-export interface FacetedFilterResult {
+interface FacetedFilterResult {
   camps: FacetOptionItem[];
   specialties: FacetOptionItem[];
   products: FacetOptionItem[];
@@ -197,6 +195,33 @@ function doctorMatchesFacetDraft(
   return true;
 }
 
+function countByIds(
+  doctors: DoctorListItem[],
+  draft: { campIds: string[]; specialties: string[]; productIds: string[] },
+  ignore: 'camp' | 'product',
+  getIds: (d: DoctorListItem) => string[] | undefined
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const d of doctors) {
+    if (!doctorMatchesFacetDraft(d, draft, ignore)) continue;
+    for (const id of new Set(getIds(d) ?? [])) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+function keepFacetOption(
+  item: FacetOptionItem,
+  selected: boolean,
+  hasOtherFilters: boolean,
+  hasDoctors: boolean
+): boolean {
+  if (selected) return true;
+  if (hasOtherFilters || hasDoctors) return item.count > 0;
+  return true;
+}
+
 /**
  * Computes mutually aware (faceted) options for Camp, Specialty, and Products.
  * Each facet filters doctors by all OTHER active draft selections so users only
@@ -207,33 +232,20 @@ export function computeFacetedFilterOptions(
   allDoctors: DoctorListItem[],
   camps: Camp[],
   products: Product[],
-  facetSpecialties: string[],
   draft: { campIds: string[]; specialties: string[]; productIds: string[] }
 ): FacetedFilterResult {
   const activeDoctors = allDoctors.filter((d) => !d.archived_at);
+  const hasDoctors = activeDoctors.length > 0;
   const matchingCount = activeDoctors.filter((d) => doctorMatchesFacetDraft(d, draft)).length;
 
-  const hasOtherForCamp = draft.specialties.length > 0 || draft.productIds.length > 0;
-  const hasOtherForSpecialty = draft.campIds.length > 0 || draft.productIds.length > 0;
-  const hasOtherForProduct = draft.campIds.length > 0 || draft.specialties.length > 0;
-
   // Camps
-  const campCounts = new Map<string, number>();
-  for (const d of activeDoctors) {
-    if (!doctorMatchesFacetDraft(d, draft, 'camp')) continue;
-    for (const id of new Set(d.linked_camp_ids ?? [])) {
-      campCounts.set(id, (campCounts.get(id) ?? 0) + 1);
-    }
-  }
+  const campCounts = countByIds(activeDoctors, draft, 'camp', (d) => d.linked_camp_ids);
   const selectedCamps = new Set(draft.campIds);
+  const hasOtherForCamp = draft.specialties.length > 0 || draft.productIds.length > 0;
   const campOptions: FacetOptionItem[] = camps
     .filter((c) => !c.archived_at)
     .map((c) => ({ id: c.id, label: c.name, count: campCounts.get(c.id) ?? 0 }))
-    .filter((item) => {
-      if (selectedCamps.has(item.id)) return true;
-      if (hasOtherForCamp) return item.count > 0;
-      return activeDoctors.length === 0 ? true : item.count > 0;
-    });
+    .filter((item) => keepFacetOption(item, selectedCamps.has(item.id), hasOtherForCamp, hasDoctors));
 
   // Specialties (normalized, split multi-specialty values, exclude Pulmonology & Oncology)
   const specCounts = new Map<string, { label: string; count: number }>();
@@ -251,48 +263,30 @@ export function computeFacetedFilterOptions(
     }
   }
   const canonicalSpecs = new Map<string, string>();
-  for (const s of [...DEFAULT_SPECIALTIES, ...facetSpecialties]) {
-    for (const part of parseSpecialties(s)) {
-      const key = part.toLowerCase();
-      if (EXCLUDED_FILTER_SPECIALTIES.has(key) || canonicalSpecs.has(key)) continue;
-      canonicalSpecs.set(key, part);
-    }
+  for (const s of DEFAULT_SPECIALTIES) {
+    canonicalSpecs.set(s.toLowerCase(), s);
   }
   for (const [key, entry] of specCounts.entries()) {
     if (!canonicalSpecs.has(key)) canonicalSpecs.set(key, entry.label);
   }
   const selectedSpecKeys = new Set(draft.specialties.map((s) => s.trim().toLowerCase()));
+  const hasOtherForSpecialty = draft.campIds.length > 0 || draft.productIds.length > 0;
   const specialtyOptions: FacetOptionItem[] = Array.from(canonicalSpecs.entries())
     .map(([key, label]) => ({
-      id: label,
-      label,
-      count: specCounts.get(key)?.count ?? 0,
       key,
+      option: { id: label, label, count: specCounts.get(key)?.count ?? 0 },
     }))
-    .filter((item) => {
-      if (selectedSpecKeys.has(item.key)) return true;
-      if (hasOtherForSpecialty) return item.count > 0;
-      return activeDoctors.length === 0 ? true : item.count > 0;
-    })
-    .map(({ id, label, count }) => ({ id, label, count }));
+    .filter(({ key, option }) => keepFacetOption(option, selectedSpecKeys.has(key), hasOtherForSpecialty, hasDoctors))
+    .map(({ option }) => option);
 
   // Products
-  const productCounts = new Map<string, number>();
-  for (const d of activeDoctors) {
-    if (!doctorMatchesFacetDraft(d, draft, 'product')) continue;
-    for (const id of new Set(d.linked_product_ids ?? [])) {
-      productCounts.set(id, (productCounts.get(id) ?? 0) + 1);
-    }
-  }
+  const productCounts = countByIds(activeDoctors, draft, 'product', (d) => d.linked_product_ids);
   const selectedProducts = new Set(draft.productIds);
+  const hasOtherForProduct = draft.campIds.length > 0 || draft.specialties.length > 0;
   const productOptions: FacetOptionItem[] = products
     .filter((p) => !p.archived_at)
     .map((p) => ({ id: p.id, label: p.name, count: productCounts.get(p.id) ?? 0 }))
-    .filter((item) => {
-      if (selectedProducts.has(item.id)) return true;
-      if (hasOtherForProduct) return item.count > 0;
-      return activeDoctors.length === 0 ? true : item.count > 0;
-    });
+    .filter((item) => keepFacetOption(item, selectedProducts.has(item.id), hasOtherForProduct, hasDoctors));
 
   return {
     camps: campOptions,

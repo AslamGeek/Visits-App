@@ -20,14 +20,6 @@ export const PRESCRIBER_STATUSES = ['Rx', 'NRx'] as const;
 
 export const CALL_SCHEDULE_PRESETS = ['Everyday', 'Tue & Fri'] as const;
 
-export const DEFAULT_CAMPS = [
-  'Proddatur',
-  'Jammalamadugu',
-  'Mydukur / GV Satram',
-  'Porumamilla / Kalasapadu',
-  'Yerraguntla / Kamalapuram',
-] as const;
-
 export function parseSpecialties(raw: string | null | undefined): string[] {
   if (!raw) return [];
   const seen = new Set<string>();

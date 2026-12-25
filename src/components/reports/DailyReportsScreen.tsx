@@ -66,7 +66,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['visits', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctors', orgId] });
+    void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
   };
 

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronRight, Edit3, Phone, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import { ChevronRight, Edit3, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import type { Doctor, Pharmacy, PharmacyInput } from '../../types/crm';
 import { pharmacySchema, type PharmacyFormValues } from '../../lib/validation';
 import { useAuth } from '../../context/AuthContext';
@@ -11,7 +11,6 @@ import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { formatPhoneHref, joinLocation } from '../../lib/utils/format';
 
 const inputClass =
   'mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15';
@@ -50,8 +49,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['pharmacies', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['counts', orgId] });
-    void queryClient.invalidateQueries({ queryKey: ['doctors', orgId] });
+    void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
   };
 
@@ -144,7 +142,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search pharmacy name, area, city, phone..."
+          placeholder="Search pharmacy name or area..."
           className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
         />
         {search && (
@@ -215,33 +213,9 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
             <input id="ph-name" {...register('name')} className={inputClass} placeholder="e.g. MedPlus Jayanagar" />
             {errors.name && <p className="mt-1 text-xs text-rose-700">{errors.name.message}</p>}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="ph-contact" className="text-xs font-medium text-slate-700">Contact Person</label>
-              <input id="ph-contact" {...register('contact_person')} className={inputClass} />
-            </div>
-            <div>
-              <label htmlFor="ph-phone" className="text-xs font-medium text-slate-700">Phone Number</label>
-              <input id="ph-phone" type="tel" {...register('phone')} className={inputClass} />
-            </div>
-          </div>
           <div>
-            <label htmlFor="ph-address" className="text-xs font-medium text-slate-700">Address</label>
-            <input id="ph-address" {...register('address')} className={inputClass} />
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div>
-              <label htmlFor="ph-area" className="text-xs font-medium text-slate-700">Area</label>
-              <input id="ph-area" {...register('area')} className={inputClass} />
-            </div>
-            <div>
-              <label htmlFor="ph-city" className="text-xs font-medium text-slate-700">City</label>
-              <input id="ph-city" {...register('city')} className={inputClass} />
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <label htmlFor="ph-pin" className="text-xs font-medium text-slate-700">PIN Code</label>
-              <input id="ph-pin" {...register('pin_code')} className={inputClass} />
-            </div>
+            <label htmlFor="ph-area" className="text-xs font-medium text-slate-700">Area</label>
+            <input id="ph-area" {...register('area')} className={inputClass} />
           </div>
 
           <Controller
@@ -274,12 +248,11 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
         open={Boolean(viewing)}
         onClose={() => setViewing(null)}
         title={viewing?.name ?? ''}
-        subtitle={viewing ? [joinLocation(viewing.area, viewing.city), viewing.phone].filter(Boolean).join(' · ') : undefined}
+        subtitle={viewing?.area || undefined}
         size="sm"
       >
         {viewing && (
           <div className="space-y-4">
-            {viewing.address && <p className="text-xs text-slate-600">{viewing.address}</p>}
             <div className="border-t border-slate-100 pt-3">
               <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                 <Users className="h-3.5 w-3.5" /> Associated Doctors ({viewingDoctors.length})

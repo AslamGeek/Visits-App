@@ -1,14 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
-import type {
-  Camp,
-  DoctorFacetOptions,
-  DoctorFilters,
-  DoctorListItem,
-  Hospital,
-  Pharmacy,
-  Product,
-} from '../../types/crm';
+import type { Camp, DoctorFilters, DoctorListItem, Product } from '../../types/crm';
 import { computeFacetedFilterOptions, type FacetOptionItem } from '../../lib/doctors/doctorFilter';
 import { Modal } from '../ui/Modal';
 
@@ -17,9 +9,6 @@ interface DoctorFiltersSheetProps {
   onClose: () => void;
   filters: DoctorFilters;
   doctors: DoctorListItem[];
-  facets: DoctorFacetOptions;
-  hospitals: Hospital[];
-  pharmacies: Pharmacy[];
   products: Product[];
   camps: Camp[];
   onApply: (next: Partial<DoctorFilters>) => void;
@@ -35,44 +24,30 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
   onClose,
   filters,
   doctors,
-  facets,
   products,
   camps,
   onApply,
   onClearAll,
 }) => {
   const [draft, setDraft] = useState({
-    specialties: filters.specialties,
-    areas: filters.areas,
-    hospitalIds: filters.hospitalIds,
-    pharmacyIds: filters.pharmacyIds,
-    productIds: filters.productIds,
     campIds: filters.campIds,
-    status: filters.status,
+    specialties: filters.specialties,
+    productIds: filters.productIds,
   });
 
   React.useEffect(() => {
     if (open) {
       setDraft({
-        specialties: filters.specialties,
-        areas: filters.areas,
-        hospitalIds: filters.hospitalIds,
-        pharmacyIds: filters.pharmacyIds,
-        productIds: filters.productIds,
         campIds: filters.campIds,
-        status: filters.status,
+        specialties: filters.specialties,
+        productIds: filters.productIds,
       });
     }
   }, [open, filters]);
 
   const faceted = useMemo(
-    () =>
-      computeFacetedFilterOptions(doctors, camps, products, facets.specialties, {
-        campIds: draft.campIds,
-        specialties: draft.specialties,
-        productIds: draft.productIds,
-      }),
-    [doctors, camps, products, facets.specialties, draft.campIds, draft.specialties, draft.productIds]
+    () => computeFacetedFilterOptions(doctors, camps, products, draft),
+    [doctors, camps, products, draft]
   );
 
   const activeCount =

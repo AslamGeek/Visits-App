@@ -14,8 +14,6 @@ const isPlaceholderKey =
 
 export const isSupabaseConfigured = !isPlaceholderUrl && !isPlaceholderKey;
 
-export const supabaseUrlDisplay = isSupabaseConfigured ? rawUrl : null;
-
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(rawUrl, rawAnonKey, {
       auth: {
