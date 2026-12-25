@@ -14,8 +14,10 @@ import {
   formatLastVisitLabel,
   formatReportDisplayDate,
   getDefaultCallScheduleForCampDate,
+  getMonthKey,
   isSundayDateKey,
   shiftDateKey,
+  shiftMonthKey,
   sortDoctorsByOldestVisit,
   toLocalDateKey,
   type DoctorVisitRecency,
@@ -82,6 +84,12 @@ const CAMP_NOTE_SEP = ' — ';
 
 function formatCampNote(camp: string): string {
   return `${CAMP_NOTE_PREFIX}${camp}`;
+}
+
+function formatMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  if (!y || !m) return monthKey;
+  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
 function parseCampFromNote(notes: string): string | null {
@@ -167,7 +175,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const pendingSelectAllRef = useRef(false);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
+  const currentMonthKey = useMemo(() => getMonthKey(todayKey), [todayKey]);
   const [view, setView] = useState<'builder' | 'saved'>('builder');
+  const [savedMonth, setSavedMonth] = useState<string>(() => getMonthKey(todayKey));
+  const [savedCampFilter, setSavedCampFilter] = useState<string>('');
   const [expandedBundleKey, setExpandedBundleKey] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [deletingBundleKey, setDeletingBundleKey] = useState<string | null>(null);
@@ -554,7 +565,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     }
   };
 
-  const savedEntries = useMemo<SavedEntry[]>(() => {
+  const savedMonthEntries = useMemo<SavedEntry[]>(() => {
     const bundleMap = new Map<
       string,
       {
@@ -567,10 +578,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     >();
 
     for (const v of allVisitsQuery.data ?? []) {
+      const dateKey = toLocalDateKey(v.visited_at);
+      if (!dateKey || getMonthKey(dateKey) !== savedMonth) continue;
       const camp = parseCampFromNote(v.notes);
       if (!camp) continue;
-      const dateKey = toLocalDateKey(v.visited_at);
-      if (!dateKey) continue;
       const key = `${dateKey}__${camp.toLowerCase()}`;
       let group = bundleMap.get(key);
       if (!group) {
@@ -621,7 +632,8 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     }
 
     for (const [dateKey, kind] of Object.entries(savedOffDays)) {
-      if (!dateKey || (kind !== 'sunday' && kind !== 'holiday')) continue;
+      if (!dateKey || getMonthKey(dateKey) !== savedMonth) continue;
+      if (kind !== 'sunday' && kind !== 'holiday') continue;
       list.push({
         type: 'offday',
         key: `offday:${dateKey}`,
@@ -639,7 +651,44 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     });
 
     return list;
-  }, [allVisitsQuery.data, doctorById, savedOffDays]);
+  }, [allVisitsQuery.data, doctorById, savedOffDays, savedMonth]);
+
+  const savedMonthCampOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of savedMonthEntries) {
+      if (entry.type !== 'bundle') continue;
+      const key = entry.camp.toLowerCase();
+      if (!map.has(key)) map.set(key, entry.camp);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [savedMonthEntries]);
+
+  const savedMonthSummary = useMemo(() => {
+    let bundles = 0;
+    let offDays = 0;
+    for (const entry of savedMonthEntries) {
+      if (entry.type === 'bundle') bundles += 1;
+      else offDays += 1;
+    }
+    return { bundles, offDays };
+  }, [savedMonthEntries]);
+
+  const savedEntries = useMemo(() => {
+    const campKey = savedCampFilter.trim().toLowerCase();
+    if (!campKey) return savedMonthEntries;
+    return savedMonthEntries.filter(
+      (entry) => entry.type === 'bundle' && entry.camp.toLowerCase() === campKey
+    );
+  }, [savedMonthEntries, savedCampFilter]);
+
+  const savedMonthLabel = useMemo(() => formatMonthLabel(savedMonth), [savedMonth]);
+
+  const handleChangeSavedMonth = (nextMonth: string) => {
+    setSavedMonth(nextMonth);
+    setSavedCampFilter('');
+    setExpandedBundleKey(null);
+    setConfirmDeleteKey(null);
+  };
 
   const handleLoadSavedBundle = (entry: Extract<SavedEntry, { type: 'bundle' }>) => {
     pendingSelectAllRef.current = false;
@@ -727,7 +776,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">DCR</h1>
           <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
             {view === 'saved'
-              ? `${savedEntries.length} saved ${savedEntries.length === 1 ? 'entry' : 'entries'}`
+              ? savedMonthLabel
               : `${isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · ${formatReportDisplayDate(bundleDate)}`}
           </p>
         </div>
@@ -747,12 +796,80 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           }`}
         >
           <History className="h-3.5 w-3.5" />
-          <span>Saved{savedEntries.length > 0 ? ` (${savedEntries.length})` : ''}</span>
+          <span>Saved</span>
         </button>
       </div>
 
       {view === 'saved' ? (
         <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div className="border-b border-slate-100 px-4 py-3 sm:px-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => handleChangeSavedMonth(shiftMonthKey(savedMonth, -1))}
+                aria-label="Previous month"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <div className="min-w-0 text-center">
+                <p className="truncate text-sm font-semibold text-slate-900">{savedMonthLabel}</p>
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  {savedMonthSummary.bundles} {savedMonthSummary.bundles === 1 ? 'bundle' : 'bundles'}
+                  {savedMonthSummary.offDays > 0
+                    ? ` · ${savedMonthSummary.offDays} ${savedMonthSummary.offDays === 1 ? 'off day' : 'off days'}`
+                    : ''}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleChangeSavedMonth(shiftMonthKey(savedMonth, 1))}
+                aria-label="Next month"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            {(savedMonthCampOptions.length > 1 || savedMonth !== currentMonthKey) && (
+              <div className="flex items-center justify-between gap-2">
+                {savedMonthCampOptions.length > 1 ? (
+                  <select
+                    aria-label="Filter saved bundles by camp"
+                    value={savedCampFilter}
+                    onChange={(e) => {
+                      setSavedCampFilter(e.target.value);
+                      setExpandedBundleKey(null);
+                      setConfirmDeleteKey(null);
+                    }}
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:max-w-[220px]"
+                  >
+                    <option value="">All camps</option>
+                    {savedMonthCampOptions.map((camp) => (
+                      <option key={camp} value={camp}>
+                        {camp}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span />
+                )}
+
+                {savedMonth !== currentMonthKey && (
+                  <button
+                    type="button"
+                    onClick={() => handleChangeSavedMonth(currentMonthKey)}
+                    className="shrink-0 text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"
+                  >
+                    This month
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
           {allVisitsQuery.isLoading ? (
             <div className="space-y-2 p-4 sm:p-5">
               {[1, 2, 3].map((i) => (
@@ -762,9 +879,13 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           ) : savedEntries.length === 0 ? (
             <div className="px-5 py-12 text-center">
               <History className="mx-auto h-6 w-6 text-slate-400" />
-              <p className="mt-2.5 text-sm font-medium text-slate-900">No saved bundles yet</p>
+              <p className="mt-2.5 text-sm font-medium text-slate-900">
+                No saved entries in {savedMonthLabel}
+              </p>
               <p className="mt-1 text-xs text-slate-500">
-                Save a daily doctor bundle or off day to review it here.
+                {savedCampFilter
+                  ? 'Try switching back to All camps.'
+                  : 'Use the arrows to check another month.'}
               </p>
             </div>
           ) : (
