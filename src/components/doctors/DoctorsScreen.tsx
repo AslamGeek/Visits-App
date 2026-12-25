@@ -15,7 +15,7 @@ import {
 import type { DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
-import { getEffectivePrescriberStatus, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
+import { getEffectivePrescriberStatus, parseDoctorMeta, parseSpecialties } from '../../lib/doctors/doctorMeta';
 import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctors/doctorFilter';
 import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
 import { normalizeText, stripDoctorTitle } from '../../lib/utils/format';
@@ -113,6 +113,23 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       (d) => !d.archived_at && isSpecialtyLikelyDoctorName(d.specialty, d.name, knownNames)
     );
   }, [allDoctors]);
+
+  // Share every specialty used on any active doctor so custom specialties suggest everywhere
+  const existingSpecialties = useMemo(() => {
+    const invalidIds = new Set(doctorsWithNameAsSpecialty.map((d) => d.id));
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const d of allDoctors) {
+      if (d.archived_at || invalidIds.has(d.id)) continue;
+      for (const spec of parseSpecialties(d.specialty)) {
+        const key = spec.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push(spec);
+      }
+    }
+    return list;
+  }, [allDoctors, doctorsWithNameAsSpecialty]);
 
   const hasAnyFilter =
     filters.campIds.length +
@@ -272,18 +289,20 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     const doc = detailQuery.data;
     return (
       <>
-        <DoctorDetailView
-          doctor={doc}
-          onBack={() => onSelectDoctorId(null)}
-          onEdit={() => {
-            setEditingDetail(true);
-            setAddEditOpen(true);
-          }}
-          onDeleted={() => {
-            onSelectDoctorId(null);
-            invalidateAll();
-          }}
-        />
+        <div key={doc.id} className="cf-page-in">
+          <DoctorDetailView
+            doctor={doc}
+            onBack={() => onSelectDoctorId(null)}
+            onEdit={() => {
+              setEditingDetail(true);
+              setAddEditOpen(true);
+            }}
+            onDeleted={() => {
+              onSelectDoctorId(null);
+              invalidateAll();
+            }}
+          />
+        </div>
 
         <DoctorFormModal
           open={addEditOpen && editingDetail}
@@ -296,6 +315,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           pharmacies={pharmaciesQuery.data ?? []}
           products={productsQuery.data ?? []}
           camps={campsQuery.data ?? []}
+          existingSpecialties={existingSpecialties}
           onSaved={() => invalidateAll()}
           onEntitiesUpdated={invalidateAll}
         />
@@ -324,7 +344,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           }}
           aria-label="Add doctor"
           title="Add doctor"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-colors hover:bg-blue-800"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -363,7 +383,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           onClick={() => setFilterSheetOpen(true)}
           aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : 'Filters'}
           title="Filters"
-          className={`inline-flex h-9 shrink-0 items-center justify-center rounded-lg border text-xs font-medium transition-colors whitespace-nowrap sm:gap-1.5 sm:px-3 ${
+          className={`inline-flex h-9 shrink-0 items-center justify-center rounded-lg border text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-95 whitespace-nowrap sm:gap-1.5 sm:px-3 ${
             activeFilterCount > 0
               ? 'border-blue-700 bg-blue-50 px-2 gap-1 text-blue-800'
               : 'w-9 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto'
@@ -397,7 +417,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           }}
           aria-label="Add doctor"
           title="Add doctor"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-colors hover:bg-blue-800 sm:hidden"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92 sm:hidden"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -417,7 +437,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         <button
           type="button"
           onClick={() => onNavigateToSection?.('pharmacies')}
-          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-colors hover:border-blue-200 sm:h-10 sm:px-3.5"
+          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-[border-color,background-color,transform] duration-150 hover:border-blue-200 active:scale-[0.97] sm:h-10 sm:px-3.5"
         >
           <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
             <span className="sm:hidden">Pharmacies</span>
@@ -430,7 +450,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         <button
           type="button"
           onClick={() => onNavigateToSection?.('hospitals')}
-          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-colors hover:border-blue-200 sm:h-10 sm:px-3.5"
+          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-[border-color,background-color,transform] duration-150 hover:border-blue-200 active:scale-[0.97] sm:h-10 sm:px-3.5"
         >
           <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
             <span className="sm:hidden">Hospitals</span>
@@ -444,7 +464,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
       {/* Active Filter Summary */}
       {hasAnyFilter && (
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 sm:text-xs">
+        <div className="cf-banner-in flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 sm:text-xs">
           <span>
             <strong className="font-semibold text-slate-900 tabular-nums">{result?.total ?? 0}</strong> matching doctor{result?.total === 1 ? '' : 's'}
           </span>
@@ -461,7 +481,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
       {/* One-click fix for specialties that contain doctor names */}
       {doctorsWithNameAsSpecialty.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900 sm:text-xs">
+        <div className="cf-banner-in flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900 sm:text-xs">
           <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
             <p>
@@ -550,7 +570,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             </div>
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <ul className="cf-stagger grid grid-cols-1 gap-3 lg:grid-cols-2">
             {result.items.map((doc) => {
               const hospitalName = doc.primary_hospital_name || doc.clinic_name || null;
               const pharmacyName = doc.linked_pharmacy_names[0] ?? null;
@@ -566,7 +586,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                   onMouseEnter={() => prefetchDoctor(doc.id)}
                   onPointerDown={() => prefetchDoctor(doc.id)}
                   onFocus={() => prefetchDoctor(doc.id)}
-                  className={`group flex flex-col rounded-2xl border transition-colors ${
+                  className={`group flex flex-col rounded-2xl border transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
                     isRx
                       ? 'border-blue-300 bg-blue-50/55 hover:border-blue-400 hover:bg-blue-50/80'
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
@@ -643,7 +663,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                       type="button"
                       onClick={() => onSelectDoctorId(doc.id)}
                       aria-label={`Open ${doc.name} profile`}
-                      className="-mr-1 -mt-1 flex h-10 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 group-hover:text-slate-700"
+                      className="-mr-1 -mt-1 flex h-10 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-slate-700"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -686,6 +706,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         pharmacies={pharmaciesQuery.data ?? []}
         products={productsQuery.data ?? []}
         camps={campsQuery.data ?? []}
+        existingSpecialties={existingSpecialties}
         onSaved={() => invalidateAll()}
         onEntitiesUpdated={invalidateAll}
       />

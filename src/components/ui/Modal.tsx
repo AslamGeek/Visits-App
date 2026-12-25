@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -17,6 +17,8 @@ const SIZE_CLASSES = {
   lg: 'md:max-w-2xl',
   xl: 'md:max-w-4xl',
 };
+
+const EXIT_DURATION_MS = 160;
 
 let activeModalLocks = 0;
 
@@ -60,10 +62,31 @@ export const Modal: React.FC<ModalProps> = ({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+
   useEffect(() => {
     ensureResumeUnlockListener();
   }, []);
 
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+      return;
+    }
+
+    if (!rendered) return;
+    setClosing(true);
+    const timer = window.setTimeout(() => {
+      setRendered(false);
+      setClosing(false);
+    }, EXIT_DURATION_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [open, rendered]);
+
+  // Keep scroll lock strictly tied to `open` so scrolling unlocks immediately on close
   useEffect(() => {
     if (!open) return;
 
@@ -82,20 +105,24 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-contain bg-slate-900/40 backdrop-blur-[2px] md:items-center md:p-6"
+      className={`fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-contain bg-slate-900/40 backdrop-blur-[2px] md:items-center md:p-6 ${
+        closing ? 'pointer-events-none cf-backdrop-out' : 'cf-backdrop-in'
+      }`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onCloseRef.current();
+        if (!closing && e.target === e.currentTarget) onCloseRef.current();
       }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl md:max-h-[88dvh] md:rounded-2xl ${SIZE_CLASSES[size]}`}
+        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl md:max-h-[88dvh] md:rounded-2xl ${
+          SIZE_CLASSES[size]
+        } ${closing ? 'cf-sheet-out' : 'cf-sheet-in'}`}
       >
         <div className="flex justify-center pt-2.5 md:hidden" aria-hidden="true">
           <div className="h-1 w-10 rounded-full bg-slate-300" />
@@ -109,7 +136,7 @@ export const Modal: React.FC<ModalProps> = ({
             type="button"
             onClick={() => onCloseRef.current()}
             aria-label="Close dialog"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 active:scale-95"
           >
             <X className="h-5 w-5" />
           </button>

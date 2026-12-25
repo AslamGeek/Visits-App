@@ -28,7 +28,7 @@ export const OfflineBanner: React.FC = () => {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 md:px-6"
+      className="cf-banner-in flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 md:px-6"
     >
       <div className="flex items-center gap-2 font-medium">
         <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />

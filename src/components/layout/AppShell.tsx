@@ -64,13 +64,13 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] whitespace-nowrap ${
                     active
                       ? 'bg-blue-50 text-blue-800'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-blue-700' : 'text-slate-500'}`} />
+                  <Icon className={`h-4 w-4 shrink-0 transition-transform duration-150 ${active ? 'scale-105 text-blue-700' : 'text-slate-500'}`} />
                   {item.label}
                 </button>
               );
@@ -163,11 +163,17 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+                className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,transform] duration-150 active:scale-92 ${
                   active ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
-                <Icon className="h-5 w-5" />
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="cf-pill-in absolute top-0 h-[2.5px] w-7 rounded-b-full bg-blue-700"
+                  />
+                )}
+                <Icon className={`h-5 w-5 transition-transform duration-150 ${active ? '-translate-y-px scale-105' : ''}`} />
                 <span className="truncate">{item.label}</span>
               </button>
             );
@@ -175,7 +181,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:text-slate-900"
+            className="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500 transition-[color,transform] duration-150 hover:text-slate-900 active:scale-92"
           >
             <MoreHorizontal className="h-5 w-5" />
             <span>More</span>

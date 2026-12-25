@@ -30,6 +30,7 @@ interface DoctorFormModalProps {
   pharmacies: Pharmacy[];
   products: Product[];
   camps: Camp[];
+  existingSpecialties?: string[];
   onSaved: (doctorId: string) => void;
   onEntitiesUpdated: () => void;
 }
@@ -59,6 +60,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
   pharmacies,
   products,
   camps,
+  existingSpecialties = [],
   onSaved,
   onEntitiesUpdated,
 }) => {
@@ -254,9 +256,40 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
   ]);
 
   const specialtyOptions = useMemo(() => {
-    const all = Array.from(new Set([...DEFAULT_SPECIALTIES, ...customSpecialties]));
-    return all.map((s) => ({ id: s, label: s }));
-  }, [customSpecialties]);
+    const seen = new Set<string>();
+    const options: Array<{ id: string; label: string }> = [];
+    const add = (raw: string) => {
+      const cleaned = raw.trim();
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      options.push({ id: cleaned, label: cleaned });
+    };
+
+    for (const s of DEFAULT_SPECIALTIES) add(s);
+
+    const extra = [...existingSpecialties, ...customSpecialties].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' })
+    );
+    for (const s of extra) add(s);
+
+    return options;
+  }, [existingSpecialties, customSpecialties]);
+
+  const canonicalSpecialtyMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const opt of specialtyOptions) {
+      map.set(opt.id.toLowerCase(), opt.id);
+    }
+    return map;
+  }, [specialtyOptions]);
+
+  // Keep selected specialty IDs matched to canonical option casing so checkboxes stay synced
+  const normalizedSelectedSpecialties = useMemo(
+    () => selectedSpecialties.map((s) => canonicalSpecialtyMap.get(s.toLowerCase()) ?? s),
+    [selectedSpecialties, canonicalSpecialtyMap]
+  );
 
   const campOptions = useMemo(() => {
     const activeCamps = localCamps.filter((c) => !c.archived_at);
@@ -510,7 +543,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
             label="Specialty"
             floatingLabel
             options={specialtyOptions}
-            selectedIds={selectedSpecialties}
+            selectedIds={normalizedSelectedSpecialties}
             onChange={(ids) => setSelectedSpecialties(ids)}
             emptyText="No preset match"
             quickCreateLabel="Custom"
@@ -518,13 +551,16 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
             onQuickCreate={(initial) => {
               const name = initial.trim();
               if (!name) return;
-              if (!customSpecialties.some((c) => c.toLowerCase() === name.toLowerCase()) &&
-                  !DEFAULT_SPECIALTIES.some((d) => d.toLowerCase() === name.toLowerCase())) {
-                setCustomSpecialties((prev) => [...prev, name]);
+              const existing = canonicalSpecialtyMap.get(name.toLowerCase());
+              const canonical = existing ?? name;
+              if (!existing) {
+                setCustomSpecialties((prev) =>
+                  prev.some((c) => c.toLowerCase() === name.toLowerCase()) ? prev : [...prev, name]
+                );
               }
-              if (!selectedSpecialties.some((s) => s.toLowerCase() === name.toLowerCase())) {
-                setSelectedSpecialties((prev) => [...prev, name]);
-              }
+              setSelectedSpecialties((prev) =>
+                prev.some((s) => s.toLowerCase() === canonical.toLowerCase()) ? prev : [...prev, canonical]
+              );
             }}
           />
 

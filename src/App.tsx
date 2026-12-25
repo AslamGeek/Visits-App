@@ -75,34 +75,36 @@ const WorkspaceApp: React.FC = () => {
 
   return (
     <AppShell activeSection={section} onNavigate={handleNavigate}>
-      {section === 'doctors' && (
-        <DoctorsScreen
-          selectedDoctorId={selectedDoctorId}
-          onSelectDoctorId={setSelectedDoctorId}
-          onNavigateToSection={(s) => handleNavigate(s)}
-        />
-      )}
-      {section === 'pharmacies' && (
-        <>
-          {backToDoctors}
-          <PharmaciesScreen onOpenDoctor={handleOpenDoctor} />
-        </>
-      )}
-      {section === 'hospitals' && (
-        <>
-          {backToDoctors}
-          <HospitalsScreen onOpenDoctor={handleOpenDoctor} />
-        </>
-      )}
-      {section === 'camps' && (
-        <>
-          {backToDoctors}
-          <CampsScreen onOpenDoctor={handleOpenDoctor} />
-        </>
-      )}
-      {section === 'products' && <ProductsScreen onOpenDoctor={handleOpenDoctor} />}
-      {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
-      {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
+      <div key={section} className="cf-page-in">
+        {section === 'doctors' && (
+          <DoctorsScreen
+            selectedDoctorId={selectedDoctorId}
+            onSelectDoctorId={setSelectedDoctorId}
+            onNavigateToSection={(s) => handleNavigate(s)}
+          />
+        )}
+        {section === 'pharmacies' && (
+          <>
+            {backToDoctors}
+            <PharmaciesScreen onOpenDoctor={handleOpenDoctor} />
+          </>
+        )}
+        {section === 'hospitals' && (
+          <>
+            {backToDoctors}
+            <HospitalsScreen onOpenDoctor={handleOpenDoctor} />
+          </>
+        )}
+        {section === 'camps' && (
+          <>
+            {backToDoctors}
+            <CampsScreen onOpenDoctor={handleOpenDoctor} />
+          </>
+        )}
+        {section === 'products' && <ProductsScreen onOpenDoctor={handleOpenDoctor} />}
+        {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
+        {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
+      </div>
     </AppShell>
   );
 };
