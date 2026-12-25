@@ -29,18 +29,6 @@ export interface CrmRepository {
   createDoctor(orgId: string, input: DoctorInput): Promise<Doctor>;
   updateDoctor(orgId: string, doctorId: string, input: DoctorInput): Promise<Doctor>;
   deleteDoctor(orgId: string, doctorId: string): Promise<void>;
-  linkDoctorEntities(
-    orgId: string,
-    doctorId: string,
-    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
-    entityId: string
-  ): Promise<void>;
-  unlinkDoctorEntities(
-    orgId: string,
-    doctorId: string,
-    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
-    entityId: string
-  ): Promise<void>;
 
   // Pharmacies
   listPharmacies(orgId: string, search?: string): Promise<Pharmacy[]>;

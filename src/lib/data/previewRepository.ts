@@ -727,43 +727,6 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     await tx.done;
   }
 
-  async linkDoctorEntities(
-    orgId: string,
-    doctorId: string,
-    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
-    entityId: string
-  ): Promise<void> {
-    const db = await this.ready();
-    const storeMap = {
-      pharmacy: 'doctor_pharmacies',
-      hospital: 'doctor_hospitals',
-      product: 'doctor_products',
-      camp: 'doctor_camps',
-    } as const;
-    await db.put(storeMap[type], {
-      key: `${doctorId}::${entityId}`,
-      organization_id: orgId,
-      doctor_id: doctorId,
-      entity_id: entityId,
-    });
-  }
-
-  async unlinkDoctorEntities(
-    _orgId: string,
-    doctorId: string,
-    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
-    entityId: string
-  ): Promise<void> {
-    const db = await this.ready();
-    const storeMap = {
-      pharmacy: 'doctor_pharmacies',
-      hospital: 'doctor_hospitals',
-      product: 'doctor_products',
-      camp: 'doctor_camps',
-    } as const;
-    await db.delete(storeMap[type], `${doctorId}::${entityId}`);
-  }
-
   private async replaceReverseJoin(
     storeName: 'doctor_pharmacies' | 'doctor_hospitals' | 'doctor_products' | 'doctor_camps',
     orgId: string,

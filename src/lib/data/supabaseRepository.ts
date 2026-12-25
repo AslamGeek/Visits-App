@@ -849,50 +849,6 @@ export class SupabaseRepository implements CrmRepository {
     if (error) throw error;
   }
 
-  async linkDoctorEntities(
-    orgId: string,
-    doctorId: string,
-    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
-    entityId: string
-  ): Promise<void> {
-    const client = getSupabaseClient();
-    const tableMap = {
-      pharmacy: { table: 'doctor_pharmacies', col: 'pharmacy_id' },
-      hospital: { table: 'doctor_hospitals', col: 'hospital_id' },
-      product: { table: 'doctor_products', col: 'product_id' },
-      camp: { table: 'doctor_camps', col: 'camp_id' },
-    } as const;
-    const cfg = tableMap[type];
-    const { error } = await client.from(cfg.table).upsert(
-      { organization_id: orgId, doctor_id: doctorId, [cfg.col]: entityId },
-      { onConflict: `doctor_id,${cfg.col}` }
-    );
-    if (error) throw error;
-  }
-
-  async unlinkDoctorEntities(
-    orgId: string,
-    doctorId: string,
-    type: 'pharmacy' | 'hospital' | 'product' | 'camp',
-    entityId: string
-  ): Promise<void> {
-    const client = getSupabaseClient();
-    const tableMap = {
-      pharmacy: { table: 'doctor_pharmacies', col: 'pharmacy_id' },
-      hospital: { table: 'doctor_hospitals', col: 'hospital_id' },
-      product: { table: 'doctor_products', col: 'product_id' },
-      camp: { table: 'doctor_camps', col: 'camp_id' },
-    } as const;
-    const cfg = tableMap[type];
-    const { error } = await client
-      .from(cfg.table)
-      .delete()
-      .eq('organization_id', orgId)
-      .eq('doctor_id', doctorId)
-      .eq(cfg.col, entityId);
-    if (error) throw error;
-  }
-
   // ---- Pharmacies ----
   async listPharmacies(orgId: string, search?: string): Promise<Pharmacy[]> {
     const client = getSupabaseClient();

@@ -274,7 +274,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       <>
         <DoctorDetailView
           doctor={doc}
-          allProducts={productsQuery.data ?? []}
           onBack={() => onSelectDoctorId(null)}
           onEdit={() => {
             setEditingDetail(true);
@@ -284,8 +283,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             onSelectDoctorId(null);
             invalidateAll();
           }}
-          onRefresh={invalidateAll}
-          onOpenDirectory={(section) => onNavigateToSection?.(section)}
         />
 
         <DoctorFormModal
