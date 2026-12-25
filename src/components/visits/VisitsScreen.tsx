@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarOff, Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { CalendarOff, Check, ChevronDown, ChevronLeft, ChevronRight, History, Search, Trash2, X } from 'lucide-react';
 import type { DoctorFilters, DoctorListItem } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -22,6 +22,23 @@ import {
 } from '../../lib/reports/dailyReport';
 
 type OffDayKind = 'sunday' | 'holiday';
+
+type SavedEntry =
+  | {
+      type: 'bundle';
+      key: string;
+      dateKey: string;
+      camp: string;
+      visitIds: string[];
+      doctors: Array<{ id: string; name: string; specialty: string }>;
+      pharmacies: Array<{ key: string; name: string }>;
+    }
+  | {
+      type: 'offday';
+      key: string;
+      dateKey: string;
+      kind: OffDayKind;
+    };
 
 function offDaysStorageKey(orgId: string): string {
   return `curafield_dcr_off_days_${orgId || 'default'}`;
@@ -150,6 +167,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const pendingSelectAllRef = useRef(false);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
+  const [view, setView] = useState<'builder' | 'saved'>('builder');
+  const [expandedBundleKey, setExpandedBundleKey] = useState<string | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [deletingBundleKey, setDeletingBundleKey] = useState<string | null>(null);
   const [viewportStyle, setViewportStyle] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
@@ -533,6 +554,154 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     }
   };
 
+  const savedEntries = useMemo<SavedEntry[]>(() => {
+    const bundleMap = new Map<
+      string,
+      {
+        dateKey: string;
+        camp: string;
+        visitIds: string[];
+        doctorMap: Map<string, { id: string; name: string; specialty: string }>;
+        pharmacyMap: Map<string, string>;
+      }
+    >();
+
+    for (const v of allVisitsQuery.data ?? []) {
+      const camp = parseCampFromNote(v.notes);
+      if (!camp) continue;
+      const dateKey = toLocalDateKey(v.visited_at);
+      if (!dateKey) continue;
+      const key = `${dateKey}__${camp.toLowerCase()}`;
+      let group = bundleMap.get(key);
+      if (!group) {
+        group = {
+          dateKey,
+          camp,
+          visitIds: [],
+          doctorMap: new Map(),
+          pharmacyMap: new Map(),
+        };
+        bundleMap.set(key, group);
+      }
+      group.visitIds.push(v.id);
+      if (!group.doctorMap.has(v.doctor_id)) {
+        const doc = doctorById.get(v.doctor_id);
+        group.doctorMap.set(v.doctor_id, {
+          id: v.doctor_id,
+          name: doc?.name || v.doctor_name || 'Unknown doctor',
+          specialty: doc?.specialty?.trim() || v.doctor_specialty?.trim() || '',
+        });
+        if (doc) {
+          const ids = doc.linked_pharmacy_ids ?? [];
+          const names = doc.linked_pharmacy_names ?? [];
+          const len = Math.max(ids.length, names.length);
+          for (let i = 0; i < len; i += 1) {
+            const pName = (names[i] ?? '').trim();
+            const pKey = (ids[i] ?? '').trim() || pName.toLowerCase();
+            if (!pKey || !pName || group.pharmacyMap.has(pKey)) continue;
+            group.pharmacyMap.set(pKey, pName);
+          }
+        }
+      }
+    }
+
+    const list: SavedEntry[] = [];
+    for (const [key, group] of bundleMap.entries()) {
+      list.push({
+        type: 'bundle',
+        key: `bundle:${key}`,
+        dateKey: group.dateKey,
+        camp: group.camp,
+        visitIds: group.visitIds,
+        doctors: Array.from(group.doctorMap.values()),
+        pharmacies: Array.from(group.pharmacyMap.entries())
+          .map(([pKey, name]) => ({ key: pKey, name }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      });
+    }
+
+    for (const [dateKey, kind] of Object.entries(savedOffDays)) {
+      if (!dateKey || (kind !== 'sunday' && kind !== 'holiday')) continue;
+      list.push({
+        type: 'offday',
+        key: `offday:${dateKey}`,
+        dateKey,
+        kind,
+      });
+    }
+
+    list.sort((a, b) => {
+      const dateCmp = b.dateKey.localeCompare(a.dateKey);
+      if (dateCmp !== 0) return dateCmp;
+      if (a.type === 'bundle' && b.type === 'bundle') return a.camp.localeCompare(b.camp);
+      if (a.type !== b.type) return a.type === 'bundle' ? -1 : 1;
+      return 0;
+    });
+
+    return list;
+  }, [allVisitsQuery.data, doctorById, savedOffDays]);
+
+  const handleLoadSavedBundle = (entry: Extract<SavedEntry, { type: 'bundle' }>) => {
+    pendingSelectAllRef.current = false;
+    setBundleDate(entry.dateKey);
+    setBundleCamp(entry.camp);
+    setIsOffDay(false);
+    setSelectedDoctorIds(entry.doctors.map((d) => d.id));
+    setDoctorDropdownOpen(false);
+    setView('builder');
+  };
+
+  const handleDeleteSavedBundle = async (entry: Extract<SavedEntry, { type: 'bundle' }>) => {
+    if (!orgId || deletingBundleKey) return;
+    setDeletingBundleKey(entry.key);
+    try {
+      const results = await Promise.allSettled(
+        entry.visitIds.map((visitId) => repository.deleteVisit(orgId, visitId))
+      );
+      const deletedCount = results.filter((r) => r.status === 'fulfilled').length;
+      const failedCount = results.length - deletedCount;
+      if (deletedCount > 0) {
+        setConfirmDeleteKey(null);
+        if (expandedBundleKey === entry.key && failedCount === 0) {
+          setExpandedBundleKey(null);
+        }
+        void queryClient.invalidateQueries({ queryKey: ['visits', orgId] });
+        void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
+        void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
+        showToast(
+          failedCount === 0
+            ? 'Deleted saved bundle'
+            : `Deleted ${deletedCount} of ${results.length} visits`,
+          {
+            description: `${entry.camp} · ${formatReportDisplayDate(entry.dateKey)}`,
+            variant: failedCount > 0 ? 'error' : 'success',
+          }
+        );
+      } else {
+        showToast('Could not delete bundle', {
+          description: 'Please try again.',
+          variant: 'error',
+        });
+      }
+    } finally {
+      setDeletingBundleKey(null);
+    }
+  };
+
+  const handleDeleteOffDayEntry = (dateKey: string) => {
+    if (!orgId || !savedOffDays[dateKey]) return;
+    const next = { ...savedOffDays };
+    delete next[dateKey];
+    setSavedOffDays(next);
+    saveOffDaysMap(orgId, next);
+    if (bundleDate === dateKey) {
+      setIsOffDay(false);
+    }
+    showToast('Removed off day', {
+      description: formatReportDisplayDate(dateKey),
+    });
+  };
+
   const campOptions = useMemo(() => {
     const seen = new Set<string>();
     const list: string[] = [];
@@ -553,13 +722,213 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">DCR</h1>
-        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-          {isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · {formatReportDisplayDate(bundleDate)}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">DCR</h1>
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {view === 'saved'
+              ? `${savedEntries.length} saved ${savedEntries.length === 1 ? 'entry' : 'entries'}`
+              : `${isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · ${formatReportDisplayDate(bundleDate)}`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setDoctorDropdownOpen(false);
+            setConfirmDeleteKey(null);
+            setView((prev) => (prev === 'saved' ? 'builder' : 'saved'));
+          }}
+          aria-pressed={view === 'saved'}
+          className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+            view === 'saved'
+              ? 'border-blue-700 bg-blue-50 text-blue-800'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <History className="h-3.5 w-3.5" />
+          <span>Saved{savedEntries.length > 0 ? ` (${savedEntries.length})` : ''}</span>
+        </button>
       </div>
 
+      {view === 'saved' ? (
+        <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          {allVisitsQuery.isLoading ? (
+            <div className="space-y-2 p-4 sm:p-5">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+              ))}
+            </div>
+          ) : savedEntries.length === 0 ? (
+            <div className="px-5 py-12 text-center">
+              <History className="mx-auto h-6 w-6 text-slate-400" />
+              <p className="mt-2.5 text-sm font-medium text-slate-900">No saved bundles yet</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Save a daily doctor bundle or off day to review it here.
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {savedEntries.map((entry) => {
+                if (entry.type === 'offday') {
+                  const label = entry.kind === 'sunday' ? 'Sunday' : 'Holiday';
+                  return (
+                    <li
+                      key={entry.key}
+                      className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700">
+                          <CalendarOff className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900">
+                            {label} · Off day
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                            {formatReportDisplayDate(entry.dateKey)}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOffDayEntry(entry.dateKey)}
+                        className="shrink-0 text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap"
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  );
+                }
+
+                const expanded = expandedBundleKey === entry.key;
+                const confirmingDelete = confirmDeleteKey === entry.key;
+                const deleting = deletingBundleKey === entry.key;
+
+                return (
+                  <li key={entry.key}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteKey(null);
+                        setExpandedBundleKey((prev) => (prev === entry.key ? null : entry.key));
+                      }}
+                      aria-expanded={expanded}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900">
+                          {entry.camp}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                          {formatReportDisplayDate(entry.dateKey)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className="font-mono text-[11px] font-medium text-blue-700 tabular-nums whitespace-nowrap">
+                          {entry.doctors.length} {entry.doctors.length === 1 ? 'Dr' : 'Drs'} · {entry.pharmacies.length} Ph
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 text-slate-400 transition-transform ${
+                            expanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </div>
+                    </button>
+
+                    {expanded && (
+                      <div className="space-y-4 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-5">
+                        <div>
+                          <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
+                            Doctors ({entry.doctors.length})
+                          </p>
+                          <ul className="divide-y divide-slate-200/70">
+                            {entry.doctors.map((doc, idx) => (
+                              <li key={doc.id} className="py-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenDoctor(doc.id)}
+                                  className="flex min-w-0 items-baseline gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
+                                >
+                                  <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
+                                    {idx + 1}.
+                                  </span>
+                                  <span className="truncate">{doc.name}</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {entry.pharmacies.length > 0 && (
+                          <div className="border-t border-slate-200/70 pt-3">
+                            <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
+                              Pharmacies ({entry.pharmacies.length})
+                            </p>
+                            <ul className="divide-y divide-slate-200/70">
+                              {entry.pharmacies.map((p, idx) => (
+                                <li
+                                  key={p.key}
+                                  className="flex items-baseline gap-2 py-1.5 text-sm text-slate-800"
+                                >
+                                  <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
+                                    {idx + 1}.
+                                  </span>
+                                  <span className="truncate">{p.name}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3">
+                          <button
+                            type="button"
+                            onClick={() => handleLoadSavedBundle(entry)}
+                            className="inline-flex min-h-[36px] items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            Load in builder
+                          </button>
+
+                          {confirmingDelete ? (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteKey(null)}
+                                disabled={deleting}
+                                className="inline-flex min-h-[36px] items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteSavedBundle(entry)}
+                                disabled={deleting}
+                                className="inline-flex min-h-[36px] items-center rounded-lg bg-rose-600 px-3 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+                              >
+                                {deleting ? 'Deleting...' : 'Confirm delete'}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(entry.key)}
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Selection Panel */}
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6 lg:self-start">
@@ -1005,6 +1374,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           </button>
         </section>
       </div>
+      )}
     </div>
   );
 };
