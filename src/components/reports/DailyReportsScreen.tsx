@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarOff,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +25,7 @@ import {
   formatMorningScript,
   formatReportDisplayDate,
   getMonthKey,
+  isSundayDateKey,
   listMonthRecords,
   shiftDateKey,
   shiftMonthKey,
@@ -282,7 +284,10 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate, orgId]);
 
+  const isSunday = useMemo(() => isSundayDateKey(selectedDate), [selectedDate]);
+
   const updateEntry = (patch: Partial<DailyScriptEntry>) => {
+    if (isSunday) return;
     setEntriesByDate((prev) => {
       const existing = prev[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
       const next: Record<string, DailyScriptEntry> = {
@@ -405,6 +410,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   };
 
   const handleCopy = async (tab: 'morning' | 'evening') => {
+    if (isSunday) return;
     const text = tab === 'morning' ? morningScript : eveningScript;
     const ok = await copyTextToClipboard(text);
     if (ok) {
@@ -429,6 +435,36 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   }, [selectedDate]);
 
   const historyMonthLabel = useMemo(() => formatMonthLabel(historyMonth), [historyMonth]);
+
+  const sundayNotice = (
+    <section className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center sm:py-12">
+      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+        <CalendarOff className="h-5 w-5" />
+      </div>
+      <h2 className="mt-3 text-base font-semibold text-slate-900">Sunday — Off Day</h2>
+      <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+        Work messages are not generated for Sundays. Select another day to prepare your report.
+      </p>
+      <div className="mt-5 flex items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
+          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          Saturday
+        </button>
+        <button
+          type="button"
+          onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
+          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+        >
+          Monday
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </section>
+  );
 
   const workPlacePicker = (
     <div className="space-y-2">
@@ -603,7 +639,10 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       </div>
 
       {/* Morning Tab */}
-      {activeTab === 'morning' && (
+      {activeTab === 'morning' &&
+        (isSunday ? (
+          sundayNotice
+        ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-5">
             <h2 className="text-sm font-semibold text-slate-900">Morning Details</h2>
@@ -659,10 +698,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             </pre>
           </section>
         </div>
-      )}
+        ))}
 
       {/* Evening Tab */}
-      {activeTab === 'evening' && (
+      {activeTab === 'evening' &&
+        (isSunday ? (
+          sundayNotice
+        ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
           <section className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-3.5 pt-4 sm:p-5 lg:col-span-6 lg:col-start-1 lg:row-start-1">
             <h2 className="sr-only sm:not-sr-only sm:mb-4 sm:text-sm sm:font-semibold sm:text-slate-900">
@@ -741,7 +783,10 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6 lg:col-start-1 lg:row-start-2">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">Monthly Totals</h2>
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Cumulative Totals</h2>
+              <span className="text-xs text-slate-500 tabular-nums">as of {displayDate}</span>
+            </div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <div className="rounded-xl bg-slate-50 px-3 py-2.5">
                 <p className="text-[11px] font-medium text-slate-500">Cum Drs.</p>
@@ -776,7 +821,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             </div>
           </section>
         </div>
-      )}
+        ))}
 
       {/* History Tab: 14-day Camp Visit Tracker + Monthly Daily Records */}
       {activeTab === 'history' && (
@@ -845,7 +890,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">Daily Records</h2>
                 <p className="text-xs text-slate-500 tabular-nums">
-                  {monthRecords.length} {monthRecords.length === 1 ? 'day' : 'days'} recorded
+                  {monthRecords.length} {monthRecords.length === 1 ? 'day' : 'days'} recorded · Full month totals
                 </p>
               </div>
               <div className="flex items-center gap-1.5">

@@ -11,6 +11,7 @@ import {
   formatEveningScript,
   formatMorningScript,
   formatReportDisplayDate,
+  isSundayDateKey,
   listMonthRecords,
   shiftDateKey,
   shiftMonthKey,
@@ -214,7 +215,7 @@ test('14-day camp cycle tracker computes cross-month elapsed days and statuses',
   const entries = {
     '2026-11-25': { workPlace: 'Porumamilla/Kalasapadu', doctorsVisited: 6, chemistsVisited: 3, weekNewConversions: 0, todayPob: 0 },
     '2026-11-28': { workPlace: 'Jammalamadugu', doctorsVisited: 8, chemistsVisited: 4, weekNewConversions: 1, todayPob: 300 },
-    '2026-12-06': { workPlace: 'Mydukuru/GV Satram', doctorsVisited: 7, chemistsVisited: 2, weekNewConversions: 0, todayPob: 100 },
+    '2026-12-07': { workPlace: 'Mydukuru/GV Satram', doctorsVisited: 7, chemistsVisited: 2, weekNewConversions: 0, todayPob: 100 },
     '2026-12-10': { workPlace: 'Proddatur', doctorsVisited: 10, chemistsVisited: 5, weekNewConversions: 2, todayPob: 500 },
   };
 
@@ -233,7 +234,7 @@ test('14-day camp cycle tracker computes cross-month elapsed days and statuses',
   assert.equal(statuses[1].daysSince, 12);
   assert.equal(statuses[1].daysRemaining, 2);
   assert.equal(statuses[2].state, 'ok');
-  assert.equal(statuses[2].daysSince, 4);
+  assert.equal(statuses[2].daysSince, 3);
   assert.equal(statuses[3].state, 'never');
   assert.equal(statuses[3].lastDateKey, null);
   assert.equal(statuses[4].state, 'overdue');
@@ -243,7 +244,7 @@ test('14-day camp cycle tracker computes cross-month elapsed days and statuses',
   const decRecords = listMonthRecords('2026-12', entries);
   assert.equal(decRecords.length, 2);
   assert.equal(decRecords[0].dateKey, '2026-12-10');
-  assert.equal(decRecords[1].dateKey, '2026-12-06');
+  assert.equal(decRecords[1].dateKey, '2026-12-07');
 
   const todayCheck = buildCampCycleStatus(
     ['Proddatur'],
@@ -280,3 +281,44 @@ test('unrecorded day defaults to 10 doctors and 10 chemists and stays consistent
   assert.equal(totals.cumPob, 400);
 });
 
+test('Sundays are detected and excluded from totals, camp cycle tracking, and history', () => {
+  assert.equal(isSundayDateKey('2026-12-27'), true);
+  assert.equal(isSundayDateKey('2026-12-26'), false);
+  assert.equal(isSundayDateKey('2026-12-28'), false);
+
+  const entries = {
+    '2026-12-26': {
+      workPlace: 'Proddatur',
+      doctorsVisited: 10,
+      chemistsVisited: 10,
+      weekNewConversions: 1,
+      todayPob: 200,
+    },
+    '2026-12-27': {
+      workPlace: 'Jammalamadugu',
+      doctorsVisited: 5,
+      chemistsVisited: 5,
+      weekNewConversions: 3,
+      todayPob: 999,
+    },
+  };
+
+  const sundayTotals = computeDailyScriptTotals('2026-12-27', entries);
+  assert.equal(sundayTotals.doctorsVisited, 0);
+  assert.equal(sundayTotals.chemistsVisited, 0);
+  assert.equal(sundayTotals.cumDoctors, 10);
+  assert.equal(sundayTotals.cumChemists, 10);
+  assert.equal(sundayTotals.cumPob, 200);
+
+  const unrecordedSundayTotals = computeDailyScriptTotals('2026-12-20', {});
+  assert.equal(unrecordedSundayTotals.doctorsVisited, 0);
+  assert.equal(unrecordedSundayTotals.cumDoctors, 0);
+
+  const cycle = buildCampCycleStatus(['Jammalamadugu'], '2026-12-28', entries);
+  assert.equal(cycle[0].lastDateKey, null);
+  assert.equal(cycle[0].state, 'never');
+
+  const records = listMonthRecords('2026-12', entries);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].dateKey, '2026-12-26');
+});

@@ -51,6 +51,12 @@ export function shiftDateKey(dateKey: string, days: number): string {
   return toLocalDateKey(dt);
 }
 
+export function isSundayDateKey(dateKey: string): boolean {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return false;
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
+}
+
 export function buildDailyReport(
   visits: VisitItem[],
   doctors: DoctorLookup[],
@@ -274,8 +280,13 @@ export function computeDailyScriptTotals(
 ): DailyScriptTotals {
   const monthKey = getMonthKey(dateKey);
   const weekNumber = getMonthWeekNumber(dateKey);
+  const dateIsSunday = isSundayDateKey(dateKey);
   const hasSavedCurrent = Object.prototype.hasOwnProperty.call(entriesByDate, dateKey);
-  const current = hasSavedCurrent ? entriesByDate[dateKey] : EMPTY_SCRIPT_ENTRY;
+  const current = dateIsSunday
+    ? { ...EMPTY_SCRIPT_ENTRY, doctorsVisited: 0, chemistsVisited: 0 }
+    : hasSavedCurrent
+      ? entriesByDate[dateKey]
+      : EMPTY_SCRIPT_ENTRY;
 
   let cumDoctors = baseline.doctors;
   let cumChemists = baseline.chemists;
@@ -284,7 +295,7 @@ export function computeDailyScriptTotals(
   let cumPob = baseline.pob;
 
   for (const [key, entry] of Object.entries(entriesByDate)) {
-    if (!key.startsWith(monthKey) || key > dateKey) continue;
+    if (!key.startsWith(`${monthKey}-`) || key > dateKey || isSundayDateKey(key)) continue;
     const docs = Number(entry.doctorsVisited) || 0;
     const chs = Number(entry.chemistsVisited) || 0;
     const conv = Number(entry.weekNewConversions) || 0;
@@ -299,7 +310,7 @@ export function computeDailyScriptTotals(
     }
   }
 
-  if (!hasSavedCurrent) {
+  if (!hasSavedCurrent && !dateIsSunday) {
     const docs = Number(current.doctorsVisited) || 0;
     const chs = Number(current.chemistsVisited) || 0;
     const conv = Number(current.weekNewConversions) || 0;
@@ -419,7 +430,7 @@ export function buildCampCycleStatus(
   const latestByCamp = new Map<string, string>();
 
   for (const [dateKey, entry] of Object.entries(entriesByDate)) {
-    if (dateKey > referenceDateKey) continue;
+    if (dateKey > referenceDateKey || isSundayDateKey(dateKey)) continue;
     const campKey = (entry.workPlace ?? '').trim().toLowerCase();
     if (!campKey) continue;
     const prev = latestByCamp.get(campKey);
@@ -467,7 +478,7 @@ export function listMonthRecords(
   entriesByDate: Record<string, DailyScriptEntry>
 ): MonthlyRecordItem[] {
   return Object.entries(entriesByDate)
-    .filter(([dateKey]) => dateKey.startsWith(`${monthKey}-`))
+    .filter(([dateKey]) => dateKey.startsWith(`${monthKey}-`) && !isSundayDateKey(dateKey))
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([dateKey, entry]) => ({
       dateKey,
