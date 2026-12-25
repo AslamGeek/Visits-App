@@ -698,9 +698,33 @@ export class PreviewIndexedDbRepository implements CrmRepository {
 
   async deleteDoctor(_orgId: string, doctorId: string): Promise<void> {
     const db = await this.ready();
-    const existing = await db.get('doctors', doctorId);
-    if (!existing) return;
-    await db.put('doctors', { ...existing, archived_at: new Date().toISOString(), is_active: false });
+    const stores = [
+      'doctors',
+      'visits',
+      'doctor_pharmacies',
+      'doctor_hospitals',
+      'doctor_products',
+      'doctor_camps',
+    ] as const;
+    const tx = db.transaction(stores, 'readwrite');
+    await tx.objectStore('doctors').delete(doctorId);
+
+    const visitStore = tx.objectStore('visits');
+    const visitKeys = await visitStore.index('by-doctor').getAllKeys(doctorId);
+    for (const key of visitKeys) await visitStore.delete(key);
+
+    for (const joinStoreName of [
+      'doctor_pharmacies',
+      'doctor_hospitals',
+      'doctor_products',
+      'doctor_camps',
+    ] as const) {
+      const store = tx.objectStore(joinStoreName);
+      const keys = await store.index('by-doctor').getAllKeys(doctorId);
+      for (const key of keys) await store.delete(key);
+    }
+
+    await tx.done;
   }
 
   async linkDoctorEntities(

@@ -237,20 +237,9 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
         {/* Linked Hospital (read-only) */}
         <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 sm:order-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-              <Building2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-              <span>Hospital</span>
-            </div>
-            {onOpenDirectory && primaryHospital && (
-              <button
-                type="button"
-                onClick={() => onOpenDirectory('hospitals')}
-                className="min-h-[32px] rounded-md px-2 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-              >
-                All
-              </button>
-            )}
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+            <Building2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <span>Hospital</span>
           </div>
 
           {primaryHospital ? (
@@ -369,9 +358,9 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => void handleDelete()}
-        title={`Remove ${doctor.name}?`}
-        description="This archives the doctor profile while preserving historical visit records."
-        confirmLabel="Remove doctor"
+        title={`Permanently delete ${doctor.name}?`}
+        description="This permanently removes the doctor profile, all linked associations, and all historical visit records. This cannot be undone."
+        confirmLabel="Delete permanently"
         isBusy={busy}
       />
     </div>

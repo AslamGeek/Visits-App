@@ -843,7 +843,7 @@ export class SupabaseRepository implements CrmRepository {
     const client = getSupabaseClient();
     const { error } = await client
       .from('doctors')
-      .update({ archived_at: new Date().toISOString(), is_active: false })
+      .delete()
       .eq('organization_id', orgId)
       .eq('id', doctorId);
     if (error) throw error;
