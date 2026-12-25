@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AppSection } from './types/crm';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { AppShell } from './components/layout/AppShell';
@@ -60,14 +61,16 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const backToDoctors = (
-    <button
-      type="button"
-      onClick={() => handleNavigate('doctors')}
-      className="mb-3 inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-    >
-      <ArrowLeft className="h-4 w-4" />
-      Back to Doctors
-    </button>
+    <div className="mb-3 flex justify-end">
+      <button
+        type="button"
+        onClick={() => handleNavigate('doctors')}
+        className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Doctors
+      </button>
+    </div>
   );
 
   return (
@@ -108,12 +111,14 @@ const WorkspaceApp: React.FC = () => {
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <AuthProvider>
-          <WorkspaceApp />
-        </AuthProvider>
-      </ToastProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthProvider>
+            <WorkspaceApp />
+          </AuthProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

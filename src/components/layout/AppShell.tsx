@@ -14,6 +14,7 @@ import type { AppSection } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { OfflineBanner } from '../ui/OfflineBanner';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { Modal } from '../ui/Modal';
 
 interface AppShellProps {
@@ -110,6 +111,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
         </nav>
 
         <div className="space-y-2 border-t border-slate-100 p-3">
+          <ThemeToggle variant="row" />
           <PWAInstallButton compact />
 
           {organizations.length > 1 ? (
@@ -154,8 +156,8 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
 
       {/* Main viewport column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Compact Mobile Top Bar (52px) */}
-        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md md:hidden print:hidden">
+        {/* Compact Mobile Top Bar (52px) — scrolls away when browsing */}
+        <header className="relative z-30 flex h-[52px] items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md md:hidden print:hidden">
           <button
             type="button"
             onClick={() => onNavigate('doctors')}
@@ -175,6 +177,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
             >
               {mode === 'supabase' ? 'Synced' : 'Preview'}
             </button>
+            <ThemeToggle variant="icon" />
           </div>
         </header>
 
@@ -249,6 +252,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
           </div>
 
           <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+            <ThemeToggle variant="row" />
             <PWAInstallButton compact />
             <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500">
               <span className="truncate">{activeOrg?.name} · {mode === 'supabase' ? 'Supabase' : 'Preview'}</span>

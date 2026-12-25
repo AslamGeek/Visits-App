@@ -249,9 +249,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         <DoctorDetailView
           doctor={doc}
           allProducts={productsQuery.data ?? []}
-          allPharmacies={pharmaciesQuery.data ?? []}
-          allHospitals={hospitalsQuery.data ?? []}
-          allCamps={campsQuery.data ?? []}
           onBack={() => onSelectDoctorId(null)}
           onEdit={() => {
             setEditingDetail(true);

@@ -3,6 +3,7 @@ import { ArrowRight, Building2, CheckCircle2, Database, ShieldCheck, Stethoscope
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 export const AuthScreen: React.FC = () => {
   const { isConfigured, signIn, signUp, enterPreviewMode, needsWorkspaceSetup, createWorkspace, signOut } = useAuth();
@@ -73,9 +74,12 @@ export const AuthScreen: React.FC = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7F9FC] p-4">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
-          <div className="flex items-center gap-2.5 text-blue-700">
-            <img src="/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
-            <span className="font-display text-lg font-semibold tracking-tight text-slate-900">CuraField</span>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 text-blue-700">
+              <img src="/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
+              <span className="font-display text-lg font-semibold tracking-tight text-slate-900">CuraField</span>
+            </div>
+            <ThemeToggle variant="icon" />
           </div>
           <h1 className="mt-6 text-xl font-semibold text-slate-900">Set up your territory workspace</h1>
           <p className="mt-1.5 text-sm text-slate-600">
@@ -186,12 +190,17 @@ export const AuthScreen: React.FC = () => {
         {/* Auth card panel */}
         <section className="flex flex-col items-center justify-center p-4 sm:p-8 lg:col-span-6">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
-            <div className="mb-6 flex items-center justify-between lg:hidden">
-              <div className="flex items-center gap-2.5">
+            <div className="mb-6 flex items-center justify-between lg:mb-4 lg:justify-end">
+              <div className="flex items-center gap-2.5 lg:hidden">
                 <img src="/icon.svg" alt="CuraField logo" className="h-8 w-8 rounded-lg" />
                 <span className="font-display text-lg font-semibold tracking-tight text-slate-900">CuraField</span>
               </div>
-              <PWAInstallButton />
+              <div className="flex items-center gap-2">
+                <div className="lg:hidden">
+                  <PWAInstallButton />
+                </div>
+                <ThemeToggle variant="icon" />
+              </div>
             </div>
 
             {isConfigured ? (

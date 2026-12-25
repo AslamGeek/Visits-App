@@ -81,7 +81,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
   const [localHospitals, setLocalHospitals] = useState<Hospital[]>(hospitals);
   const [localPharmacies, setLocalPharmacies] = useState<Pharmacy[]>(pharmacies);
   const [localProducts, setLocalProducts] = useState<Product[]>(products);
-  const [, setLocalCamps] = useState<Camp[]>(camps);
+  const [localCamps, setLocalCamps] = useState<Camp[]>(camps);
 
   useEffect(() => setLocalHospitals(hospitals), [hospitals]);
   useEffect(() => setLocalPharmacies(pharmacies), [pharmacies]);
@@ -561,7 +561,49 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
             )}
           />
 
-          {/* 7. Notes */}
+          {/* 8. Camp */}
+          <Controller
+            control={control}
+            name="camp_ids"
+            render={({ field }) => (
+              <MultiSelectSearch
+                label="Camp"
+                floatingLabel
+                selectedIds={field.value ?? []}
+                onChange={field.onChange}
+                options={localCamps
+                  .filter((c) => !c.archived_at)
+                  .map((c) => ({
+                    id: c.id,
+                    label: c.name,
+                    sublabel: [c.area, c.city].filter(Boolean).join(', ') || undefined,
+                  }))}
+                emptyText="No matching camps"
+                quickCreateLabel="New"
+                quickCreateAriaLabel="New camp"
+                onQuickCreate={(initial) =>
+                  setQuickCreate({
+                    type: 'camp',
+                    name: initial,
+                    area: watch('area') ?? '',
+                    city: existingDoctor?.city ?? '',
+                    camp_date: '',
+                  })
+                }
+              />
+            )}
+          />
+
+          {/* 9. Area */}
+          <FloatingInput
+            id="doc-area"
+            type="text"
+            label="Area"
+            error={errors.area?.message}
+            {...register('area')}
+          />
+
+          {/* 10. Notes */}
           <FloatingTextarea
             id="doc-notes"
             label="Notes"
