@@ -663,28 +663,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
       {/* Evening Tab */}
       {activeTab === 'evening' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-6">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 sm:px-5 sm:py-3">
-              <h2 className="text-sm font-semibold text-slate-900">Evening Message</h2>
-              <button
-                type="button"
-                onClick={() => void handleCopy('evening')}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
-              >
-                {copiedTab === 'evening' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedTab === 'evening' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            <pre className="flex-1 whitespace-pre-wrap break-words bg-slate-50/70 px-4 py-3 font-mono text-[13px] leading-[1.42] text-slate-900 sm:p-5 sm:text-sm sm:leading-relaxed">
-              {eveningScript}
-            </pre>
-          </section>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
+          <section className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-3.5 pt-4 sm:p-5 lg:col-span-6 lg:col-start-1 lg:row-start-1">
+            <h2 className="sr-only sm:not-sr-only sm:mb-4 sm:text-sm sm:font-semibold sm:text-slate-900">
+              Evening Entry
+            </h2>
 
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6">
-            <h2 className="text-sm font-semibold text-slate-900">Evening Entry</h2>
-
-            <div className="grid grid-cols-2 gap-3.5 pt-0.5">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4">
               <StepperNumberField
                 id="evening-drs"
                 label="No. of Drs Visited"
@@ -717,7 +702,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 inputMode="numeric"
                 min={0}
                 alwaysFloat
-                label={`${totals.weekLabel} Week New Conv.`}
+                label="New Conversions"
                 value={drafts.weekNewConversions}
                 onFocus={(e) => handleNumberFocus('weekNewConversions', e)}
                 onChange={(e) => handleNumberChange('weekNewConversions', e.target.value)}
@@ -736,9 +721,28 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 onBlur={() => handleNumberBlur('todayPob')}
               />
             </div>
+          </section>
 
-            {/* Cumulative Totals Summary */}
-            <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4 sm:grid-cols-3">
+          <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 sm:px-5 sm:py-3">
+              <h2 className="text-sm font-semibold text-slate-900">Evening Message</h2>
+              <button
+                type="button"
+                onClick={() => void handleCopy('evening')}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+              >
+                {copiedTab === 'evening' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedTab === 'evening' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <pre className="flex-1 whitespace-pre-wrap break-words bg-slate-50/70 px-3.5 py-2.5 font-mono text-[12.5px] leading-[1.35] text-slate-900 sm:p-5 sm:text-sm sm:leading-relaxed">
+              {eveningScript}
+            </pre>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6 lg:col-start-1 lg:row-start-2">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Monthly Totals</h2>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <div className="rounded-xl bg-slate-50 px-3 py-2.5">
                 <p className="text-[11px] font-medium text-slate-500">Cum Drs.</p>
                 <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums">
