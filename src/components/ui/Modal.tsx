@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -18,6 +18,36 @@ const SIZE_CLASSES = {
   xl: 'md:max-w-4xl',
 };
 
+let activeModalLocks = 0;
+
+function syncDocumentScrollLock() {
+  if (typeof document === 'undefined') return;
+  if (activeModalLocks > 0) {
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
+  }
+}
+
+let resumeListenerAttached = false;
+function ensureResumeUnlockListener() {
+  if (resumeListenerAttached || typeof window === 'undefined') return;
+  resumeListenerAttached = true;
+
+  const healIfUnlocked = () => {
+    if (document.visibilityState === 'visible' && activeModalLocks <= 0) {
+      activeModalLocks = 0;
+      syncDocumentScrollLock();
+    }
+  };
+
+  window.addEventListener('pageshow', healIfUnlocked);
+  window.addEventListener('focus', healIfUnlocked);
+  document.addEventListener('visibilitychange', healIfUnlocked);
+}
+
 export const Modal: React.FC<ModalProps> = ({
   open,
   onClose,
@@ -27,34 +57,45 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   children,
 }) => {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    ensureResumeUnlockListener();
+  }, []);
+
   useEffect(() => {
     if (!open) return;
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+
+    activeModalLocks += 1;
+    syncDocumentScrollLock();
+
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
+      activeModalLocks = Math.max(0, activeModalLocks - 1);
+      syncDocumentScrollLock();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] md:items-center md:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-contain bg-slate-900/40 backdrop-blur-[2px] md:items-center md:p-6"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onCloseRef.current();
       }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl md:max-h-[88vh] md:rounded-2xl ${SIZE_CLASSES[size]}`}
+        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl md:max-h-[88dvh] md:rounded-2xl ${SIZE_CLASSES[size]}`}
       >
         <div className="flex justify-center pt-2.5 md:hidden" aria-hidden="true">
           <div className="h-1 w-10 rounded-full bg-slate-300" />
@@ -66,14 +107,14 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onCloseRef.current()}
             aria-label="Close dialog"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4 md:px-6 md:py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 [touch-action:pan-y] md:px-6 md:py-5">{children}</div>
         {footer && (
           <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3 pb-safe md:px-6 md:py-3.5">
             {footer}

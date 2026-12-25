@@ -122,19 +122,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void init();
 
     if (isSupabaseConfigured && supabase) {
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
         if (!mounted) return;
         if (session?.user) {
-          setUser({
+          const nextUser: UserProfile = {
             id: session.user.id,
             email: session.user.email ?? '',
             full_name: (session.user.user_metadata?.full_name as string | undefined) ?? null,
             phone: null,
             default_organization_id: null,
-          });
-          void loadSupabaseOrgs().catch(() => {
-            if (mounted) setOrganizations([]);
-          });
+          };
+          setUser((prev) =>
+            prev &&
+            prev.id === nextUser.id &&
+            prev.email === nextUser.email &&
+            prev.full_name === nextUser.full_name
+              ? prev
+              : nextUser
+          );
+          if (event !== 'TOKEN_REFRESHED') {
+            void loadSupabaseOrgs().catch(() => {
+              if (mounted) {
+                setOrganizations((prev) => (prev.length > 0 ? prev : []));
+              }
+            });
+          }
         } else {
           setUser(null);
           setOrganizations([]);

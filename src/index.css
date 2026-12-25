@@ -79,7 +79,9 @@ html.dark {
   }
 
   body {
+    min-height: 100dvh;
     overflow-x: hidden;
+    overflow-x: clip;
     background-color: var(--cf-canvas);
     color: var(--cf-text-primary);
     transition: background-color 180ms ease, color 180ms ease;
