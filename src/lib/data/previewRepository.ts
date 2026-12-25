@@ -64,7 +64,19 @@ async function ensurePresetCampsSeeded(): Promise<void> {
   await setMeta(PRESET_CAMPS_FLAG_KEY, 'true');
 }
 
-async function ensurePreviewSeeded(): Promise<void> {
+let seedPromise: Promise<void> | null = null;
+
+function ensurePreviewSeeded(): Promise<void> {
+  if (!seedPromise) {
+    seedPromise = runPreviewSeed().catch((err) => {
+      seedPromise = null;
+      throw err;
+    });
+  }
+  return seedPromise;
+}
+
+async function runPreviewSeed(): Promise<void> {
   const already = await getMeta(SEED_FLAG_KEY);
   if (already === 'true') {
     await ensurePresetCampsSeeded();

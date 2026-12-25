@@ -8,6 +8,7 @@ import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
+import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import { clearFormDraft, loadFormDraft, saveFormDraft } from '../../lib/offline/db';
 import {
   CALL_SCHEDULE_PRESETS,
@@ -32,6 +33,7 @@ interface DoctorFormModalProps {
 }
 
 const DRAFT_KEY = 'doctor_create_draft_v2';
+const PRESET_CAMP_ID_PREFIX = '__preset_camp__:';
 
 interface DraftState {
   name: string;
@@ -246,6 +248,45 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
     return all.map((s) => ({ id: s, label: s }));
   }, [customSpecialties]);
 
+  const campOptions = useMemo(() => {
+    const activeCamps = localCamps.filter((c) => !c.archived_at);
+    const campByLowerName = new Map<string, Camp>();
+    for (const c of activeCamps) {
+      const key = c.name.trim().toLowerCase();
+      if (!campByLowerName.has(key)) campByLowerName.set(key, c);
+    }
+
+    const usedIds = new Set<string>();
+    const prioritized: Array<{ id: string; label: string; sublabel?: string }> = [];
+
+    for (const presetName of PRESET_CAMP_NAMES) {
+      const match = campByLowerName.get(presetName.toLowerCase());
+      if (match) {
+        usedIds.add(match.id);
+        prioritized.push({
+          id: match.id,
+          label: match.name,
+          sublabel: [match.area, match.city].filter(Boolean).join(', ') || undefined,
+        });
+      } else {
+        prioritized.push({
+          id: `${PRESET_CAMP_ID_PREFIX}${presetName}`,
+          label: presetName,
+        });
+      }
+    }
+
+    const others = activeCamps
+      .filter((c) => !usedIds.has(c.id))
+      .map((c) => ({
+        id: c.id,
+        label: c.name,
+        sublabel: [c.area, c.city].filter(Boolean).join(', ') || undefined,
+      }));
+
+    return [...prioritized, ...others];
+  }, [localCamps]);
+
   const onSubmit = async (raw: DoctorFormValues) => {
     if (!activeOrg) return;
     try {
@@ -258,6 +299,46 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
       const singleHospitalId = raw.hospital_ids?.[0] ?? null;
       const singlePharmacyId = raw.pharmacy_ids?.[0] ?? null;
 
+      // Resolve any selected preset camps that don't yet exist in the database
+      const resolvedCampIds: string[] = [];
+      let createdPresetCamp = false;
+      const existingByLowerName = new Map(
+        localCamps
+          .filter((c) => !c.archived_at)
+          .map((c) => [c.name.trim().toLowerCase(), c])
+      );
+      const newlyCreatedCamps: Camp[] = [];
+
+      for (const id of new Set(raw.camp_ids ?? [])) {
+        if (!id.startsWith(PRESET_CAMP_ID_PREFIX)) {
+          resolvedCampIds.push(id);
+          continue;
+        }
+        const presetName = id.slice(PRESET_CAMP_ID_PREFIX.length).trim();
+        const existing = existingByLowerName.get(presetName.toLowerCase());
+        if (existing) {
+          resolvedCampIds.push(existing.id);
+          continue;
+        }
+        const created = await repository.createCamp(activeOrg.id, {
+          name: presetName,
+          camp_date: null,
+          venue: null,
+          area: null,
+          city: null,
+          description: null,
+          status: 'planned',
+        });
+        existingByLowerName.set(presetName.toLowerCase(), created);
+        newlyCreatedCamps.push(created);
+        resolvedCampIds.push(created.id);
+        createdPresetCamp = true;
+      }
+
+      if (newlyCreatedCamps.length > 0) {
+        setLocalCamps((prev) => [...prev, ...newlyCreatedCamps]);
+      }
+
       const parsed = doctorSchema.parse({
         ...raw,
         specialty: formatSpecialties(selectedSpecialties),
@@ -266,7 +347,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
         pharmacy_ids: singlePharmacyId ? [singlePharmacyId] : [],
         product_ids:
           prescriberStatus.toLowerCase() === 'nrx' ? [] : (raw.product_ids ?? []),
-        camp_ids: Array.from(new Set(raw.camp_ids ?? [])),
+        camp_ids: Array.from(new Set(resolvedCampIds)),
         notes: combinedNotes,
       }) as DoctorInput;
 
@@ -279,6 +360,9 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
         await clearFormDraft(DRAFT_KEY);
         showToast('Doctor added', { description: created.name });
         onSaved(created.id);
+      }
+      if (createdPresetCamp) {
+        onEntitiesUpdated();
       }
       onClose();
     } catch (err) {
@@ -570,13 +654,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                 floatingLabel
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
-                options={localCamps
-                  .filter((c) => !c.archived_at)
-                  .map((c) => ({
-                    id: c.id,
-                    label: c.name,
-                    sublabel: [c.area, c.city].filter(Boolean).join(', ') || undefined,
-                  }))}
+                options={campOptions}
                 emptyText="No matching camps"
                 quickCreateLabel="New"
                 quickCreateAriaLabel="New camp"
