@@ -259,4 +259,24 @@ test('14-day camp cycle tracker computes cross-month elapsed days and statuses',
   assert.equal(todayCheck[0].state, 'ok');
 });
 
+test('unrecorded day defaults to 10 doctors and 10 chemists and stays consistent with cumulative totals', () => {
+  const entries = {
+    '2026-12-24': {
+      workPlace: 'Proddatur',
+      doctorsVisited: 12,
+      chemistsVisited: 9,
+      weekNewConversions: 1,
+      todayPob: 400,
+    },
+  };
+  const totals = computeDailyScriptTotals('2026-12-25', entries);
+  assert.equal(totals.doctorsVisited, 10);
+  assert.equal(totals.cumDoctors, 22);
+  assert.equal(totals.chemistsVisited, 10);
+  assert.equal(totals.cumChemists, 19);
+  assert.equal(totals.weekNewConversions, 0);
+  assert.equal(totals.weekCumNewConversions, 1);
+  assert.equal(totals.todayPob, 0);
+  assert.equal(totals.cumPob, 400);
+});
 

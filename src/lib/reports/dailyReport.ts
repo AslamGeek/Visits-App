@@ -223,8 +223,8 @@ export interface DailyScriptTotals {
 
 export const EMPTY_SCRIPT_ENTRY: DailyScriptEntry = {
   workPlace: DEFAULT_WORK_PLACE,
-  doctorsVisited: 0,
-  chemistsVisited: 0,
+  doctorsVisited: 10,
+  chemistsVisited: 10,
   weekNewConversions: 0,
   todayPob: 0,
 };
@@ -274,7 +274,8 @@ export function computeDailyScriptTotals(
 ): DailyScriptTotals {
   const monthKey = getMonthKey(dateKey);
   const weekNumber = getMonthWeekNumber(dateKey);
-  const current = entriesByDate[dateKey] ?? EMPTY_SCRIPT_ENTRY;
+  const hasSavedCurrent = Object.prototype.hasOwnProperty.call(entriesByDate, dateKey);
+  const current = hasSavedCurrent ? entriesByDate[dateKey] : EMPTY_SCRIPT_ENTRY;
 
   let cumDoctors = baseline.doctors;
   let cumChemists = baseline.chemists;
@@ -296,6 +297,19 @@ export function computeDailyScriptTotals(
     if (getMonthWeekNumber(key) === weekNumber) {
       weekCumNewConversions += conv;
     }
+  }
+
+  if (!hasSavedCurrent) {
+    const docs = Number(current.doctorsVisited) || 0;
+    const chs = Number(current.chemistsVisited) || 0;
+    const conv = Number(current.weekNewConversions) || 0;
+    const pob = Number(current.todayPob) || 0;
+
+    cumDoctors += docs;
+    cumChemists += chs;
+    totalNewConversions += conv;
+    cumPob += pob;
+    weekCumNewConversions += conv;
   }
 
   return {

@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   History,
+  Minus,
   Moon,
+  Plus,
   Sun,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +19,6 @@ import {
   CAMP_CYCLE_DAYS,
   computeDailyScriptTotals,
   DEFAULT_WORK_PLACE,
-  EMPTY_MONTHLY_BASELINE,
   EMPTY_SCRIPT_ENTRY,
   formatEveningScript,
   formatMorningScript,
@@ -30,7 +30,6 @@ import {
   toLocalDateKey,
   type CampCycleItem,
   type DailyScriptEntry,
-  type MonthlyBaseline,
 } from '../../lib/reports/dailyReport';
 
 interface DailyReportsScreenProps {
@@ -41,10 +40,6 @@ type ReportTab = 'morning' | 'evening' | 'history';
 
 function entriesStorageKey(orgId: string): string {
   return `curafield_report_entries_${orgId || 'default'}`;
-}
-
-function baselinesStorageKey(orgId: string): string {
-  return `curafield_report_baselines_${orgId || 'default'}`;
 }
 
 function loadJsonMap<T>(key: string): Record<string, T> {
@@ -109,12 +104,79 @@ interface NumberDrafts {
 
 function draftsFromEntry(entry: DailyScriptEntry): NumberDrafts {
   return {
-    doctorsVisited: String(entry.doctorsVisited ?? 0),
-    chemistsVisited: String(entry.chemistsVisited ?? 0),
+    doctorsVisited: String(entry.doctorsVisited ?? EMPTY_SCRIPT_ENTRY.doctorsVisited),
+    chemistsVisited: String(entry.chemistsVisited ?? EMPTY_SCRIPT_ENTRY.chemistsVisited),
     weekNewConversions: String(entry.weekNewConversions ?? 0),
     todayPob: String(entry.todayPob ?? 0),
   };
 }
+
+interface StepperNumberFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onFocus: (e: React.FocusEvent<HTMLInputElement>) => void;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onBlur: () => void;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  decrementDisabled: boolean;
+  decreaseLabel: string;
+  increaseLabel: string;
+}
+
+const StepperNumberField: React.FC<StepperNumberFieldProps> = ({
+  id,
+  label,
+  value,
+  onFocus,
+  onChange,
+  onBlur,
+  onDecrement,
+  onIncrement,
+  decrementDisabled,
+  decreaseLabel,
+  increaseLabel,
+}) => (
+  <div className="relative">
+    <label
+      htmlFor={id}
+      className="pointer-events-none absolute -top-2 left-2.5 z-10 bg-white px-1 text-[11px] font-medium leading-4 text-slate-600"
+    >
+      {label}
+    </label>
+    <div className="flex h-11 overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15">
+      <button
+        type="button"
+        onClick={onDecrement}
+        disabled={decrementDisabled}
+        aria-label={decreaseLabel}
+        className="flex w-10 shrink-0 items-center justify-center border-r border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+      >
+        <Minus className="h-4 w-4" />
+      </button>
+      <input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        value={value}
+        onFocus={onFocus}
+        onChange={onChange}
+        onBlur={onBlur}
+        className="w-full min-w-0 bg-transparent px-1 text-center font-mono text-sm font-medium text-slate-900 tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      <button
+        type="button"
+        onClick={onIncrement}
+        aria-label={increaseLabel}
+        className="flex w-10 shrink-0 items-center justify-center border-l border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 active:bg-slate-100"
+      >
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  </div>
+);
 
 function formatMonthLabel(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);
@@ -185,7 +247,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const [historyMonth, setHistoryMonth] = useState(() => getMonthKey(todayKey));
   const [activeTab, setActiveTab] = useState<ReportTab>('morning');
   const [copiedTab, setCopiedTab] = useState<ReportTab | null>(null);
-  const [baselineOpen, setBaselineOpen] = useState(false);
   const subTabsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -203,19 +264,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyScriptEntry>>(() =>
     loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId))
   );
-  const [baselinesByMonth, setBaselinesByMonth] = useState<Record<string, MonthlyBaseline>>(() =>
-    loadJsonMap<MonthlyBaseline>(baselinesStorageKey(orgId))
-  );
 
   // Reload stored entries whenever the active workspace changes
   useEffect(() => {
     setEntriesByDate(loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId)));
-    setBaselinesByMonth(loadJsonMap<MonthlyBaseline>(baselinesStorageKey(orgId)));
   }, [orgId]);
 
-  const monthKey = useMemo(() => getMonthKey(selectedDate), [selectedDate]);
   const currentEntry: DailyScriptEntry = entriesByDate[selectedDate] ?? EMPTY_SCRIPT_ENTRY;
-  const currentBaseline: MonthlyBaseline = baselinesByMonth[monthKey] ?? EMPTY_MONTHLY_BASELINE;
 
   const [drafts, setDrafts] = useState<NumberDrafts>(() => draftsFromEntry(currentEntry));
 
@@ -239,18 +294,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     });
   };
 
-  const updateBaseline = (patch: Partial<MonthlyBaseline>) => {
-    setBaselinesByMonth((prev) => {
-      const existing = prev[monthKey] ?? EMPTY_MONTHLY_BASELINE;
-      const next: Record<string, MonthlyBaseline> = {
-        ...prev,
-        [monthKey]: { ...existing, ...patch },
-      };
-      saveJsonMap(baselinesStorageKey(orgId), next);
-      return next;
-    });
-  };
-
   const handleNumberChange = (field: keyof NumberDrafts, raw: string) => {
     setDrafts((prev) => ({ ...prev, [field]: raw }));
     updateEntry({ [field]: parseNonNegativeNumber(raw) });
@@ -268,11 +311,18 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     }
   };
 
+  const handleStep = (field: 'doctorsVisited' | 'chemistsVisited', delta: number) => {
+    const current = parseNonNegativeNumber(drafts[field]);
+    const next = Math.max(0, Math.round(current) + delta);
+    setDrafts((prev) => ({ ...prev, [field]: String(next) }));
+    updateEntry({ [field]: next });
+  };
+
   const selectedWorkPlace = currentEntry.workPlace || DEFAULT_WORK_PLACE;
 
   const totals = useMemo(
-    () => computeDailyScriptTotals(selectedDate, entriesByDate, currentBaseline),
-    [selectedDate, entriesByDate, currentBaseline]
+    () => computeDailyScriptTotals(selectedDate, entriesByDate),
+    [selectedDate, entriesByDate]
   );
 
   const morningScript = useMemo(
@@ -333,23 +383,19 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     [historyMonth, entriesByDate]
   );
 
-  const historyMonthSummary = useMemo(() => {
-    const base = baselinesByMonth[historyMonth] ?? EMPTY_MONTHLY_BASELINE;
-    return monthRecords.reduce(
-      (acc, r) => ({
-        doctors: acc.doctors + r.doctorsVisited,
-        chemists: acc.chemists + r.chemistsVisited,
-        conversions: acc.conversions + r.weekNewConversions,
-        pob: acc.pob + r.todayPob,
-      }),
-      {
-        doctors: base.doctors,
-        chemists: base.chemists,
-        conversions: base.conversions,
-        pob: base.pob,
-      }
-    );
-  }, [monthRecords, baselinesByMonth, historyMonth]);
+  const historyMonthSummary = useMemo(
+    () =>
+      monthRecords.reduce(
+        (acc, r) => ({
+          doctors: acc.doctors + r.doctorsVisited,
+          chemists: acc.chemists + r.chemistsVisited,
+          conversions: acc.conversions + r.weekNewConversions,
+          pob: acc.pob + r.todayPob,
+        }),
+        { doctors: 0, chemists: 0, conversions: 0, pob: 0 }
+      ),
+    [monthRecords]
+  );
 
   const triggerCopiedFeedback = (tab: ReportTab) => {
     setCopiedTab(tab);
@@ -382,14 +428,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long' });
   }, [selectedDate]);
 
-  const monthLabel = useMemo(() => formatMonthLabel(monthKey), [monthKey]);
   const historyMonthLabel = useMemo(() => formatMonthLabel(historyMonth), [historyMonth]);
-
-  const hasBaseline =
-    currentBaseline.doctors > 0 ||
-    currentBaseline.chemists > 0 ||
-    currentBaseline.conversions > 0 ||
-    currentBaseline.pob > 0;
 
   const workPlacePicker = (
     <div className="space-y-2">
@@ -625,33 +664,52 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       {/* Evening Tab */}
       {activeTab === 'evening' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-6">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 sm:px-5 sm:py-3">
+              <h2 className="text-sm font-semibold text-slate-900">Evening Message</h2>
+              <button
+                type="button"
+                onClick={() => void handleCopy('evening')}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+              >
+                {copiedTab === 'evening' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedTab === 'evening' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <pre className="flex-1 whitespace-pre-wrap break-words bg-slate-50/70 px-4 py-3 font-mono text-[13px] leading-[1.42] text-slate-900 sm:p-5 sm:text-sm sm:leading-relaxed">
+              {eveningScript}
+            </pre>
+          </section>
+
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6">
             <h2 className="text-sm font-semibold text-slate-900">Evening Entry</h2>
 
             <div className="grid grid-cols-2 gap-3.5 pt-0.5">
-              <FloatingInput
+              <StepperNumberField
                 id="evening-drs"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                alwaysFloat
                 label="No. of Drs Visited"
                 value={drafts.doctorsVisited}
                 onFocus={(e) => handleNumberFocus('doctorsVisited', e)}
                 onChange={(e) => handleNumberChange('doctorsVisited', e.target.value)}
                 onBlur={() => handleNumberBlur('doctorsVisited')}
+                onDecrement={() => handleStep('doctorsVisited', -1)}
+                onIncrement={() => handleStep('doctorsVisited', 1)}
+                decrementDisabled={parseNonNegativeNumber(drafts.doctorsVisited) <= 0}
+                decreaseLabel="Decrease doctors visited"
+                increaseLabel="Increase doctors visited"
               />
-              <FloatingInput
+              <StepperNumberField
                 id="evening-chs"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                alwaysFloat
                 label="No. of Chs."
                 value={drafts.chemistsVisited}
                 onFocus={(e) => handleNumberFocus('chemistsVisited', e)}
                 onChange={(e) => handleNumberChange('chemistsVisited', e.target.value)}
                 onBlur={() => handleNumberBlur('chemistsVisited')}
+                onDecrement={() => handleStep('chemistsVisited', -1)}
+                onIncrement={() => handleStep('chemistsVisited', 1)}
+                decrementDisabled={parseNonNegativeNumber(drafts.chemistsVisited) <= 0}
+                decreaseLabel="Decrease chemists visited"
+                increaseLabel="Increase chemists visited"
               />
               <FloatingInput
                 id="evening-conversions"
@@ -712,87 +770,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 </p>
               </div>
             </div>
-
-            {/* Optional Starting Monthly Balance */}
-            <div className="border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                onClick={() => setBaselineOpen((v) => !v)}
-                className="flex w-full items-center justify-between gap-2 py-1 text-left text-xs font-medium text-slate-600 hover:text-slate-900"
-              >
-                <span>
-                  Starting balance for {monthLabel}
-                  {hasBaseline ? ' (set)' : ' (optional)'}
-                </span>
-                <ChevronDown
-                  className={`h-4 w-4 text-slate-400 transition-transform duration-150 ${
-                    baselineOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {baselineOpen && (
-                <div className="mt-3 grid grid-cols-2 gap-3 pt-1">
-                  <FloatingInput
-                    id="base-drs"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    alwaysFloat
-                    label="Prior Cum Drs."
-                    value={String(currentBaseline.doctors)}
-                    onChange={(e) => updateBaseline({ doctors: parseNonNegativeNumber(e.target.value) })}
-                  />
-                  <FloatingInput
-                    id="base-chs"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    alwaysFloat
-                    label="Prior Cum Chs."
-                    value={String(currentBaseline.chemists)}
-                    onChange={(e) => updateBaseline({ chemists: parseNonNegativeNumber(e.target.value) })}
-                  />
-                  <FloatingInput
-                    id="base-conv"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    alwaysFloat
-                    label="Prior Conversions"
-                    value={String(currentBaseline.conversions)}
-                    onChange={(e) => updateBaseline({ conversions: parseNonNegativeNumber(e.target.value) })}
-                  />
-                  <FloatingInput
-                    id="base-pob"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    alwaysFloat
-                    label="Prior Cum POB"
-                    value={String(currentBaseline.pob)}
-                    onChange={(e) => updateBaseline({ pob: parseNonNegativeNumber(e.target.value) })}
-                  />
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-6">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
-              <h2 className="text-sm font-semibold text-slate-900">Evening Message</h2>
-              <button
-                type="button"
-                onClick={() => void handleCopy('evening')}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
-              >
-                {copiedTab === 'evening' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedTab === 'evening' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            <pre className="flex-1 whitespace-pre-wrap break-words bg-slate-50/70 p-4 font-mono text-sm leading-relaxed text-slate-900 sm:p-5">
-              {eveningScript}
-            </pre>
           </section>
         </div>
       )}
