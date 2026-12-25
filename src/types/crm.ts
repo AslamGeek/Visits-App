@@ -7,9 +7,7 @@ export type AppSection =
   | 'products'
   | 'camps'
   | 'visits'
-  | 'reports'
-  | 'import'
-  | 'setup';
+  | 'reports';
 
 export interface Organization {
   id: string;

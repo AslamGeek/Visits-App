@@ -3,8 +3,17 @@ export function joinLocation(
   city?: string | null,
   district?: string | null
 ): string {
-  const parts = [area, city || district].map((s) => s?.trim()).filter(Boolean);
-  return Array.from(new Set(parts)).join(', ');
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of [area, city || district]) {
+    const cleaned = raw?.replace(/\s+/g, ' ').trim();
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+  }
+  return result.join(', ');
 }
 
 export function formatShortDate(iso: string | null | undefined): string {

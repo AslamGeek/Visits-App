@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import { clearFormDraft, loadFormDraft, saveFormDraft } from '../../lib/offline/db';
+import { joinLocation } from '../../lib/utils/format';
 import {
   CALL_SCHEDULE_PRESETS,
   composeDoctorMeta,
@@ -266,7 +267,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
         prioritized.push({
           id: match.id,
           label: match.name,
-          sublabel: [match.area, match.city].filter(Boolean).join(', ') || undefined,
         });
       } else {
         prioritized.push({
@@ -281,7 +281,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
       .map((c) => ({
         id: c.id,
         label: c.name,
-        sublabel: [c.area, c.city].filter(Boolean).join(', ') || undefined,
+        sublabel: joinLocation(c.area, c.city) || undefined,
       }));
 
     return [...prioritized, ...others];
@@ -598,7 +598,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                 options={localHospitals.map((h) => ({
                   id: h.id,
                   label: h.name,
-                  sublabel: [h.area, h.city].filter(Boolean).join(', ') || undefined,
+                  sublabel: joinLocation(h.area, h.city) || undefined,
                 }))}
                 quickCreateLabel="New"
                 quickCreateAriaLabel="New hospital"
@@ -628,7 +628,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                 options={localPharmacies.map((p) => ({
                   id: p.id,
                   label: p.name,
-                  sublabel: [p.area, p.city].filter(Boolean).join(', ') || undefined,
+                  sublabel: joinLocation(p.area, p.city) || undefined,
                 }))}
                 quickCreateLabel="New"
                 quickCreateAriaLabel="New pharmacy"

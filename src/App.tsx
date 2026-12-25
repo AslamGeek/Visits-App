@@ -14,8 +14,6 @@ import { CampsScreen } from './components/entities/CampsScreen';
 import { VisitsScreen } from './components/visits/VisitsScreen';
 import { ArrowLeft } from 'lucide-react';
 import { DailyReportsScreen } from './components/reports/DailyReportsScreen';
-import { ImportScreen } from './components/import/ImportScreen';
-import { SetupSyncScreen } from './components/setup/SetupSyncScreen';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -103,8 +101,6 @@ const WorkspaceApp: React.FC = () => {
       {section === 'products' && <ProductsScreen onOpenDoctor={handleOpenDoctor} />}
       {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
       {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
-      {section === 'import' && <ImportScreen />}
-      {section === 'setup' && <SetupSyncScreen />}
     </AppShell>
   );
 };

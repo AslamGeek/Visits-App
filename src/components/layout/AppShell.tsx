@@ -3,8 +3,6 @@ import {
   BarChart3,
   ChevronDown,
   ClipboardList,
-  Database,
-  FileSpreadsheet,
   LogOut,
   MoreHorizontal,
   Package,
@@ -30,11 +28,6 @@ const PRIMARY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ 
   { id: 'products', label: 'Products', icon: Package },
 ];
 
-const UTILITY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'import', label: 'Import Data', icon: FileSpreadsheet },
-  { id: 'setup', label: 'Setup & Sync', icon: Database },
-];
-
 const MOBILE_BOTTOM_TABS: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'doctors', label: 'Doctors', icon: Stethoscope },
   { id: 'visits', label: 'Visits', icon: ClipboardList },
@@ -48,7 +41,6 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
   const { user, activeOrg, organizations, switchOrganization, signOut, mode } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const isSecondaryActive = ['import', 'setup'].includes(activeSection);
   const isNavActive = (id: AppSection) =>
     id === 'doctors' ? DOCTOR_SUBSECTIONS.includes(activeSection) : activeSection === id;
 
@@ -68,29 +60,6 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
             {PRIMARY_NAV.map((item) => {
               const Icon = item.icon;
               const active = isNavActive(item.id);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onNavigate(item.id)}
-                  className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-blue-50 text-blue-800'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-blue-700' : 'text-slate-500'}`} />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-0.5 border-t border-slate-100 pt-4">
-            <p className="px-3 pb-1.5 text-[11px] font-medium text-slate-400">Workspace</p>
-            {UTILITY_NAV.map((item) => {
-              const Icon = item.icon;
-              const active = activeSection === item.id;
               return (
                 <button
                   key={item.id}
@@ -170,13 +139,9 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
           </button>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate('setup')}
-              className="text-xs font-medium text-slate-500 hover:text-slate-900 whitespace-nowrap"
-            >
+            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
               {mode === 'supabase' ? 'Synced' : 'Preview'}
-            </button>
+            </span>
             <ThemeToggle variant="icon" />
           </div>
         </header>
@@ -212,9 +177,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
-              isSecondaryActive ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
-            }`}
+            className="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:text-slate-900"
           >
             <MoreHorizontal className="h-5 w-5" />
             <span>More</span>
@@ -222,39 +185,11 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
         </nav>
 
         {/* Mobile More Menu Bottom Sheet */}
-        <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="Workspace tools" size="sm">
-          <div className="space-y-1">
-            {[
-              { id: 'import' as AppSection, label: 'Import Data', icon: FileSpreadsheet, desc: 'Import Google Sheets, Excel, or CSV files' },
-              { id: 'setup' as AppSection, label: 'Setup & Sync', icon: Database, desc: 'Supabase SQL migrations and sync status' },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate(item.id);
-                    setMoreOpen(false);
-                  }}
-                  className="flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-3 py-2.5 text-left hover:bg-slate-50"
-                >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-900">{item.label}</p>
-                    <p className="truncate text-xs text-slate-500">{item.desc}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+        <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More" size="sm">
+          <div className="space-y-2">
             <ThemeToggle variant="row" />
             <PWAInstallButton compact />
-            <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500">
+            <div className="flex items-center justify-between border-t border-slate-100 px-3 pt-3 text-xs text-slate-500">
               <span className="truncate">{activeOrg?.name} · {mode === 'supabase' ? 'Supabase' : 'Preview'}</span>
               <button
                 type="button"
