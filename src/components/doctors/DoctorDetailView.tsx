@@ -98,45 +98,51 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
       <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
         {/* Hero Band */}
         <header
-          className={`relative px-5 py-6 sm:px-8 sm:py-8 ${
+          className={`relative px-4 py-5 sm:px-8 sm:py-7 ${
             isRx
               ? 'bg-gradient-to-br from-[#0f295c] via-[#133575] to-[#0b1f47] text-white'
               : 'bg-gradient-to-br from-[#131d2e] via-[#182438] to-[#0f1726] text-white'
           }`}
         >
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight text-white text-balance sm:text-3xl md:text-4xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
+              <h1
+                title={doctor.name}
+                className="truncate whitespace-nowrap font-display text-lg font-semibold leading-tight tracking-tight text-white sm:text-2xl md:text-3xl"
+              >
                 {doctor.name}
               </h1>
 
               {hasHeroMeta && (
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 text-sm">
+                <div className="flex flex-nowrap items-center gap-x-2 overflow-hidden whitespace-nowrap pt-0.5 text-sm">
                   {specialtyLine && (
-                    <span className={`text-xs font-medium tracking-wide ${isRx ? 'text-blue-100' : 'text-slate-200'}`}>
+                    <span
+                      title={specialtyLine}
+                      className={`min-w-0 truncate text-xs font-medium tracking-wide ${isRx ? 'text-blue-100' : 'text-slate-200'}`}
+                    >
                       {specialtyLine}
                     </span>
                   )}
                   {specialtyLine && (effectiveStatus || parsedMeta.callSchedule) && (
-                    <span className="text-white/30" aria-hidden="true">·</span>
+                    <span className="shrink-0 text-white/30" aria-hidden="true">·</span>
                   )}
                   {effectiveStatus && (
                     <span
-                      className={
+                      className={`shrink-0 whitespace-nowrap font-mono text-xs tracking-wider ${
                         isRx
-                          ? 'font-mono text-xs font-semibold tracking-wider text-sky-300'
-                          : 'font-mono text-xs font-medium tracking-wider text-slate-300'
-                      }
+                          ? 'font-semibold text-sky-300'
+                          : 'font-medium text-slate-300'
+                      }`}
                     >
                       {effectiveStatus}
                     </span>
                   )}
                   {effectiveStatus && parsedMeta.callSchedule && (
-                    <span className="text-white/30" aria-hidden="true">·</span>
+                    <span className="shrink-0 text-white/30" aria-hidden="true">·</span>
                   )}
                   {parsedMeta.callSchedule && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90">
-                      <Clock className="h-3.5 w-3.5 text-white/60" aria-hidden="true" />
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-white/90">
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-white/60" aria-hidden="true" />
                       {parsedMeta.callSchedule}
                     </span>
                   )}
@@ -144,12 +150,12 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteOpen(true)}
                 aria-label={`Delete ${doctor.name}`}
-                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white/80 transition-colors hover:border-rose-400/50 hover:bg-rose-500/25 hover:text-rose-100"
+                className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white/80 transition-colors hover:border-rose-400/50 hover:bg-rose-500/25 hover:text-rose-100 sm:min-h-[40px] sm:min-w-[40px]"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -157,7 +163,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                 type="button"
                 onClick={onEdit}
                 aria-label="Edit doctor"
-                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 sm:px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/20 whitespace-nowrap"
+                className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/20 whitespace-nowrap sm:min-h-[40px] sm:min-w-[40px] sm:px-3.5"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Edit</span>
