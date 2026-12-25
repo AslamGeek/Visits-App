@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Building2,
-  CalendarDays,
+  BarChart3,
   ChevronDown,
   ClipboardList,
   Database,
@@ -9,7 +8,6 @@ import {
   LogOut,
   MoreHorizontal,
   Package,
-  Pill,
   Stethoscope,
 } from 'lucide-react';
 import type { AppSection } from '../../types/crm';
@@ -26,11 +24,9 @@ interface AppShellProps {
 
 const PRIMARY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'doctors', label: 'Doctors', icon: Stethoscope },
-  { id: 'pharmacies', label: 'Pharmacies', icon: Pill },
-  { id: 'hospitals', label: 'Hospitals', icon: Building2 },
-  { id: 'products', label: 'Products', icon: Package },
-  { id: 'camps', label: 'Camps', icon: CalendarDays },
   { id: 'visits', label: 'Visits', icon: ClipboardList },
+  { id: 'reports', label: 'Daily Reports', icon: BarChart3 },
+  { id: 'products', label: 'Products', icon: Package },
 ];
 
 const UTILITY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -40,21 +36,25 @@ const UTILITY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ 
 
 const MOBILE_BOTTOM_TABS: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'doctors', label: 'Doctors', icon: Stethoscope },
-  { id: 'pharmacies', label: 'Pharmacies', icon: Pill },
-  { id: 'hospitals', label: 'Hospitals', icon: Building2 },
   { id: 'visits', label: 'Visits', icon: ClipboardList },
+  { id: 'reports', label: 'Reports', icon: BarChart3 },
+  { id: 'products', label: 'Products', icon: Package },
 ];
+
+const DOCTOR_SUBSECTIONS: AppSection[] = ['doctors', 'pharmacies', 'hospitals', 'camps'];
 
 export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, children }) => {
   const { user, activeOrg, organizations, switchOrganization, signOut, mode } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const isSecondaryActive = ['products', 'camps', 'import', 'setup'].includes(activeSection);
+  const isSecondaryActive = ['import', 'setup'].includes(activeSection);
+  const isNavActive = (id: AppSection) =>
+    id === 'doctors' ? DOCTOR_SUBSECTIONS.includes(activeSection) : activeSection === id;
 
   return (
     <div className="flex min-h-screen bg-[#F7F9FC]">
       {/* Desktop compact sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:hidden">
         <div className="flex h-14 items-center gap-2.5 border-b border-slate-100 px-5">
           <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
           <span className="font-display text-base font-semibold tracking-tight text-slate-900 whitespace-nowrap">
@@ -66,7 +66,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
           <div className="space-y-0.5">
             {PRIMARY_NAV.map((item) => {
               const Icon = item.icon;
-              const active = activeSection === item.id;
+              const active = isNavActive(item.id);
               return (
                 <button
                   key={item.id}
@@ -155,7 +155,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
       {/* Main viewport column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Compact Mobile Top Bar (52px) */}
-        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md md:hidden">
+        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md md:hidden print:hidden">
           <button
             type="button"
             onClick={() => onNavigate('doctors')}
@@ -187,11 +187,11 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
         {/* Compact Mobile Bottom Navigation (60px + safe area => 52 + 60 = 112px <= 15% of 844px) */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-40 grid h-[60px] grid-cols-5 items-center border-t border-slate-200 bg-white/95 pb-safe backdrop-blur-md md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid h-[60px] grid-cols-5 items-center border-t border-slate-200 bg-white/95 pb-safe backdrop-blur-md md:hidden print:hidden"
         >
           {MOBILE_BOTTOM_TABS.map((item) => {
             const Icon = item.icon;
-            const active = activeSection === item.id;
+            const active = isNavActive(item.id);
             return (
               <button
                 key={item.id}
@@ -219,12 +219,10 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
         </nav>
 
         {/* Mobile More Menu Bottom Sheet */}
-        <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More sections" size="sm">
+        <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="Workspace tools" size="sm">
           <div className="space-y-1">
             {[
-              { id: 'products' as AppSection, label: 'Products', icon: Package, desc: 'Manage brand catalog and doctor links' },
-              { id: 'camps' as AppSection, label: 'Camps', icon: CalendarDays, desc: 'Medical camps and participating doctors' },
-              { id: 'import' as AppSection, label: 'Import Data', icon: FileSpreadsheet, desc: 'Migrate Excel and CSV spreadsheets' },
+              { id: 'import' as AppSection, label: 'Import Data', icon: FileSpreadsheet, desc: 'Import Google Sheets, Excel, or CSV files' },
               { id: 'setup' as AppSection, label: 'Setup & Sync', icon: Database, desc: 'Supabase SQL migrations and sync status' },
             ].map((item) => {
               const Icon = item.icon;

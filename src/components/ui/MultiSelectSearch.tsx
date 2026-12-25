@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
 
 export interface SelectOption {
@@ -16,7 +16,10 @@ interface MultiSelectSearchProps {
   emptyText?: string;
   onQuickCreate?: (initialName: string) => void;
   quickCreateLabel?: string;
+  quickCreateAriaLabel?: string;
   single?: boolean;
+  floatingLabel?: boolean;
+  forceFloat?: boolean;
 }
 
 export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
@@ -28,8 +31,12 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   emptyText = 'No matching items',
   onQuickCreate,
   quickCreateLabel = 'Create new',
+  quickCreateAriaLabel,
   single = false,
+  floatingLabel = false,
+  forceFloat = false,
 }) => {
+  const inputId = useId();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
 
@@ -38,6 +45,8 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
     () => options.filter((o) => selectedSet.has(o.id)),
     [options, selectedSet]
   );
+
+  const floated = forceFloat || query.length > 0 || selectedOptions.length > 0;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -67,20 +76,22 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   };
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <label className="text-xs font-medium text-slate-700">{label}</label>
-        {onQuickCreate && (
-          <button
-            type="button"
-            onClick={() => onQuickCreate(query.trim())}
-            className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {quickCreateLabel}
-          </button>
-        )}
-      </div>
+    <div className={floatingLabel && selectedOptions.length > 0 ? 'space-y-2.5' : 'space-y-1.5'}>
+      {!floatingLabel && (label || onQuickCreate) && (
+        <div className="flex items-center justify-between gap-2">
+          {label ? <label htmlFor={inputId} className="text-xs font-medium text-slate-700">{label}</label> : <span />}
+          {onQuickCreate && (
+            <button
+              type="button"
+              onClick={() => onQuickCreate(query.trim())}
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {quickCreateLabel}
+            </button>
+          )}
+        </div>
+      )}
 
       {selectedOptions.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -103,6 +114,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
           <input
+            id={inputId}
             type="text"
             value={query}
             onFocus={() => setOpen(true)}
@@ -110,19 +122,48 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
               setQuery(e.target.value);
               setOpen(true);
             }}
-            placeholder={placeholder}
-            className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            placeholder={floatingLabel ? ' ' : placeholder}
+            className={`peer w-full rounded-lg border border-slate-200 bg-white pl-9 text-sm text-slate-900 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 ${
+              floatingLabel
+                ? `h-11 placeholder-transparent ${onQuickCreate && open ? 'pr-28' : onQuickCreate ? 'pr-20' : open ? 'pr-9' : 'pr-3'}`
+                : 'h-10 pr-9 placeholder:text-slate-400'
+            }`}
           />
-          {open && (
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close options"
-              className="absolute right-2 rounded p-1 text-slate-400 hover:text-slate-700"
+          {floatingLabel && label && (
+            <label
+              htmlFor={inputId}
+              className={`pointer-events-none absolute z-10 max-w-[calc(100%-120px)] truncate leading-none transition-all duration-150 ease-out ${
+                floated
+                  ? 'left-2.5 top-0 -translate-y-1/2 bg-white px-1 text-[11px] font-medium text-slate-600 peer-focus:text-blue-700'
+                  : 'left-9 top-1/2 -translate-y-1/2 bg-transparent px-0 text-sm font-normal text-slate-500'
+              }`}
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
+              {label}
+            </label>
           )}
+          <div className="absolute right-2 flex items-center gap-0.5">
+            {floatingLabel && onQuickCreate && (
+              <button
+                type="button"
+                aria-label={quickCreateAriaLabel ?? quickCreateLabel}
+                onClick={() => onQuickCreate(query.trim())}
+                className="inline-flex min-h-[30px] items-center gap-0.5 rounded-md px-2 text-xs font-medium text-blue-700 hover:bg-blue-50 whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {quickCreateLabel}
+              </button>
+            )}
+            {open && (
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close options"
+                className="rounded p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {open && (

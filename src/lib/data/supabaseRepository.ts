@@ -35,6 +35,27 @@ function escapePostgrestFilter(value: string): string {
   return value.replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function toReadableError(error: { code?: string; message?: string; details?: string | null; hint?: string | null }, fallback: string): Error {
+  const code = error.code ?? '';
+  const msg = error.message?.trim() ?? '';
+  if (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    /create_workspace_for_user/i.test(msg)
+  ) {
+    return new Error(
+      'Database setup is incomplete: run both 0001_initial_schema.sql and 0002_rls_policies.sql in Supabase SQL Editor, then try again.'
+    );
+  }
+  if (code === 'PGRST205' || code === '42P01' || /relation .* does not exist/i.test(msg)) {
+    return new Error(
+      'Database tables are missing: run 0001_initial_schema.sql and 0002_rls_policies.sql in Supabase SQL Editor, then try again.'
+    );
+  }
+  const detail = error.hint?.trim() || error.details?.trim() || '';
+  return new Error(msg ? (detail ? `${msg} (${detail})` : msg) : fallback);
+}
+
 export class SupabaseRepository implements CrmRepository {
   readonly mode = 'supabase' as const;
 
@@ -44,7 +65,7 @@ export class SupabaseRepository implements CrmRepository {
       .from('organizations')
       .select('id, name, territory, created_at')
       .order('created_at', { ascending: true });
-    if (error) throw error;
+    if (error) throw toReadableError(error, 'Could not load workspaces.');
     return (data ?? []) as Organization[];
   }
 
@@ -54,13 +75,13 @@ export class SupabaseRepository implements CrmRepository {
       workspace_name: name,
       territory_name: territory ?? null,
     });
-    if (error) throw error;
+    if (error) throw toReadableError(error, 'Could not create workspace.');
     const { data: org, error: fetchErr } = await client
       .from('organizations')
       .select('id, name, territory, created_at')
       .eq('id', orgId)
       .single();
-    if (fetchErr) throw fetchErr;
+    if (fetchErr) throw toReadableError(fetchErr, 'Workspace was created, but could not be loaded.');
     return org as Organization;
   }
 

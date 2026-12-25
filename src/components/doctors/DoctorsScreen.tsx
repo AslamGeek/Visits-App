@@ -13,6 +13,7 @@ import type { DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { formatPhoneHref, getInitials, joinLocation } from '../../lib/utils/format';
+import { parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 import { DoctorFiltersSheet } from './DoctorFiltersSheet';
 import { DoctorFormModal } from './DoctorFormModal';
 import { DoctorDetailView } from './DoctorDetailView';
@@ -33,7 +34,7 @@ const DEFAULT_FILTERS: DoctorFilters = {
 };
 
 interface DoctorsScreenProps {
-  onNavigateToSection?: (section: 'pharmacies' | 'hospitals') => void;
+  onNavigateToSection?: (section: 'pharmacies' | 'hospitals' | 'camps') => void;
   selectedDoctorId: string | null;
   onSelectDoctorId: (id: string | null) => void;
 }
@@ -157,6 +158,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           doctor={doc}
           allProducts={productsQuery.data ?? []}
           allPharmacies={pharmaciesQuery.data ?? []}
+          allHospitals={hospitalsQuery.data ?? []}
+          allCamps={campsQuery.data ?? []}
           onBack={() => onSelectDoctorId(null)}
           onEdit={() => {
             setEditingDetail(true);
@@ -168,6 +171,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             invalidateAll();
           }}
           onRefresh={invalidateAll}
+          onOpenDirectory={(section) => onNavigateToSection?.(section)}
         />
 
         <DoctorFormModal
@@ -409,6 +413,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               const loc = joinLocation(doc.area, doc.city);
               const workplace = doc.clinic_name || doc.primary_hospital_name;
               const phoneHref = formatPhoneHref(doc.phone);
+              const meta = parseDoctorMeta(doc.notes);
 
               return (
                 <li key={doc.id} className="group flex items-center gap-2 px-3 py-3 transition-colors hover:bg-slate-50/80 md:px-5 md:py-3.5">
@@ -423,6 +428,17 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <p className="truncate text-sm font-semibold text-slate-900">{doc.name}</p>
+                        {meta.prescriberStatus && (
+                          <span
+                            className={`text-xs font-medium ${
+                              meta.prescriberStatus.toLowerCase() === 'rx'
+                                ? 'text-blue-700'
+                                : 'text-slate-500'
+                            }`}
+                          >
+                            {meta.prescriberStatus}
+                          </span>
+                        )}
                         {!doc.is_active && (
                           <span className="text-xs font-medium text-rose-700">Inactive</span>
                         )}
@@ -433,6 +449,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                       </p>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                        {meta.callSchedule && (
+                          <span className="whitespace-nowrap font-medium text-slate-600">{meta.callSchedule}</span>
+                        )}
                         {doc.phone && <span className="font-mono tabular-nums whitespace-nowrap">{doc.phone}</span>}
                         {(doc.linked_pharmacy_count > 0 || doc.linked_product_count > 0) && (
                           <span className="whitespace-nowrap">

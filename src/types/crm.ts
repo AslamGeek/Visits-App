@@ -7,6 +7,7 @@ export type AppSection =
   | 'products'
   | 'camps'
   | 'visits'
+  | 'reports'
   | 'import'
   | 'setup';
 

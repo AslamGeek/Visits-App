@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { DoctorDetail, Pharmacy, Product } from '../../types/crm';
+import type { Camp, DoctorDetail, Hospital, Pharmacy, Product } from '../../types/crm';
 import {
   formatDateTime,
   formatMapHref,
@@ -24,6 +24,7 @@ import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
+import { composeDoctorMeta, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 
 type DetailTab = 'overview' | 'products' | 'pharmacies' | 'hospitals' | 'camps' | 'visits' | 'notes';
 
@@ -31,31 +32,40 @@ interface DoctorDetailViewProps {
   doctor: DoctorDetail;
   allProducts: Product[];
   allPharmacies: Pharmacy[];
+  allHospitals: Hospital[];
+  allCamps: Camp[];
   onBack: () => void;
   onEdit: () => void;
   onRecordVisit: () => void;
   onDeleted: () => void;
   onRefresh: () => void;
+  onOpenDirectory?: (section: 'pharmacies' | 'hospitals' | 'camps') => void;
 }
 
 export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   doctor,
   allProducts,
   allPharmacies,
+  allHospitals,
+  allCamps,
   onBack,
   onEdit,
   onRecordVisit,
   onDeleted,
   onRefresh,
+  onOpenDirectory,
 }) => {
   const { repository, activeOrg } = useAuth();
   const { showToast } = useToast();
 
+  const parsedMeta = parseDoctorMeta(doctor.notes);
   const [tab, setTab] = useState<DetailTab>('overview');
   const [linkProductOpen, setLinkProductOpen] = useState(false);
   const [linkPharmacyOpen, setLinkPharmacyOpen] = useState(false);
+  const [linkHospitalOpen, setLinkHospitalOpen] = useState(false);
+  const [linkCampOpen, setLinkCampOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
-  const [noteText, setNoteText] = useState(doctor.notes ?? '');
+  const [noteText, setNoteText] = useState(parsedMeta.cleanNotes);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -70,12 +80,18 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
     pin_code: doctor.pin_code,
   });
 
-  const handleLink = async (type: 'product' | 'pharmacy', entityId: string) => {
+  const handleLink = async (type: 'product' | 'pharmacy' | 'hospital' | 'camp', entityId: string) => {
     if (!activeOrg) return;
     setBusy(true);
     try {
       await repository.linkDoctorEntities(activeOrg.id, doctor.id, type, entityId);
-      showToast(type === 'product' ? 'Product associated' : 'Pharmacy linked');
+      const labelMap = {
+        product: 'Product associated',
+        pharmacy: 'Pharmacy linked',
+        hospital: 'Hospital linked',
+        camp: 'Camp associated',
+      };
+      showToast(labelMap[type]);
       onRefresh();
     } catch (err) {
       showToast('Action failed', {
@@ -121,7 +137,11 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
         district: doctor.district,
         state: doctor.state,
         pin_code: doctor.pin_code,
-        notes: noteText.trim() || null,
+        notes: composeDoctorMeta({
+          prescriberStatus: parsedMeta.prescriberStatus,
+          callSchedule: parsedMeta.callSchedule,
+          notes: noteText.trim() || null,
+        }),
         is_active: doctor.is_active,
       });
       showToast('Notes updated');
@@ -153,6 +173,12 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   );
   const availablePharmacies = allPharmacies.filter(
     (p) => !p.archived_at && !doctor.pharmacies.some((lp) => lp.id === p.id)
+  );
+  const availableHospitals = allHospitals.filter(
+    (h) => !h.archived_at && !doctor.hospitals.some((lh) => lh.id === h.id)
+  );
+  const availableCamps = allCamps.filter(
+    (c) => !c.archived_at && !doctor.camps.some((lc) => lc.id === c.id)
   );
 
   const tabs: { id: DetailTab; label: string; count?: number }[] = [
@@ -274,7 +300,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setNoteText(doctor.notes ?? '');
+              setNoteText(parsedMeta.cleanNotes);
               setNoteOpen(true);
             }}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
@@ -319,6 +345,8 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
               <h2 className="text-sm font-semibold text-slate-900">Contact &amp; Credentials</h2>
               <dl className="divide-y divide-slate-100 text-sm">
                 {[
+                  ['Prescriber Status', parsedMeta.prescriberStatus],
+                  ['Call Schedule', parsedMeta.callSchedule],
                   ['Phone', doctor.phone],
                   ['Alternate Phone', doctor.alternate_phone],
                   ['Email', doctor.email],
@@ -415,16 +443,27 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
         {tab === 'pharmacies' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">Linked Pharmacies</h2>
-              <button
-                type="button"
-                onClick={() => setLinkPharmacyOpen(true)}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-800"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Link Pharmacy
-              </button>
+              <div className="flex items-center gap-2">
+                {onOpenDirectory && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDirectory('pharmacies')}
+                    className="min-h-[38px] px-2 text-xs font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    Manage all
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLinkPharmacyOpen(true)}
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Link Pharmacy
+                </button>
+              </div>
             </div>
             {doctor.pharmacies.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-500">No pharmacies linked yet.</p>
@@ -456,9 +495,30 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
         {tab === 'hospitals' && (
           <div className="space-y-4">
-            <h2 className="text-sm font-semibold text-slate-900">Affiliated Hospitals</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Affiliated Hospitals</h2>
+              <div className="flex items-center gap-2">
+                {onOpenDirectory && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDirectory('hospitals')}
+                    className="min-h-[38px] px-2 text-xs font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    Manage all
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLinkHospitalOpen(true)}
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Link Hospital
+                </button>
+              </div>
+            </div>
             {doctor.hospitals.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">No hospitals linked. Use Edit to assign hospitals.</p>
+              <p className="py-8 text-center text-sm text-slate-500">No hospitals linked yet.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {doctor.hospitals.map((h) => (
@@ -494,7 +554,28 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
         {tab === 'camps' && (
           <div className="space-y-4">
-            <h2 className="text-sm font-semibold text-slate-900">Associated Camps</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Associated Camps</h2>
+              <div className="flex items-center gap-2">
+                {onOpenDirectory && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDirectory('camps')}
+                    className="min-h-[38px] px-2 text-xs font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    Manage all
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLinkCampOpen(true)}
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Link Camp
+                </button>
+              </div>
+            </div>
             {doctor.camps.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-500">No camps associated with this doctor yet.</p>
             ) : (
@@ -576,7 +657,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setNoteText(doctor.notes ?? '');
+                  setNoteText(parsedMeta.cleanNotes);
                   setNoteOpen(true);
                 }}
                 className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50"
@@ -585,8 +666,8 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                 Edit Note
               </button>
             </div>
-            {doctor.notes ? (
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{doctor.notes}</p>
+            {parsedMeta.cleanNotes ? (
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{parsedMeta.cleanNotes}</p>
             ) : (
               <p className="py-8 text-center text-sm text-slate-500">No notes recorded yet.</p>
             )}
@@ -643,6 +724,66 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                   <div>
                     <p className="text-sm font-medium text-slate-900">{ph.name}</p>
                     <p className="text-xs text-slate-500">{joinLocation(ph.area, ph.city)}</p>
+                  </div>
+                  <Plus className="h-4 w-4 text-blue-700" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+
+      {/* Link Hospital Modal */}
+      <Modal open={linkHospitalOpen} onClose={() => setLinkHospitalOpen(false)} title="Link hospital" size="sm">
+        {availableHospitals.length === 0 ? (
+          <p className="py-4 text-center text-sm text-slate-500">All hospitals are already linked.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {availableHospitals.map((h) => (
+              <li key={h.id}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    void handleLink('hospital', h.id);
+                    setLinkHospitalOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">{h.name}</p>
+                    <p className="text-xs text-slate-500">{joinLocation(h.area, h.city)}</p>
+                  </div>
+                  <Plus className="h-4 w-4 text-blue-700" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+
+      {/* Link Camp Modal */}
+      <Modal open={linkCampOpen} onClose={() => setLinkCampOpen(false)} title="Associate camp" size="sm">
+        {availableCamps.length === 0 ? (
+          <p className="py-4 text-center text-sm text-slate-500">All camps are already associated.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {availableCamps.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    void handleLink('camp', c.id);
+                    setLinkCampOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">{c.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {[c.camp_date ? formatShortDate(c.camp_date) : null, c.venue].filter(Boolean).join(' · ')}
+                    </p>
                   </div>
                   <Plus className="h-4 w-4 text-blue-700" />
                 </button>

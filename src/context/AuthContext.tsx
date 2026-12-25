@@ -110,7 +110,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           phone: null,
           default_organization_id: null,
         });
-        await loadSupabaseOrgs();
+        try {
+          await loadSupabaseOrgs();
+        } catch {
+          if (mounted) setOrganizations([]);
+        }
       }
       if (mounted) setIsLoading(false);
     }
@@ -128,7 +132,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             phone: null,
             default_organization_id: null,
           });
-          void loadSupabaseOrgs();
+          void loadSupabaseOrgs().catch(() => {
+            if (mounted) setOrganizations([]);
+          });
         } else {
           setUser(null);
           setOrganizations([]);

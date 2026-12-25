@@ -33,7 +33,13 @@ export const AuthScreen: React.FC = () => {
         }
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to authenticate. Please verify your details.');
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string'
+            ? err.message
+            : 'Unable to authenticate. Please verify your details.';
+      setErrorMsg(message);
     } finally {
       setSubmitting(false);
     }
@@ -51,7 +57,13 @@ export const AuthScreen: React.FC = () => {
       await createWorkspace(workspaceName.trim(), territory.trim() || undefined);
       showToast('Workspace ready', { description: 'You can now start adding doctors and imports.' });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not create workspace.');
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string'
+            ? err.message
+            : 'Could not create workspace.';
+      setErrorMsg(message);
     } finally {
       setSubmitting(false);
     }

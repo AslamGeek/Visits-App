@@ -11,6 +11,8 @@ import { HospitalsScreen } from './components/entities/HospitalsScreen';
 import { ProductsScreen } from './components/entities/ProductsScreen';
 import { CampsScreen } from './components/entities/CampsScreen';
 import { VisitsScreen } from './components/visits/VisitsScreen';
+import { ArrowLeft } from 'lucide-react';
+import { DailyReportsScreen } from './components/reports/DailyReportsScreen';
 import { ImportScreen } from './components/import/ImportScreen';
 import { SetupSyncScreen } from './components/setup/SetupSyncScreen';
 
@@ -56,6 +58,17 @@ const WorkspaceApp: React.FC = () => {
     }
   };
 
+  const backToDoctors = (
+    <button
+      type="button"
+      onClick={() => handleNavigate('doctors')}
+      className="mb-3 inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+    >
+      <ArrowLeft className="h-4 w-4" />
+      Back to Doctors
+    </button>
+  );
+
   return (
     <AppShell activeSection={section} onNavigate={handleNavigate}>
       {section === 'doctors' && (
@@ -65,11 +78,27 @@ const WorkspaceApp: React.FC = () => {
           onNavigateToSection={(s) => handleNavigate(s)}
         />
       )}
-      {section === 'pharmacies' && <PharmaciesScreen onOpenDoctor={handleOpenDoctor} />}
-      {section === 'hospitals' && <HospitalsScreen onOpenDoctor={handleOpenDoctor} />}
+      {section === 'pharmacies' && (
+        <>
+          {backToDoctors}
+          <PharmaciesScreen onOpenDoctor={handleOpenDoctor} />
+        </>
+      )}
+      {section === 'hospitals' && (
+        <>
+          {backToDoctors}
+          <HospitalsScreen onOpenDoctor={handleOpenDoctor} />
+        </>
+      )}
+      {section === 'camps' && (
+        <>
+          {backToDoctors}
+          <CampsScreen onOpenDoctor={handleOpenDoctor} />
+        </>
+      )}
       {section === 'products' && <ProductsScreen onOpenDoctor={handleOpenDoctor} />}
-      {section === 'camps' && <CampsScreen onOpenDoctor={handleOpenDoctor} />}
       {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
+      {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
       {section === 'import' && <ImportScreen />}
       {section === 'setup' && <SetupSyncScreen />}
     </AppShell>
