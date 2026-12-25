@@ -13,6 +13,7 @@ import {
   DEFAULT_WORK_PLACE,
   formatLastVisitLabel,
   formatReportDisplayDate,
+  getDefaultCallScheduleForCampDate,
   shiftDateKey,
   sortDoctorsByOldestVisit,
   toLocalDateKey,
@@ -81,8 +82,14 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const [bundleDate, setBundleDate] = useState(todayKey);
   const [bundleCamp, setBundleCamp] = useState<string>(DEFAULT_WORK_PLACE);
   const [doctorSearch, setDoctorSearch] = useState('');
-  const [selectedSchedule, setSelectedSchedule] = useState<string>('');
+  const [selectedSchedule, setSelectedSchedule] = useState<string>(() =>
+    getDefaultCallScheduleForCampDate(DEFAULT_WORK_PLACE, todayKey)
+  );
   const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    setSelectedSchedule(getDefaultCallScheduleForCampDate(bundleCamp, bundleDate));
+  }, [bundleCamp, bundleDate]);
   const doctorPickerRef = useRef<HTMLDivElement>(null);
   const doctorSearchRef = useRef<HTMLInputElement>(null);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
@@ -550,7 +557,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                       }`}
                     >
-                      All
+                      Any schedule
                     </button>
                     {callScheduleOptions.map((sched) => {
                       const active = selectedSchedule.toLowerCase() === sched.toLowerCase();

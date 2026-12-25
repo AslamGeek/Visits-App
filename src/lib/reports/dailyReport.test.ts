@@ -13,6 +13,7 @@ import {
   formatLastVisitLabel,
   formatMorningScript,
   formatReportDisplayDate,
+  getDefaultCallScheduleForCampDate,
   isSundayDateKey,
   listMonthRecords,
   shiftDateKey,
@@ -355,4 +356,16 @@ test('DCR doctors sort by oldest tracked visit first and format days-ago labels'
   assert.equal(formatLastVisitLabel(recency.get('d-today')), 'Visited today · 25/12/2026');
   assert.equal(formatLastVisitLabel(recency.get('d-alpha')), 'Not visited yet');
 });
+
+test('getDefaultCallScheduleForCampDate picks Tue & Fri or Everyday for Proddatur and Any schedule for other camps', () => {
+  // 2026-12-22 is Tuesday, 2026-12-25 is Friday, 2026-12-24 is Thursday, 2026-12-26 is Saturday
+  assert.equal(getDefaultCallScheduleForCampDate('Proddatur', '2026-12-22'), 'Tue & Fri');
+  assert.equal(getDefaultCallScheduleForCampDate('proddatur', '2026-12-25'), 'Tue & Fri');
+  assert.equal(getDefaultCallScheduleForCampDate('Proddatur', '2026-12-24'), 'Everyday');
+  assert.equal(getDefaultCallScheduleForCampDate('Proddatur', '2026-12-26'), 'Everyday');
+  assert.equal(getDefaultCallScheduleForCampDate('Jammalamadugu', '2026-12-22'), '');
+  assert.equal(getDefaultCallScheduleForCampDate('Jammalamadugu', '2026-12-25'), '');
+  assert.equal(getDefaultCallScheduleForCampDate('Mydukuru/GV Satram', '2026-12-24'), '');
+});
+
 

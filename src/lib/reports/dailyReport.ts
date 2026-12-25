@@ -57,6 +57,16 @@ export function isSundayDateKey(dateKey: string): boolean {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
 }
 
+export function getDefaultCallScheduleForCampDate(camp: string, dateKey: string): string {
+  if (camp.trim().toLowerCase() !== DEFAULT_WORK_PLACE.trim().toLowerCase()) {
+    return '';
+  }
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return 'Everyday';
+  const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dayOfWeek === 2 || dayOfWeek === 5 ? 'Tue & Fri' : 'Everyday';
+}
+
 export function buildDailyReport(
   visits: VisitItem[],
   doctors: DoctorLookup[],
