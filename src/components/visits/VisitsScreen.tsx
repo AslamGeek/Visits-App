@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import type { DoctorFilters, DoctorListItem } from '../../types/crm';
@@ -66,9 +66,36 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const [bundleDate, setBundleDate] = useState(todayKey);
   const [bundleCamp, setBundleCamp] = useState<string>(DEFAULT_WORK_PLACE);
   const [doctorSearch, setDoctorSearch] = useState('');
+  const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
+  const doctorPickerRef = useRef<HTMLDivElement>(null);
   const doctorSearchRef = useRef<HTMLInputElement>(null);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
+
+  useEffect(() => {
+    if (!doctorDropdownOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node | null;
+      if (doctorPickerRef.current && target && !doctorPickerRef.current.contains(target)) {
+        setDoctorDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [doctorDropdownOpen]);
+
+  const scrollPickerToTop = () => {
+    window.requestAnimationFrame(() => {
+      const el = doctorPickerRef.current;
+      if (!el) return;
+      const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 8);
+      window.scrollTo({ top, behavior: 'smooth' });
+    });
+  };
 
   const allVisitsQuery = useQuery({
     queryKey: ['visits', orgId, '', 'all'],
@@ -159,18 +186,22 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
         })
       : docs;
 
-    return [...matched].sort((a, b) => {
-      const aSel = selectedSet.has(a.id) ? 0 : 1;
-      const bSel = selectedSet.has(b.id) ? 0 : 1;
-      if (aSel !== bSel) return aSel - bSel;
-      return a.name.localeCompare(b.name);
-    });
-  }, [allDoctors, doctorSearch, selectedSet]);
+    return [...matched].sort((a, b) => a.name.localeCompare(b.name));
+  }, [allDoctors, doctorSearch]);
 
   const toggleDoctor = (doctorId: string) => {
     setSelectedDoctorIds((prev) =>
       prev.includes(doctorId) ? prev.filter((id) => id !== doctorId) : [...prev, doctorId]
     );
+  };
+
+  const handleSelectDoctorFromDropdown = (doctorId: string) => {
+    toggleDoctor(doctorId);
+    setDoctorSearch('');
+    setDoctorDropdownOpen(true);
+    window.requestAnimationFrame(() => {
+      doctorSearchRef.current?.focus({ preventScroll: true });
+    });
   };
 
   const unselectedFilteredCount = useMemo(
@@ -186,6 +217,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
         next.add(doc.id);
       }
       return Array.from(next);
+    });
+    setDoctorSearch('');
+    window.requestAnimationFrame(() => {
+      doctorSearchRef.current?.focus({ preventScroll: true });
     });
   };
 
@@ -305,14 +340,15 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             ))}
           </FloatingSelect>
 
-          {/* Doctor Search & Multi-select */}
-          <div className="space-y-2.5">
+          {/* Doctor Search & Focus-Preserving Multi-select Dropdown */}
+          <div ref={doctorPickerRef} className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xs font-medium text-slate-700">Doctors</span>
               <div className="flex items-center gap-3">
-                {unselectedFilteredCount > 0 && (
+                {doctorDropdownOpen && unselectedFilteredCount > 0 && (
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={handleSelectAllFiltered}
                     className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"
                   >
@@ -322,6 +358,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 {selectedDoctors.length > 0 && (
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setSelectedDoctorIds([])}
                     className="text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap"
                   >
@@ -332,84 +369,112 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             </div>
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                ref={doctorSearchRef}
-                type="search"
-                value={doctorSearch}
-                onChange={(e) => setDoctorSearch(e.target.value)}
-                placeholder="Search doctors by name, specialty, area, or pharmacy..."
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-              />
-              {doctorSearch && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    setDoctorSearch('');
-                    doctorSearchRef.current?.focus();
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  ref={doctorSearchRef}
+                  type="search"
+                  value={doctorSearch}
+                  aria-expanded={doctorDropdownOpen}
+                  aria-controls="dcr-doctor-options"
+                  onFocus={() => {
+                    if (!doctorDropdownOpen) {
+                      setDoctorDropdownOpen(true);
+                      scrollPickerToTop();
+                    }
                   }}
-                  aria-label="Clear doctor search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setDoctorDropdownOpen(false);
+                      doctorSearchRef.current?.blur();
+                    }
+                  }}
+                  onChange={(e) => {
+                    setDoctorSearch(e.target.value);
+                    if (!doctorDropdownOpen) setDoctorDropdownOpen(true);
+                  }}
+                  placeholder="Search doctors by name, specialty, area, or pharmacy..."
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                />
+                {doctorSearch && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setDoctorSearch('');
+                      setDoctorDropdownOpen(true);
+                      doctorSearchRef.current?.focus();
+                    }}
+                    aria-label="Clear doctor search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
 
-            <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
-              {directoryQuery.isLoading ? (
-                <div className="space-y-2 p-3">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                  ))}
+              {doctorDropdownOpen && (
+                <div
+                  id="dcr-doctor-options"
+                  role="listbox"
+                  aria-label="Doctors"
+                  className="mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10 divide-y divide-slate-100 sm:max-h-72"
+                >
+                  {directoryQuery.isLoading ? (
+                    <div className="space-y-2 p-3">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />
+                      ))}
+                    </div>
+                  ) : filteredDoctors.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-xs text-slate-500">
+                      {doctorSearch.trim() ? 'No matching doctors found.' : 'No active doctors available.'}
+                    </div>
+                  ) : (
+                    filteredDoctors.map((doc) => {
+                      const checked = selectedSet.has(doc.id);
+                      const alreadyLogged = loggedDoctorIds.has(doc.id);
+                      const specialty = doc.specialty?.trim() || '';
+                      const pharmList = (doc.linked_pharmacy_names ?? []).filter(Boolean);
+                      const subtitle = [specialty, pharmList.join(', ')].filter(Boolean).join(' · ');
+                      return (
+                        <button
+                          key={doc.id}
+                          type="button"
+                          role="option"
+                          aria-selected={checked}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleSelectDoctorFromDropdown(doc.id)}
+                          className={`flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors ${
+                            checked ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                              checked
+                                ? 'border-blue-700 bg-blue-700 text-white'
+                                : 'border-slate-300 bg-white text-transparent'
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-medium text-slate-900">{doc.name}</span>
+                              {alreadyLogged && (
+                                <span className="shrink-0 text-[11px] font-medium text-emerald-700">
+                                  Logged
+                                </span>
+                              )}
+                            </div>
+                            {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
-              ) : filteredDoctors.length === 0 ? (
-                <div className="px-4 py-8 text-center text-xs text-slate-500">
-                  {doctorSearch.trim() ? 'No matching doctors found.' : 'No active doctors available.'}
-                </div>
-              ) : (
-                filteredDoctors.map((doc) => {
-                  const checked = selectedSet.has(doc.id);
-                  const alreadyLogged = loggedDoctorIds.has(doc.id);
-                  const specialty = doc.specialty?.trim() || '';
-                  const pharmList = (doc.linked_pharmacy_names ?? []).filter(Boolean);
-                  const subtitle = [specialty, pharmList.join(', ')].filter(Boolean).join(' · ');
-                  return (
-                    <button
-                      key={doc.id}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={checked}
-                      onClick={() => toggleDoctor(doc.id)}
-                      className={`flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors ${
-                        checked ? 'bg-blue-50/70' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                          checked
-                            ? 'border-blue-700 bg-blue-700 text-white'
-                            : 'border-slate-300 bg-white text-transparent'
-                        }`}
-                      >
-                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium text-slate-900">{doc.name}</span>
-                          {alreadyLogged && (
-                            <span className="shrink-0 text-[11px] font-medium text-emerald-700">
-                              Logged
-                            </span>
-                          )}
-                        </div>
-                        {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
-                      </div>
-                    </button>
-                  );
-                })
               )}
             </div>
           </div>
