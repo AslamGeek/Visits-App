@@ -268,7 +268,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     }
   };
 
-  const campOptions = useMemo(() => [...PRESET_CAMP_NAMES], []);
   const selectedWorkPlace = currentEntry.workPlace || DEFAULT_WORK_PLACE;
 
   const totals = useMemo(
@@ -286,9 +285,47 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     [selectedDate, selectedWorkPlace, totals]
   );
 
-  const campCycleItems = useMemo(
-    () => buildCampCycleStatus(PRESET_CAMP_NAMES, todayKey, entriesByDate),
-    [todayKey, entriesByDate]
+  const isDefaultCamp = (camp: string) =>
+    camp.trim().toLowerCase() === DEFAULT_WORK_PLACE.trim().toLowerCase();
+
+  const campCycleItems = useMemo(() => {
+    const items = buildCampCycleStatus(PRESET_CAMP_NAMES, todayKey, entriesByDate);
+    const rank: Record<CampCycleItem['state'], number> = {
+      overdue: 0,
+      due_soon: 1,
+      never: 2,
+      ok: 3,
+      today: 4,
+    };
+    return [...items].sort((a, b) => {
+      const aDefault = isDefaultCamp(a.camp);
+      const bDefault = isDefaultCamp(b.camp);
+      if (aDefault !== bDefault) return aDefault ? 1 : -1;
+      if (rank[a.state] !== rank[b.state]) return rank[a.state] - rank[b.state];
+      return (b.daysSince ?? -1) - (a.daysSince ?? -1);
+    });
+  }, [todayKey, entriesByDate]);
+
+  const campOptions = useMemo(() => {
+    const defaultCamp = campCycleItems.find((item) => isDefaultCamp(item.camp))?.camp ?? DEFAULT_WORK_PLACE;
+    const cycleCamps = campCycleItems.filter((item) => !isDefaultCamp(item.camp)).map((item) => item.camp);
+    return [defaultCamp, ...cycleCamps];
+  }, [campCycleItems]);
+
+  const cycleByCamp = useMemo(() => {
+    const map = new Map<string, CampCycleItem>();
+    for (const item of campCycleItems) {
+      map.set(item.camp.trim().toLowerCase(), item);
+    }
+    return map;
+  }, [campCycleItems]);
+
+  const urgentCamps = useMemo(
+    () =>
+      campCycleItems.filter(
+        (item) => !isDefaultCamp(item.camp) && (item.state === 'overdue' || item.state === 'due_soon')
+      ),
+    [campCycleItems]
   );
 
   const monthRecords = useMemo(
@@ -356,10 +393,46 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
   const workPlacePicker = (
     <div className="space-y-2">
-      <span className="block text-xs font-medium text-slate-700">Work Place</span>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="block text-xs font-medium text-slate-700">Work Place</span>
+        <span className="text-[11px] text-slate-400">{CAMP_CYCLE_DAYS}-day cycle</span>
+      </div>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Work Place">
         {campOptions.map((camp) => {
           const active = selectedWorkPlace === camp;
+          const isDefault = isDefaultCamp(camp);
+          const cycle = cycleByCamp.get(camp.trim().toLowerCase());
+          const dotClass = isDefault
+            ? null
+            : cycle?.state === 'overdue'
+              ? 'bg-rose-500'
+              : cycle?.state === 'due_soon'
+                ? 'bg-amber-500'
+                : null;
+          const cycleLabel = isDefault
+            ? 'Default'
+            : !cycle || cycle.state === 'never' || cycle.daysRemaining === null
+              ? 'Not visited'
+              : cycle.state === 'today'
+                ? `Today · ${cycle.daysRemaining}d`
+                : cycle.state === 'overdue'
+                  ? `${Math.abs(cycle.daysRemaining)}d over`
+                  : cycle.daysRemaining === 0
+                    ? 'Due today'
+                    : `${cycle.daysRemaining}d left`;
+          const cycleTextClass = isDefault
+            ? active
+              ? 'text-blue-700/80'
+              : 'text-slate-400'
+            : !cycle || cycle.state === 'never'
+              ? 'text-slate-400'
+              : cycle.state === 'overdue'
+                ? 'text-rose-600'
+                : cycle.state === 'due_soon'
+                  ? 'text-amber-700'
+                  : cycle.state === 'today'
+                    ? 'text-blue-700'
+                    : 'text-emerald-700';
           return (
             <button
               key={camp}
@@ -367,13 +440,17 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
               role="radio"
               aria-checked={active}
               onClick={() => updateEntry({ workPlace: camp })}
-              className={`min-h-[40px] rounded-lg border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm font-medium transition-colors ${
                 active
                   ? 'border-blue-700 bg-blue-50 text-blue-800'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              {camp}
+              {dotClass && <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />}
+              <span className="truncate">{camp}</span>
+              <span className={`shrink-0 font-mono text-[11px] font-medium tabular-nums whitespace-nowrap ${cycleTextClass}`}>
+                {cycleLabel}
+              </span>
             </button>
           );
         })}
@@ -491,6 +568,38 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-5">
             <h2 className="text-sm font-semibold text-slate-900">Morning Details</h2>
+            {urgentCamps.length > 0 && (
+              <div className="space-y-2 border-b border-slate-100 pb-3.5">
+                <p className="text-xs font-medium text-slate-600">Due soon / overdue ({CAMP_CYCLE_DAYS}-day cycle)</p>
+                <div className="space-y-1.5">
+                  {urgentCamps.map((item) => {
+                    const isOverdue = item.state === 'overdue';
+                    const statusLabel = isOverdue
+                      ? `${Math.abs(item.daysRemaining ?? 0)}d overdue`
+                      : item.daysRemaining === 0
+                        ? 'Due today'
+                        : `${item.daysRemaining}d left`;
+                    return (
+                      <button
+                        key={item.camp}
+                        type="button"
+                        onClick={() => updateEntry({ workPlace: item.camp })}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                          isOverdue
+                            ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100/70'
+                            : 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100/70'
+                        }`}
+                      >
+                        <span className="truncate font-semibold">{item.camp}</span>
+                        <span className="shrink-0 font-mono tabular-nums whitespace-nowrap">
+                          {item.daysSince}d ago · {statusLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {workPlacePicker}
           </section>
 
@@ -699,6 +808,26 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             </div>
             <ul className="divide-y divide-slate-100">
               {campCycleItems.map((item) => {
+                const isDefault = isDefaultCamp(item.camp);
+                if (isDefault) {
+                  return (
+                    <li key={item.camp} className="px-4 py-3 sm:px-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">{item.camp}</p>
+                          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                            {item.lastDateKey
+                              ? `Last: ${formatReportDisplayDate(item.lastDateKey)} · Daily default`
+                              : 'Daily default'}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 whitespace-nowrap">
+                          HQ · Default
+                        </span>
+                      </div>
+                    </li>
+                  );
+                }
                 const badge = renderCycleBadge(item);
                 return (
                   <li key={item.camp} className="space-y-2 px-4 py-3 sm:px-5">
