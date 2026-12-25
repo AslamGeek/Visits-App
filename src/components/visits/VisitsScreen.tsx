@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { CalendarOff, Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import type { DoctorFilters, DoctorListItem } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -14,11 +14,37 @@ import {
   formatLastVisitLabel,
   formatReportDisplayDate,
   getDefaultCallScheduleForCampDate,
+  isSundayDateKey,
   shiftDateKey,
   sortDoctorsByOldestVisit,
   toLocalDateKey,
   type DoctorVisitRecency,
 } from '../../lib/reports/dailyReport';
+
+type OffDayKind = 'sunday' | 'holiday';
+
+function offDaysStorageKey(orgId: string): string {
+  return `curafield_dcr_off_days_${orgId || 'default'}`;
+}
+
+function loadOffDaysMap(orgId: string): Record<string, OffDayKind> {
+  try {
+    const raw = window.localStorage.getItem(offDaysStorageKey(orgId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, OffDayKind>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveOffDaysMap(orgId: string, data: Record<string, OffDayKind>): void {
+  try {
+    window.localStorage.setItem(offDaysStorageKey(orgId), JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
 
 const DIRECTORY_FILTERS: DoctorFilters = {
   search: '',
@@ -81,6 +107,14 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   const [bundleDate, setBundleDate] = useState(todayKey);
   const [bundleCamp, setBundleCamp] = useState<string>(DEFAULT_WORK_PLACE);
+  const [savedOffDays, setSavedOffDays] = useState<Record<string, OffDayKind>>(() =>
+    loadOffDaysMap(orgId)
+  );
+  const loadedOffDaysOrgRef = useRef(orgId);
+  const isSunday = useMemo(() => isSundayDateKey(bundleDate), [bundleDate]);
+  const [isOffDay, setIsOffDay] = useState<boolean>(
+    () => Boolean(loadOffDaysMap(orgId)[todayKey]) || isSundayDateKey(todayKey)
+  );
   const [doctorSearch, setDoctorSearch] = useState('');
   const [selectedSchedule, setSelectedSchedule] = useState<string>(() =>
     getDefaultCallScheduleForCampDate(DEFAULT_WORK_PLACE, todayKey)
@@ -90,8 +124,30 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   useEffect(() => {
     setSelectedSchedule(getDefaultCallScheduleForCampDate(bundleCamp, bundleDate));
   }, [bundleCamp, bundleDate]);
+
+  useEffect(() => {
+    let source = savedOffDays;
+    if (loadedOffDaysOrgRef.current !== orgId) {
+      loadedOffDaysOrgRef.current = orgId;
+      source = loadOffDaysMap(orgId);
+      setSavedOffDays(source);
+    }
+    const nextIsOff = Boolean(source[bundleDate]) || isSundayDateKey(bundleDate);
+    setIsOffDay(nextIsOff);
+    if (nextIsOff) {
+      setDoctorDropdownOpen(false);
+    }
+    // Intentionally sync off-day auto-selection when date or workspace changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bundleDate, orgId]);
+
+  const offDayLabel = isSunday ? 'Sunday' : 'Holiday';
+  const savedOffDayKind = savedOffDays[bundleDate] ?? null;
+  const isCurrentDateSavedOffDay = Boolean(savedOffDayKind);
+
   const doctorPickerRef = useRef<HTMLDivElement>(null);
   const doctorSearchRef = useRef<HTMLInputElement>(null);
+  const pendingSelectAllRef = useRef(false);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
   const [viewportStyle, setViewportStyle] = useState<{ top: number; height: number } | null>(null);
@@ -282,6 +338,39 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     return sortDoctorsByOldestVisit(matched, doctorRecencyMap);
   }, [allDoctors, doctorSearch, selectedSchedule, doctorRecencyMap]);
 
+  const selectAllActiveDoctors = () => {
+    const activeDocs = allDoctors.filter((d) => d.is_active !== false);
+    const orderedIds = sortDoctorsByOldestVisit(activeDocs, doctorRecencyMap).map((d) => d.id);
+    setSelectedDoctorIds(orderedIds);
+  };
+
+  useEffect(() => {
+    if (!pendingSelectAllRef.current || !directoryQuery.data) return;
+    pendingSelectAllRef.current = false;
+    const isProddatur = bundleCamp.trim().toLowerCase() === DEFAULT_WORK_PLACE.trim().toLowerCase();
+    if (!isProddatur) {
+      const activeDocs = (directoryQuery.data.items ?? []).filter((d) => d.is_active !== false);
+      const orderedIds = sortDoctorsByOldestVisit(activeDocs, doctorRecencyMap).map((d) => d.id);
+      setSelectedDoctorIds(orderedIds);
+    }
+  }, [directoryQuery.data, bundleCamp, doctorRecencyMap]);
+
+  const handleCampChange = (nextCamp: string) => {
+    setBundleCamp(nextCamp);
+    const isProddatur = nextCamp.trim().toLowerCase() === DEFAULT_WORK_PLACE.trim().toLowerCase();
+    if (isProddatur) {
+      pendingSelectAllRef.current = false;
+      setSelectedDoctorIds([]);
+      return;
+    }
+    if (directoryQuery.data) {
+      pendingSelectAllRef.current = false;
+      selectAllActiveDoctors();
+    } else {
+      pendingSelectAllRef.current = true;
+    }
+  };
+
   const toggleDoctor = (doctorId: string) => {
     setSelectedDoctorIds((prev) =>
       prev.includes(doctorId) ? prev.filter((id) => id !== doctorId) : [...prev, doctorId]
@@ -317,7 +406,46 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     });
   };
 
+  const handleToggleOffDay = () => {
+    setIsOffDay((prev) => {
+      const next = !prev;
+      if (next) {
+        setDoctorDropdownOpen(false);
+      }
+      return next;
+    });
+  };
+
+  const handleSaveOffDay = () => {
+    if (!orgId) return;
+    const kind: OffDayKind = isSunday ? 'sunday' : 'holiday';
+    const next = { ...savedOffDays, [bundleDate]: kind };
+    setSavedOffDays(next);
+    saveOffDaysMap(orgId, next);
+    setIsOffDay(true);
+    showToast(`Saved ${offDayLabel} off day`, {
+      description: formatReportDisplayDate(bundleDate),
+      variant: 'success',
+    });
+  };
+
+  const handleRemoveSavedOffDay = () => {
+    if (!orgId || !savedOffDays[bundleDate]) return;
+    const next = { ...savedOffDays };
+    delete next[bundleDate];
+    setSavedOffDays(next);
+    saveOffDaysMap(orgId, next);
+    setIsOffDay(false);
+    showToast('Removed off day', {
+      description: formatReportDisplayDate(bundleDate),
+    });
+  };
+
   const handleSaveBundle = async () => {
+    if (isOffDay) {
+      handleSaveOffDay();
+      return;
+    }
     if (!orgId || selectedDoctors.length === 0 || savingBundle) return;
     setSavingBundle(true);
     const idsToSave = selectedDoctors.map((d) => d.id);
@@ -339,6 +467,12 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       const savedCount = results.filter((r) => r.status === 'fulfilled').length;
       const failedCount = results.length - savedCount;
       if (savedCount > 0) {
+        if (savedOffDays[bundleDate]) {
+          const nextOffDays = { ...savedOffDays };
+          delete nextOffDays[bundleDate];
+          setSavedOffDays(nextOffDays);
+          saveOffDaysMap(orgId, nextOffDays);
+        }
         const failedIds = idsToSave.filter((_, idx) => results[idx].status === 'rejected');
         setSelectedDoctorIds(failedIds);
         if (failedCount === 0) {
@@ -374,7 +508,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">DCR</h1>
         <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-          {bundleCamp} · {formatReportDisplayDate(bundleDate)}
+          {isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · {formatReportDisplayDate(bundleDate)}
         </p>
       </div>
 
@@ -419,21 +553,54 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             )}
           </div>
 
-          {/* Camp Dropdown */}
-          <FloatingSelect
-            id="dcr-bundle-camp"
-            label="Camp"
-            value={bundleCamp}
-            onChange={(e) => setBundleCamp(e.target.value)}
+          {/* Holiday / Sunday Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleOffDay}
+            aria-pressed={isOffDay}
+            className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border px-3.5 py-2 text-left text-sm font-medium transition-colors ${
+              isOffDay
+                ? 'border-amber-300 bg-amber-50 text-amber-900'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
           >
-            {campOptions.map((camp) => (
-              <option key={camp} value={camp}>
-                {camp}
-              </option>
-            ))}
-          </FloatingSelect>
+            <span className="flex items-center gap-2 min-w-0">
+              <CalendarOff className={`h-4 w-4 shrink-0 ${isOffDay ? 'text-amber-700' : 'text-slate-400'}`} />
+              <span className="truncate">
+                {isOffDay ? `${offDayLabel} · Off day` : 'Holiday / Sunday'}
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {isCurrentDateSavedOffDay && (
+                <span className="text-[11px] font-medium text-emerald-700">Saved</span>
+              )}
+              {isOffDay && <Check className="h-4 w-4 text-amber-700" />}
+            </span>
+          </button>
 
-          {/* Doctor Search & Focus-Preserving Multi-select Dropdown */}
+          {isOffDay ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
+              {isCurrentDateSavedOffDay
+                ? `${offDayLabel} off day is saved for ${formatReportDisplayDate(bundleDate)}.`
+                : `${offDayLabel} selected. Tap Save to record this off day without doctor visits.`}
+            </div>
+          ) : (
+            <>
+              {/* Camp Dropdown */}
+              <FloatingSelect
+                id="dcr-bundle-camp"
+                label="Camp"
+                value={bundleCamp}
+                onChange={(e) => handleCampChange(e.target.value)}
+              >
+                {campOptions.map((camp) => (
+                  <option key={camp} value={camp}>
+                    {camp}
+                  </option>
+                ))}
+              </FloatingSelect>
+
+              {/* Doctor Search & Focus-Preserving Multi-select Dropdown */}
           <div
             ref={doctorPickerRef}
             style={
@@ -678,85 +845,115 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               )}
             </div>
           </div>
+            </>
+          )}
         </section>
 
         {/* Live Preview Panel */}
         <section className="flex flex-col space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6 lg:self-start">
-          <div className="space-y-4 text-sm">
-            <div>
-              <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
-                Doctors ({selectedDoctors.length})
-              </p>
-              {selectedDoctors.length === 0 ? (
-                <p className="text-xs text-slate-400">No doctors selected yet.</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {selectedDoctors.map((doc, idx) => (
-                    <li
-                      key={doc.id}
-                      className="flex items-center justify-between gap-2 py-1.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenDoctor(doc.id)}
-                        className="flex min-w-0 items-baseline gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
+          {isOffDay ? (
+            <div className="flex items-start justify-between gap-3 py-1">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <CalendarOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900">{offDayLabel} — Off day</p>
+                  <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                    {formatReportDisplayDate(bundleDate)} ·{' '}
+                    {isCurrentDateSavedOffDay ? 'Saved' : 'Ready to save'}
+                  </p>
+                </div>
+              </div>
+              {isCurrentDateSavedOffDay && (
+                <button
+                  type="button"
+                  onClick={handleRemoveSavedOffDay}
+                  className="shrink-0 text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4 text-sm">
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
+                  Doctors ({selectedDoctors.length})
+                </p>
+                {selectedDoctors.length === 0 ? (
+                  <p className="text-xs text-slate-400">No doctors selected yet.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {selectedDoctors.map((doc, idx) => (
+                      <li
+                        key={doc.id}
+                        className="flex items-center justify-between gap-2 py-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onOpenDoctor(doc.id)}
+                          className="flex min-w-0 items-baseline gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
+                        >
+                          <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
+                            {idx + 1}.
+                          </span>
+                          <span className="truncate">{doc.name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleDoctor(doc.id)}
+                          aria-label={`Remove ${doc.name}`}
+                          className="shrink-0 p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="border-t border-slate-100 pt-3.5">
+                <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
+                  Pharmacies ({uniquePharmacies.length})
+                </p>
+                {selectedDoctors.length === 0 ? (
+                  <p className="text-xs text-slate-400">Select doctors to preview linked pharmacies.</p>
+                ) : uniquePharmacies.length === 0 ? (
+                  <p className="text-xs text-slate-400">No linked pharmacies for selected doctors.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {uniquePharmacies.map((p, idx) => (
+                      <li
+                        key={p.key}
+                        className="flex items-baseline gap-2 py-1.5 text-sm text-slate-800"
                       >
                         <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
                           {idx + 1}.
                         </span>
-                        <span className="truncate">{doc.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleDoctor(doc.id)}
-                        aria-label={`Remove ${doc.name}`}
-                        className="shrink-0 p-1 text-slate-400 hover:text-rose-600"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                        <span className="truncate">{p.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
-
-            <div className="border-t border-slate-100 pt-3.5">
-              <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
-                Pharmacies ({uniquePharmacies.length})
-              </p>
-              {selectedDoctors.length === 0 ? (
-                <p className="text-xs text-slate-400">Select doctors to preview linked pharmacies.</p>
-              ) : uniquePharmacies.length === 0 ? (
-                <p className="text-xs text-slate-400">No linked pharmacies for selected doctors.</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {uniquePharmacies.map((p, idx) => (
-                    <li
-                      key={p.key}
-                      className="flex items-baseline gap-2 py-1.5 text-sm text-slate-800"
-                    >
-                      <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
-                        {idx + 1}.
-                      </span>
-                      <span className="truncate">{p.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
+          )}
 
           <button
             type="button"
-            disabled={selectedDoctors.length === 0 || savingBundle}
+            disabled={isOffDay ? isCurrentDateSavedOffDay : selectedDoctors.length === 0 || savingBundle}
             onClick={() => void handleSaveBundle()}
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {savingBundle
-              ? 'Saving bundle...'
-              : selectedDoctors.length === 0
-                ? 'Select doctors to save'
-                : `Save Bundle (${selectedDoctors.length})`}
+            {isOffDay
+              ? isCurrentDateSavedOffDay
+                ? `${offDayLabel} Saved`
+                : `Save ${offDayLabel}`
+              : savingBundle
+                ? 'Saving bundle...'
+                : selectedDoctors.length === 0
+                  ? 'Select doctors to save'
+                  : `Save Bundle (${selectedDoctors.length})`}
           </button>
         </section>
       </div>
