@@ -11,7 +11,6 @@ import {
 import type { AppSection } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { OfflineBanner } from '../ui/OfflineBanner';
-import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Modal } from '../ui/Modal';
 
@@ -81,7 +80,6 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
 
         <div className="space-y-2 border-t border-slate-100 p-3">
           <ThemeToggle variant="row" />
-          <PWAInstallButton compact />
 
           {organizations.length > 1 ? (
             <div className="relative">
@@ -188,7 +186,6 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
         <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More" size="sm">
           <div className="space-y-2">
             <ThemeToggle variant="row" />
-            <PWAInstallButton compact />
             <div className="flex items-center justify-between border-t border-slate-100 px-3 pt-3 text-xs text-slate-500">
               <span className="truncate">{activeOrg?.name} · {mode === 'supabase' ? 'Supabase' : 'Preview'}</span>
               <button

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ArrowRight, Building2, CheckCircle2, Database, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
-import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 export const AuthScreen: React.FC = () => {
@@ -184,7 +183,7 @@ export const AuthScreen: React.FC = () => {
             </div>
           </div>
 
-          <p className="text-xs text-slate-500">CuraField · Installable Progressive Web App</p>
+          <p className="text-xs text-slate-500">CuraField · Medical Representative CRM</p>
         </section>
 
         {/* Auth card panel */}
@@ -196,9 +195,6 @@ export const AuthScreen: React.FC = () => {
                 <span className="font-display text-lg font-semibold tracking-tight text-slate-900">CuraField</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="lg:hidden">
-                  <PWAInstallButton />
-                </div>
                 <ThemeToggle variant="icon" />
               </div>
             </div>
