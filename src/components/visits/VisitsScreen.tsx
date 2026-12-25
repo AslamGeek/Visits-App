@@ -230,9 +230,42 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     enabled: Boolean(orgId),
   });
 
+  const campsQuery = useQuery({
+    queryKey: ['camps', orgId],
+    queryFn: () => repository.listCamps(orgId),
+    enabled: Boolean(orgId),
+  });
+
   const allDoctors: DoctorListItem[] = useMemo(
     () => directoryQuery.data?.items ?? [],
     [directoryQuery.data]
+  );
+
+  const campIdsByName = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const camp of campsQuery.data ?? []) {
+      if (camp.archived_at) continue;
+      const key = camp.name.trim().toLowerCase();
+      if (!key) continue;
+      let set = map.get(key);
+      if (!set) {
+        set = new Set<string>();
+        map.set(key, set);
+      }
+      set.add(camp.id);
+    }
+    return map;
+  }, [campsQuery.data]);
+
+  const getDoctorsForCamp = useMemo(
+    () => (campName: string, doctors: readonly DoctorListItem[]) => {
+      const ids = campIdsByName.get(campName.trim().toLowerCase());
+      if (!ids || ids.size === 0) return [];
+      return doctors.filter(
+        (d) => d.is_active !== false && (d.linked_camp_ids ?? []).some((id) => ids.has(id))
+      );
+    },
+    [campIdsByName]
   );
 
   const doctorById = useMemo(() => {
@@ -291,25 +324,28 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     [allDoctors, allVisitsQuery.data, todayKey]
   );
 
+  const campFilteredDoctors = useMemo(
+    () => getDoctorsForCamp(bundleCamp, allDoctors),
+    [getDoctorsForCamp, bundleCamp, allDoctors]
+  );
+
   const callScheduleOptions = useMemo(() => {
     const map = new Map<string, string>();
     for (const preset of CALL_SCHEDULE_PRESETS) {
       map.set(preset.toLowerCase(), preset);
     }
-    for (const doc of allDoctors) {
-      if (doc.is_active === false) continue;
+    for (const doc of campFilteredDoctors) {
       const sched = parseDoctorMeta(doc.notes).callSchedule.trim();
       if (!sched) continue;
       const key = sched.toLowerCase();
       if (!map.has(key)) map.set(key, sched);
     }
     return Array.from(map.values());
-  }, [allDoctors]);
+  }, [campFilteredDoctors]);
 
   const filteredDoctors = useMemo(() => {
     const scheduleKey = selectedSchedule.trim().toLowerCase();
-    const docs = allDoctors.filter((d) => {
-      if (d.is_active === false) return false;
+    const docs = campFilteredDoctors.filter((d) => {
       if (scheduleKey) {
         const docSchedule = parseDoctorMeta(d.notes).callSchedule.trim().toLowerCase();
         if (docSchedule !== scheduleKey) return false;
@@ -336,24 +372,18 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       : docs;
 
     return sortDoctorsByOldestVisit(matched, doctorRecencyMap);
-  }, [allDoctors, doctorSearch, selectedSchedule, doctorRecencyMap]);
-
-  const selectAllActiveDoctors = () => {
-    const activeDocs = allDoctors.filter((d) => d.is_active !== false);
-    const orderedIds = sortDoctorsByOldestVisit(activeDocs, doctorRecencyMap).map((d) => d.id);
-    setSelectedDoctorIds(orderedIds);
-  };
+  }, [campFilteredDoctors, doctorSearch, selectedSchedule, doctorRecencyMap]);
 
   useEffect(() => {
-    if (!pendingSelectAllRef.current || !directoryQuery.data) return;
+    if (!pendingSelectAllRef.current || !directoryQuery.data || !campsQuery.data) return;
     pendingSelectAllRef.current = false;
     const isProddatur = bundleCamp.trim().toLowerCase() === DEFAULT_WORK_PLACE.trim().toLowerCase();
     if (!isProddatur) {
-      const activeDocs = (directoryQuery.data.items ?? []).filter((d) => d.is_active !== false);
-      const orderedIds = sortDoctorsByOldestVisit(activeDocs, doctorRecencyMap).map((d) => d.id);
+      const campDocs = getDoctorsForCamp(bundleCamp, directoryQuery.data.items ?? []);
+      const orderedIds = sortDoctorsByOldestVisit(campDocs, doctorRecencyMap).map((d) => d.id);
       setSelectedDoctorIds(orderedIds);
     }
-  }, [directoryQuery.data, bundleCamp, doctorRecencyMap]);
+  }, [directoryQuery.data, campsQuery.data, bundleCamp, doctorRecencyMap, getDoctorsForCamp]);
 
   const handleCampChange = (nextCamp: string) => {
     setBundleCamp(nextCamp);
@@ -363,9 +393,11 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       setSelectedDoctorIds([]);
       return;
     }
-    if (directoryQuery.data) {
+    if (directoryQuery.data && campsQuery.data) {
       pendingSelectAllRef.current = false;
-      selectAllActiveDoctors();
+      const campDocs = getDoctorsForCamp(nextCamp, allDoctors);
+      const orderedIds = sortDoctorsByOldestVisit(campDocs, doctorRecencyMap).map((d) => d.id);
+      setSelectedDoctorIds(orderedIds);
     } else {
       pendingSelectAllRef.current = true;
     }
@@ -501,7 +533,23 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     }
   };
 
-  const campOptions = useMemo(() => [...PRESET_CAMP_NAMES], []);
+  const campOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const name of PRESET_CAMP_NAMES) {
+      seen.add(name.toLowerCase());
+      list.push(name);
+    }
+    for (const camp of campsQuery.data ?? []) {
+      if (camp.archived_at) continue;
+      const trimmed = camp.name.trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || seen.has(key)) continue;
+      seen.add(key);
+      list.push(trimmed);
+    }
+    return list;
+  }, [campsQuery.data]);
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -781,7 +829,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                   aria-label="Doctors"
                   className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-slate-100 pb-[max(0.75rem,env(safe-area-inset-bottom))] divide-y divide-slate-100 lg:mt-1.5 lg:max-h-[calc(100vh-140px)] lg:flex-none lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:pb-0 lg:shadow-lg lg:shadow-slate-900/10"
                 >
-                  {directoryQuery.isLoading ? (
+                  {directoryQuery.isLoading || campsQuery.isLoading ? (
                     <div className="space-y-2 p-3">
                       {[1, 2, 3].map((i) => (
                         <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />
@@ -789,7 +837,9 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                     </div>
                   ) : filteredDoctors.length === 0 ? (
                     <div className="px-4 py-6 text-center text-xs text-slate-500">
-                      {doctorSearch.trim() || selectedSchedule ? 'No matching doctors found.' : 'No active doctors available.'}
+                      {doctorSearch.trim() || selectedSchedule
+                        ? `No matching doctors found in ${bundleCamp}.`
+                        : `No doctors linked to ${bundleCamp} yet.`}
                     </div>
                   ) : (
                     filteredDoctors.map((doc) => {
