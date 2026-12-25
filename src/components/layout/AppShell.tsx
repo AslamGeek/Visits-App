@@ -146,7 +146,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeSection, onNavigate, c
 
         <OfflineBanner />
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 pb-[76px] md:px-8 md:py-6 md:pb-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3 pt-2.5 pb-[76px] md:px-8 md:py-5 md:pb-8">
           {children}
         </main>
 

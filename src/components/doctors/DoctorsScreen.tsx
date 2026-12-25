@@ -312,15 +312,10 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const countsLoading = directoryQuery.isLoading || (!hasAnyFilter && (pharmaciesQuery.isLoading || hospitalsQuery.isLoading));
 
   return (
-    <div className="space-y-4 md:space-y-5">
-      {/* Page Title & Primary Action */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Doctors</h1>
-          <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">
-            Manage prescribers, linked pharmacies, hospitals, products, and call history.
-          </p>
-        </div>
+    <div className="space-y-2.5 sm:space-y-3.5">
+      {/* Desktop Header Row (hidden on mobile where the + action sits inline in the toolbar) */}
+      <div className="hidden items-center justify-between gap-3 sm:flex">
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Doctors</h1>
         <button
           type="button"
           onClick={() => {
@@ -329,55 +324,17 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           }}
           aria-label="Add doctor"
           title="Add doctor"
-          className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-lg bg-blue-700 text-white transition-colors hover:bg-blue-800 shrink-0"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-colors hover:bg-blue-800"
         >
-          <Plus className="h-5 w-5" />
+          <Plus className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Compact Summary Cards (react dynamically to search & filters) */}
-      <section aria-label="Workspace summary" className="grid grid-cols-3 gap-2.5 md:gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 md:px-4 md:py-3">
-          <p className="text-[11px] font-medium text-slate-500 md:text-xs">
-            <span className="sm:hidden">Doctors</span>
-            <span className="hidden sm:inline">{hasAnyFilter ? 'Matching Doctors' : 'Total Doctors'}</span>
-          </p>
-          <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums md:text-2xl">
-            {countsLoading ? '—' : counts.doctors}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => onNavigateToSection?.('pharmacies')}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-blue-200 md:px-4 md:py-3"
-        >
-          <p className="text-[11px] font-medium text-slate-500 md:text-xs">
-            <span className="sm:hidden">Pharmacies</span>
-            <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Pharmacies' : 'Total Pharmacies'}</span>
-          </p>
-          <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums md:text-2xl">
-            {countsLoading ? '—' : counts.pharmacies}
-          </p>
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigateToSection?.('hospitals')}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-blue-200 md:px-4 md:py-3"
-        >
-          <p className="text-[11px] font-medium text-slate-500 md:text-xs">
-            <span className="sm:hidden">Hospitals</span>
-            <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Hospitals' : 'Total Hospitals'}</span>
-          </p>
-          <p className="mt-0.5 font-display text-lg font-semibold text-slate-900 tabular-nums md:text-2xl">
-            {countsLoading ? '—' : counts.hospitals}
-          </p>
-        </button>
-      </section>
-
-      {/* Search, Filter & Sort Toolbar */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      {/* Search, Filter, Sort (& Mobile Add) Single-Row Toolbar */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        <h1 className="sr-only sm:hidden">Doctors</h1>
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 sm:left-3 sm:h-4 sm:w-4" />
           <input
             type="search"
             value={searchInput}
@@ -385,59 +342,111 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               setSearchInput(e.target.value);
               setFilters((f) => ({ ...f, page: 1 }));
             }}
-            placeholder="Search doctor, specialty, hospital..."
+            placeholder="Search doctors..."
             aria-label="Search doctors"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:pl-9 sm:pr-8 sm:text-sm"
           />
           {searchInput && (
             <button
               type="button"
               onClick={() => setSearchInput('')}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setFilterSheetOpen(true)}
-            className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3.5 text-sm font-medium transition-colors whitespace-nowrap ${
-              activeFilterCount > 0
-                ? 'border-blue-700 bg-blue-50 text-blue-800'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            Filters
-            {activeFilterCount > 0 && (
-              <span className="ml-0.5 tabular-nums text-xs font-semibold">({activeFilterCount})</span>
-            )}
-          </button>
+        <button
+          type="button"
+          onClick={() => setFilterSheetOpen(true)}
+          aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : 'Filters'}
+          title="Filters"
+          className={`inline-flex h-9 shrink-0 items-center justify-center rounded-lg border text-xs font-medium transition-colors whitespace-nowrap sm:gap-1.5 sm:px-3 ${
+            activeFilterCount > 0
+              ? 'border-blue-700 bg-blue-50 px-2 gap-1 text-blue-800'
+              : 'w-9 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto'
+          }`}
+        >
+          <SlidersHorizontal className="h-4 w-4 shrink-0" />
+          <span className="hidden sm:inline">Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="tabular-nums text-[11px] font-semibold">{activeFilterCount}</span>
+          )}
+        </button>
 
-          <div className="relative shrink-0">
-            <select
-              aria-label="Sort doctors"
-              value={filters.sort}
-              onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as DoctorSortOption, page: 1 }))}
-              className="h-11 appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-700 focus:border-blue-600 focus:outline-none"
-            >
-              <option value="rx_first">Prescribers First</option>
-              <option value="name_asc">Name</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          </div>
+        <div className="relative shrink-0">
+          <select
+            aria-label="Sort doctors"
+            value={filters.sort}
+            onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as DoctorSortOption, page: 1 }))}
+            className="h-9 appearance-none rounded-lg border border-slate-200 bg-white pl-2.5 pr-6 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:pl-3 sm:pr-7"
+          >
+            <option value="rx_first">Rx First</option>
+            <option value="name_asc">Name</option>
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 sm:right-2" />
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditingDetail(false);
+            setAddEditOpen(true);
+          }}
+          aria-label="Add doctor"
+          title="Add doctor"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-colors hover:bg-blue-800 sm:hidden"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
       </div>
+
+      {/* Slim Inline Summary Strip (reacts dynamically to search & filters) */}
+      <section aria-label="Workspace summary" className="grid grid-cols-3 gap-1.5 sm:gap-3">
+        <div className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:h-10 sm:px-3.5">
+          <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
+            <span className="sm:hidden">Doctors</span>
+            <span className="hidden sm:inline">{hasAnyFilter ? 'Matching Doctors' : 'Total Doctors'}</span>
+          </p>
+          <p className="shrink-0 font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+            {countsLoading ? '—' : counts.doctors}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigateToSection?.('pharmacies')}
+          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-colors hover:border-blue-200 sm:h-10 sm:px-3.5"
+        >
+          <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
+            <span className="sm:hidden">Pharmacies</span>
+            <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Pharmacies' : 'Total Pharmacies'}</span>
+          </p>
+          <p className="shrink-0 font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+            {countsLoading ? '—' : counts.pharmacies}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateToSection?.('hospitals')}
+          className="flex h-8 items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white px-2 text-left transition-colors hover:border-blue-200 sm:h-10 sm:px-3.5"
+        >
+          <p className="truncate text-[10.5px] font-medium text-slate-500 sm:text-xs">
+            <span className="sm:hidden">Hospitals</span>
+            <span className="hidden sm:inline">{hasAnyFilter ? 'Linked Hospitals' : 'Total Hospitals'}</span>
+          </p>
+          <p className="shrink-0 font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+            {countsLoading ? '—' : counts.hospitals}
+          </p>
+        </button>
+      </section>
 
       {/* Active Filter Summary */}
       {hasAnyFilter && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 sm:text-xs">
           <span>
-            Showing <strong className="font-semibold text-slate-900 tabular-nums">{result?.total ?? 0}</strong> matching doctor{result?.total === 1 ? '' : 's'}
+            <strong className="font-semibold text-slate-900 tabular-nums">{result?.total ?? 0}</strong> matching doctor{result?.total === 1 ? '' : 's'}
           </span>
           <span aria-hidden="true">·</span>
           <button
@@ -452,9 +461,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
       {/* One-click fix for specialties that contain doctor names */}
       {doctorsWithNameAsSpecialty.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900 sm:text-xs">
           <div className="flex items-start gap-2 min-w-0">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
             <p>
               <strong className="font-semibold tabular-nums">{doctorsWithNameAsSpecialty.length}</strong> doctor{doctorsWithNameAsSpecialty.length === 1 ? ' has' : 's have'} a doctor name saved as their specialty.
               Clear them now, then re-import with the right Specialty column if needed.
@@ -464,7 +473,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             type="button"
             disabled={cleaningSpecialties}
             onClick={() => void handleClearInvalidSpecialties()}
-            className="min-h-[36px] shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
+            className="shrink-0 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
           >
             {cleaningSpecialties ? 'Clearing...' : 'Clear invalid specialties'}
           </button>
