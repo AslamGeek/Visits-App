@@ -16,6 +16,7 @@ import {
   composeDoctorMeta,
   DEFAULT_SPECIALTIES,
   formatSpecialties,
+  getEffectivePrescriberStatus,
   parseDoctorMeta,
   parseSpecialties,
   PRESCRIBER_STATUSES,
@@ -69,6 +70,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
   const [customSpecialties, setCustomSpecialties] = useState<string[]>([]);
   const [prescriberStatus, setPrescriberStatus] = useState('');
   const [callSchedule, setCallSchedule] = useState('');
+  const [productError, setProductError] = useState<string | null>(null);
 
   // Quick-create nested modal state (preserves all doctor form data)
   const [quickCreate, setQuickCreate] = useState<{
@@ -126,8 +128,14 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
           (s) => !DEFAULT_SPECIALTIES.some((d) => d.toLowerCase() === s.toLowerCase())
         )
       );
-      setPrescriberStatus(parsedMeta.prescriberStatus);
+      const activeProductIds = existingDoctor.products
+        .filter((p) => !p.archived_at)
+        .map((p) => p.id);
+      setPrescriberStatus(
+        getEffectivePrescriberStatus(parsedMeta.prescriberStatus, activeProductIds.length)
+      );
       setCallSchedule(parsedMeta.callSchedule);
+      setProductError(null);
 
       reset({
         name: existingDoctor.name,
@@ -180,6 +188,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
           setCustomSpecialties([]);
           setPrescriberStatus('');
           setCallSchedule('');
+          setProductError(null);
           reset({
             name: '',
             specialty: '',
@@ -289,9 +298,29 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
 
   const onSubmit = async (raw: DoctorFormValues) => {
     if (!activeOrg) return;
+    const isRxSelected = prescriberStatus.toLowerCase() === 'rx';
+    const selectedProductIds = isRxSelected
+      ? Array.from(new Set(raw.product_ids ?? []))
+      : [];
+
+    if (isRxSelected && selectedProductIds.length === 0) {
+      const msg = 'Select at least one prescribing product to save with Rx status.';
+      setProductError(msg);
+      showToast('Prescribing product required', {
+        description: msg,
+        variant: 'error',
+      });
+      return;
+    }
+    setProductError(null);
+
     try {
-      const combinedNotes = composeDoctorMeta({
+      const effectiveStatus = getEffectivePrescriberStatus(
         prescriberStatus,
+        selectedProductIds.length
+      );
+      const combinedNotes = composeDoctorMeta({
+        prescriberStatus: effectiveStatus,
         callSchedule,
         notes: raw.notes,
       });
@@ -345,8 +374,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
         primary_hospital_id: singleHospitalId,
         hospital_ids: singleHospitalId ? [singleHospitalId] : [],
         pharmacy_ids: singlePharmacyId ? [singlePharmacyId] : [],
-        product_ids:
-          prescriberStatus.toLowerCase() === 'nrx' ? [] : (raw.product_ids ?? []),
+        product_ids: selectedProductIds,
         camp_ids: Array.from(new Set(resolvedCampIds)),
         notes: combinedNotes,
       }) as DoctorInput;
@@ -511,7 +539,10 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                     <button
                       key={status}
                       type="button"
-                      onClick={() => setPrescriberStatus(active ? '' : status)}
+                      onClick={() => {
+                        setPrescriberStatus(active ? '' : status);
+                        setProductError(null);
+                      }}
                       className={`min-h-[40px] rounded-lg border px-4 text-sm font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'border-blue-700 bg-blue-50 text-blue-800'
@@ -530,31 +561,43 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                 control={control}
                 name="product_ids"
                 render={({ field }) => (
-                  <MultiSelectSearch
-                    label="Prescribing Products"
-                    floatingLabel
-                    selectedIds={field.value ?? []}
-                    onChange={field.onChange}
-                    options={localProducts
-                      .filter((p) => !p.archived_at)
-                      .map((p) => ({
-                        id: p.id,
-                        label: p.name,
-                        sublabel: [p.brand_name, p.category].filter(Boolean).join(' · ') || undefined,
-                      }))}
-                    emptyText="No matching products"
-                    quickCreateLabel="New"
-                    quickCreateAriaLabel="New product"
-                    onQuickCreate={(initial) =>
-                      setQuickCreate({
-                        type: 'product',
-                        name: initial,
-                        area: '',
-                        city: '',
-                        brand_name: '',
-                      })
-                    }
-                  />
+                  <div className="space-y-1.5">
+                    <MultiSelectSearch
+                      label="Prescribing Products *"
+                      floatingLabel
+                      selectedIds={field.value ?? []}
+                      onChange={(ids) => {
+                        field.onChange(ids);
+                        if (ids.length > 0) setProductError(null);
+                      }}
+                      options={localProducts
+                        .filter((p) => !p.archived_at)
+                        .map((p) => ({
+                          id: p.id,
+                          label: p.name,
+                          sublabel: [p.brand_name, p.category].filter(Boolean).join(' · ') || undefined,
+                        }))}
+                      emptyText="No matching products"
+                      quickCreateLabel="New"
+                      quickCreateAriaLabel="New product"
+                      onQuickCreate={(initial) =>
+                        setQuickCreate({
+                          type: 'product',
+                          name: initial,
+                          area: '',
+                          city: '',
+                          brand_name: '',
+                        })
+                      }
+                    />
+                    {productError ? (
+                      <p className="text-xs font-medium text-rose-700">{productError}</p>
+                    ) : (field.value ?? []).length === 0 ? (
+                      <p className="text-xs text-amber-700">
+                        At least 1 prescribing product is required for Rx status.
+                      </p>
+                    ) : null}
+                  </div>
                 )}
               />
             )}

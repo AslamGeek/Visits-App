@@ -10,7 +10,8 @@ import type {
 } from '../../types/crm';
 import { DEFAULT_SPECIALTIES, parseDoctorMeta, parseSpecialties } from './doctorMeta';
 
-export function isRxDoctor(notes: string | null | undefined): boolean {
+export function isRxDoctor(notes: string | null | undefined, activeProductCount?: number): boolean {
+  if (activeProductCount !== undefined && activeProductCount <= 0) return false;
   return parseDoctorMeta(notes).prescriberStatus.toLowerCase() === 'rx';
 }
 
@@ -90,8 +91,8 @@ export function filterAndSortDoctors(
   filtered.sort((a, b) => {
     switch (filters.sort) {
       case 'rx_first': {
-        const aRx = isRxDoctor(a.notes) ? 0 : 1;
-        const bRx = isRxDoctor(b.notes) ? 0 : 1;
+        const aRx = isRxDoctor(a.notes, a.linked_product_count) ? 0 : 1;
+        const bRx = isRxDoctor(b.notes, b.linked_product_count) ? 0 : 1;
         if (aRx !== bRx) return aRx - bRx;
         return a.name.localeCompare(b.name);
       }

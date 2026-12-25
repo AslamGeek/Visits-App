@@ -9,7 +9,7 @@ import type { DoctorDetail } from '../../types/crm';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
-import { parseDoctorMeta } from '../../lib/doctors/doctorMeta';
+import { getEffectivePrescriberStatus, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 
 interface DoctorDetailViewProps {
   doctor: DoctorDetail;
@@ -28,7 +28,9 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   const { showToast } = useToast();
 
   const parsedMeta = parseDoctorMeta(doctor.notes);
-  const isRx = parsedMeta.prescriberStatus.toLowerCase() === 'rx';
+  const activeProductCount = doctor.products.filter((p) => !p.archived_at).length;
+  const effectiveStatus = getEffectivePrescriberStatus(parsedMeta.prescriberStatus, activeProductCount);
+  const isRx = effectiveStatus.toLowerCase() === 'rx';
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -76,7 +78,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
     },
   ];
 
-  const hasHeroMeta = Boolean(parsedMeta.prescriberStatus || parsedMeta.callSchedule || specialtyLine);
+  const hasHeroMeta = Boolean(effectiveStatus || parsedMeta.callSchedule || specialtyLine);
 
   return (
     <div className="space-y-4">
@@ -115,10 +117,10 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                       {specialtyLine}
                     </span>
                   )}
-                  {specialtyLine && (parsedMeta.prescriberStatus || parsedMeta.callSchedule) && (
+                  {specialtyLine && (effectiveStatus || parsedMeta.callSchedule) && (
                     <span className="text-white/30" aria-hidden="true">·</span>
                   )}
-                  {parsedMeta.prescriberStatus && (
+                  {effectiveStatus && (
                     <span
                       className={
                         isRx
@@ -126,10 +128,10 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                           : 'font-mono text-xs font-medium tracking-wider text-slate-300'
                       }
                     >
-                      {parsedMeta.prescriberStatus}
+                      {effectiveStatus}
                     </span>
                   )}
-                  {parsedMeta.prescriberStatus && parsedMeta.callSchedule && (
+                  {effectiveStatus && parsedMeta.callSchedule && (
                     <span className="text-white/30" aria-hidden="true">·</span>
                   )}
                   {parsedMeta.callSchedule && (

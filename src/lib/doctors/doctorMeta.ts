@@ -108,3 +108,34 @@ export function composeDoctorMeta(parts: {
 
   return lines.length > 0 ? lines.join('\n') : null;
 }
+
+/**
+ * Hard rule: a doctor can only carry 'Rx' status when linked to at least one
+ * active (non-archived) prescribing product.
+ */
+export function getEffectivePrescriberStatus(
+  rawStatus: string | null | undefined,
+  activeProductCount: number
+): string {
+  const status = rawStatus?.trim() ?? '';
+  if (status.toLowerCase() === 'rx' && activeProductCount <= 0) {
+    return '';
+  }
+  return status;
+}
+
+export function sanitizeDoctorNotesForProducts(
+  rawNotes: string | null | undefined,
+  activeProductCount: number
+): string | null {
+  const meta = parseDoctorMeta(rawNotes);
+  const nextStatus = getEffectivePrescriberStatus(meta.prescriberStatus, activeProductCount);
+  if (nextStatus === meta.prescriberStatus) {
+    return rawNotes ?? null;
+  }
+  return composeDoctorMeta({
+    prescriberStatus: nextStatus,
+    callSchedule: meta.callSchedule,
+    notes: meta.cleanNotes,
+  });
+}

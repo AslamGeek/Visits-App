@@ -15,7 +15,7 @@ import {
 import type { DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
-import { parseDoctorMeta } from '../../lib/doctors/doctorMeta';
+import { getEffectivePrescriberStatus, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctors/doctorFilter';
 import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
 import { normalizeText, stripDoctorTitle } from '../../lib/utils/format';
@@ -547,12 +547,13 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               const pharmacyName = doc.linked_pharmacy_names[0] ?? null;
               const productNames = doc.linked_product_names ?? [];
               const meta = parseDoctorMeta(doc.notes);
-              const isRx = meta.prescriberStatus.toLowerCase() === 'rx';
+              const effectiveStatus = getEffectivePrescriberStatus(meta.prescriberStatus, productNames.length);
+              const isRx = effectiveStatus.toLowerCase() === 'rx';
 
               return (
                 <li
                   key={doc.id}
-                  data-prescriber-status={isRx ? 'Rx' : meta.prescriberStatus || 'unset'}
+                  data-prescriber-status={isRx ? 'Rx' : effectiveStatus || 'unset'}
                   onMouseEnter={() => prefetchDoctor(doc.id)}
                   onPointerDown={() => prefetchDoctor(doc.id)}
                   onFocus={() => prefetchDoctor(doc.id)}
@@ -572,7 +573,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                         <p className="text-[15px] font-semibold leading-snug text-slate-900">
                           {doc.name}
                         </p>
-                        {meta.prescriberStatus && (
+                        {effectiveStatus && (
                           <span
                             className={`text-xs tracking-wide ${
                               isRx
@@ -580,7 +581,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                                 : 'font-medium text-slate-500'
                             }`}
                           >
-                            {meta.prescriberStatus}
+                            {effectiveStatus}
                           </span>
                         )}
                       </div>

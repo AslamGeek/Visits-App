@@ -20,7 +20,7 @@ import type {
 } from '../../types/crm';
 import { getSupabaseClient } from '../supabase/client';
 import { createUuid, enqueueSyncMutation, getOfflineDb } from '../offline/db';
-import { parseDoctorMeta } from '../doctors/doctorMeta';
+import { parseDoctorMeta, sanitizeDoctorNotesForProducts } from '../doctors/doctorMeta';
 import type { CrmRepository } from './repository';
 
 function isNetworkFailure(err: unknown): boolean {
@@ -764,7 +764,10 @@ export class SupabaseRepository implements CrmRepository {
             district: input.district ?? null,
             state: input.state ?? null,
             pin_code: input.pin_code ?? null,
-            notes: input.notes ?? null,
+            notes: sanitizeDoctorNotesForProducts(
+              input.notes ?? null,
+              (input.product_ids ?? []).length
+            ),
             is_active: input.is_active,
             client_mutation_id: mutationId,
           },
@@ -794,6 +797,10 @@ export class SupabaseRepository implements CrmRepository {
   async updateDoctor(orgId: string, doctorId: string, input: DoctorInput): Promise<Doctor> {
     try {
       const client = getSupabaseClient();
+      let nextNotes = input.notes ?? null;
+      if (input.product_ids !== undefined) {
+        nextNotes = sanitizeDoctorNotesForProducts(nextNotes, new Set(input.product_ids).size);
+      }
       const { data, error } = await client
         .from('doctors')
         .update({
@@ -812,7 +819,7 @@ export class SupabaseRepository implements CrmRepository {
           district: input.district ?? null,
           state: input.state ?? null,
           pin_code: input.pin_code ?? null,
-          notes: input.notes ?? null,
+          notes: nextNotes,
           is_active: input.is_active,
         })
         .eq('organization_id', orgId)
@@ -1159,8 +1166,61 @@ export class SupabaseRepository implements CrmRepository {
     return { ...(data as Product), doctor_count: input.doctor_ids?.length ?? 0 };
   }
 
+  private async stripRxIfNoActiveProducts(orgId: string, doctorIds: string[]): Promise<void> {
+    const uniqueDocIds = Array.from(new Set(doctorIds.filter(Boolean)));
+    if (uniqueDocIds.length === 0) return;
+
+    const client = getSupabaseClient();
+    const [{ data: activeJoins }, { data: docs }] = await Promise.all([
+      client
+        .from('doctor_products')
+        .select('doctor_id, products!inner(id, archived_at)')
+        .eq('organization_id', orgId)
+        .in('doctor_id', uniqueDocIds)
+        .is('products.archived_at', null),
+      client
+        .from('doctors')
+        .select('id, notes')
+        .eq('organization_id', orgId)
+        .in('id', uniqueDocIds),
+    ]);
+
+    const docsWithActiveProduct = new Set(
+      ((activeJoins ?? []) as Array<{ doctor_id: string }>).map((j) => j.doctor_id)
+    );
+
+    const updates = ((docs ?? []) as Array<{ id: string; notes: string | null }>)
+      .filter((d) => !docsWithActiveProduct.has(d.id))
+      .map((d) => ({
+        id: d.id,
+        prev: d.notes,
+        next: sanitizeDoctorNotesForProducts(d.notes, 0),
+      }))
+      .filter((u) => u.next !== u.prev);
+
+    await Promise.all(
+      updates.map((u) =>
+        client
+          .from('doctors')
+          .update({ notes: u.next })
+          .eq('organization_id', orgId)
+          .eq('id', u.id)
+      )
+    );
+  }
+
   async updateProduct(orgId: string, productId: string, input: ProductInput): Promise<Product> {
     const client = getSupabaseClient();
+    let affectedDoctorIds: string[] = [];
+    if (input.doctor_ids !== undefined) {
+      const { data: prevJoins } = await client
+        .from('doctor_products')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .eq('product_id', productId);
+      affectedDoctorIds = ((prevJoins ?? []) as Array<{ doctor_id: string }>).map((j) => j.doctor_id);
+    }
+
     const { data, error } = await client
       .from('products')
       .update({
@@ -1186,6 +1246,7 @@ export class SupabaseRepository implements CrmRepository {
           }))
         );
       }
+      await this.stripRxIfNoActiveProducts(orgId, affectedDoctorIds);
     }
     return data as Product;
   }
@@ -1203,6 +1264,15 @@ export class SupabaseRepository implements CrmRepository {
       .select('*')
       .single();
     if (error) throw error;
+    if (archived) {
+      const { data: joins } = await client
+        .from('doctor_products')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .eq('product_id', productId);
+      const affectedDoctorIds = ((joins ?? []) as Array<{ doctor_id: string }>).map((j) => j.doctor_id);
+      await this.stripRxIfNoActiveProducts(orgId, affectedDoctorIds);
+    }
     return data as Product;
   }
 
@@ -1211,7 +1281,21 @@ export class SupabaseRepository implements CrmRepository {
     if (uniqueIds.length === 0) return;
 
     const client = getSupabaseClient();
+    const affectedDoctorIds: string[] = [];
     const CHUNK_SIZE = 100;
+
+    for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+      const { data: joins } = await client
+        .from('doctor_products')
+        .select('doctor_id')
+        .eq('organization_id', orgId)
+        .in('product_id', chunk);
+      for (const j of (joins ?? []) as Array<{ doctor_id: string }>) {
+        affectedDoctorIds.push(j.doctor_id);
+      }
+    }
+
     for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
       const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
       const { error } = await client
@@ -1221,6 +1305,8 @@ export class SupabaseRepository implements CrmRepository {
         .in('id', chunk);
       if (error) throw error;
     }
+
+    await this.stripRxIfNoActiveProducts(orgId, affectedDoctorIds);
   }
 
   // ---- Camps ----

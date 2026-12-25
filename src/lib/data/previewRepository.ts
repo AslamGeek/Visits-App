@@ -18,7 +18,11 @@ import type {
   VisitItem,
 } from '../../types/crm';
 import { createUuid, getMeta, getOfflineDb, setMeta } from '../offline/db';
-import { parseDoctorMeta } from '../doctors/doctorMeta';
+import {
+  getEffectivePrescriberStatus,
+  parseDoctorMeta,
+  sanitizeDoctorNotesForProducts,
+} from '../doctors/doctorMeta';
 import type { CrmRepository } from './repository';
 
 export const PREVIEW_ORG_ID = '00000000-0000-4000-8000-000000000001';
@@ -514,8 +518,20 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     filtered.sort((a, b) => {
       switch (filters.sort) {
         case 'rx_first': {
-          const aRx = parseDoctorMeta(a.notes).prescriberStatus.toLowerCase() === 'rx' ? 0 : 1;
-          const bRx = parseDoctorMeta(b.notes).prescriberStatus.toLowerCase() === 'rx' ? 0 : 1;
+          const aRx =
+            getEffectivePrescriberStatus(
+              parseDoctorMeta(a.notes).prescriberStatus,
+              (docProds.get(a.id) ?? []).length
+            ).toLowerCase() === 'rx'
+              ? 0
+              : 1;
+          const bRx =
+            getEffectivePrescriberStatus(
+              parseDoctorMeta(b.notes).prescriberStatus,
+              (docProds.get(b.id) ?? []).length
+            ).toLowerCase() === 'rx'
+              ? 0
+              : 1;
           if (aRx !== bRx) return aRx - bRx;
           return a.name.localeCompare(b.name);
         }
@@ -655,7 +671,10 @@ export class PreviewIndexedDbRepository implements CrmRepository {
       district: input.district ?? null,
       state: input.state ?? null,
       pin_code: input.pin_code ?? null,
-      notes: input.notes ?? null,
+      notes: sanitizeDoctorNotesForProducts(
+        input.notes ?? null,
+        (input.product_ids ?? []).length
+      ),
       is_active: input.is_active,
       archived_at: null,
       created_at: now,
@@ -676,6 +695,12 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     const db = await this.ready();
     const existing = await db.get('doctors', doctorId);
     if (!existing) throw new Error('Doctor not found');
+    const nextProductCount =
+      input.product_ids !== undefined
+        ? new Set(input.product_ids).size
+        : (
+            await db.getAllFromIndex('doctor_products', 'by-doctor', doctorId)
+          ).length;
     const updated: Doctor = {
       ...existing,
       name: input.name,
@@ -693,7 +718,7 @@ export class PreviewIndexedDbRepository implements CrmRepository {
       district: input.district ?? null,
       state: input.state ?? null,
       pin_code: input.pin_code ?? null,
-      notes: input.notes ?? null,
+      notes: sanitizeDoctorNotesForProducts(input.notes ?? null, nextProductCount),
       is_active: input.is_active,
       updated_at: new Date().toISOString(),
     };
@@ -947,21 +972,58 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     return record;
   }
 
+  private async stripRxIfNoActiveProducts(orgId: string, doctorIds: string[]): Promise<void> {
+    const uniqueDocIds = Array.from(new Set(doctorIds.filter(Boolean)));
+    if (uniqueDocIds.length === 0) return;
+
+    const db = await this.ready();
+    const [products, joins] = await Promise.all([
+      db.getAllFromIndex('products', 'by-org', orgId),
+      db.getAllFromIndex('doctor_products', 'by-org', orgId),
+    ]);
+    const activeProductIds = new Set(products.filter((p) => !p.archived_at).map((p) => p.id));
+    const countByDoctor = new Map<string, number>();
+    for (const j of joins) {
+      if (!activeProductIds.has(j.entity_id)) continue;
+      countByDoctor.set(j.doctor_id, (countByDoctor.get(j.doctor_id) ?? 0) + 1);
+    }
+
+    const tx = db.transaction('doctors', 'readwrite');
+    for (const docId of uniqueDocIds) {
+      const count = countByDoctor.get(docId) ?? 0;
+      if (count > 0) continue;
+      const doc = await tx.store.get(docId);
+      if (!doc || doc.organization_id !== orgId) continue;
+      const sanitized = sanitizeDoctorNotesForProducts(doc.notes, 0);
+      if (sanitized !== doc.notes) {
+        await tx.store.put({ ...doc, notes: sanitized, updated_at: new Date().toISOString() });
+      }
+    }
+    await tx.done;
+  }
+
   async updateProduct(orgId: string, productId: string, input: ProductInput): Promise<Product> {
     const db = await this.ready();
     const existing = await db.get('products', productId);
     if (!existing) throw new Error('Product not found');
+    const prevJoins = await db.getAllFromIndex('doctor_products', 'by-org', orgId);
+    const affectedDoctorIds = prevJoins
+      .filter((j) => j.entity_id === productId)
+      .map((j) => j.doctor_id);
     const updated: Product = {
       ...existing, name: input.name, brand_name: input.brand_name ?? null,
       category: input.category ?? null, description: input.description ?? null,
       is_active: input.is_active, updated_at: new Date().toISOString(),
     };
     await db.put('products', updated);
-    if (input.doctor_ids !== undefined) await this.replaceReverseJoin('doctor_products', orgId, productId, input.doctor_ids);
+    if (input.doctor_ids !== undefined) {
+      await this.replaceReverseJoin('doctor_products', orgId, productId, input.doctor_ids);
+      await this.stripRxIfNoActiveProducts(orgId, affectedDoctorIds);
+    }
     return updated;
   }
 
-  async archiveProduct(_orgId: string, productId: string, archived: boolean): Promise<Product> {
+  async archiveProduct(orgId: string, productId: string, archived: boolean): Promise<Product> {
     const db = await this.ready();
     const existing = await db.get('products', productId);
     if (!existing) throw new Error('Product not found');
@@ -970,6 +1032,11 @@ export class PreviewIndexedDbRepository implements CrmRepository {
       is_active: !archived, updated_at: new Date().toISOString(),
     };
     await db.put('products', updated);
+    if (archived) {
+      const joins = await db.getAllFromIndex('doctor_products', 'by-org', orgId);
+      const affectedDoctorIds = joins.filter((j) => j.entity_id === productId).map((j) => j.doctor_id);
+      await this.stripRxIfNoActiveProducts(orgId, affectedDoctorIds);
+    }
     return updated;
   }
 
@@ -979,6 +1046,7 @@ export class PreviewIndexedDbRepository implements CrmRepository {
 
     const db = await this.ready();
     const tx = db.transaction(['products', 'doctor_products', 'visits'], 'readwrite');
+    const affectedDoctorIds: string[] = [];
 
     const prodStore = tx.objectStore('products');
     for (const id of idSet) {
@@ -992,6 +1060,7 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     const orgJoins = await joinStore.index('by-org').getAll(orgId);
     for (const join of orgJoins) {
       if (idSet.has(join.entity_id)) {
+        affectedDoctorIds.push(join.doctor_id);
         await joinStore.delete(join.key);
       }
     }
@@ -1009,6 +1078,7 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     }
 
     await tx.done;
+    await this.stripRxIfNoActiveProducts(orgId, affectedDoctorIds);
   }
 
   // ---- Camps ----
