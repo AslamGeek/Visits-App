@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 
 interface BaseProps {
   id: string;
@@ -93,3 +94,49 @@ export const FloatingTextarea = React.forwardRef<HTMLTextAreaElement, FloatingTe
 );
 
 FloatingTextarea.displayName = 'FloatingTextarea';
+
+type FloatingSelectProps = BaseProps &
+  Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
+    children: React.ReactNode;
+  };
+
+export const FloatingSelect = React.forwardRef<HTMLSelectElement, FloatingSelectProps>(
+  ({ id, label, error, className = '', children, ...rest }, ref) => {
+    const labelColorClass = error
+      ? 'text-rose-700 peer-focus:text-rose-700'
+      : 'text-slate-600 peer-focus:text-blue-700';
+
+    return (
+      <div className={className}>
+        <div className="relative">
+          <select
+            ref={ref}
+            id={id}
+            className={`peer h-11 w-full appearance-none rounded-lg border bg-white pl-3 pr-9 text-sm text-slate-900 transition-colors focus:outline-none focus:ring-2 ${
+              error
+                ? 'border-rose-400 focus:border-rose-600 focus:ring-rose-600/15'
+                : 'border-slate-200 focus:border-blue-600 focus:ring-blue-600/15'
+            }`}
+            {...rest}
+          >
+            {children}
+          </select>
+          <label
+            htmlFor={id}
+            className={`pointer-events-none absolute left-2.5 top-0 z-10 max-w-[calc(100%-36px)] -translate-y-1/2 truncate bg-white px-1 text-[11px] font-medium leading-none transition-colors duration-150 ease-out ${labelColorClass}`}
+          >
+            {label}
+          </label>
+          <ChevronDown
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          />
+        </div>
+        {error && <p className="mt-1 text-xs text-rose-700">{error}</p>}
+      </div>
+    );
+  }
+);
+
+FloatingSelect.displayName = 'FloatingSelect';
+

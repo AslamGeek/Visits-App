@@ -21,11 +21,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
+import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-
-const inputClass =
-  'mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15';
 
 export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
   onOpenDoctor,
@@ -403,39 +401,48 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
         size="md"
         footer={
           <>
-            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" form="product-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
+            <button type="submit" form="product-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap disabled:opacity-60">
               {isSubmitting ? 'Saving...' : 'Save product'}
             </button>
           </>
         }
       >
-        <form id="product-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-3.5">
-          <div>
-            <label htmlFor="prod-name" className="text-xs font-medium text-slate-700">Product Name *</label>
-            <input id="prod-name" {...register('name')} className={inputClass} placeholder="e.g. Telmivas 40" />
-            {errors.name && <p className="mt-1 text-xs text-rose-700">{errors.name.message}</p>}
+        <form id="product-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
+          <FloatingInput
+            id="prod-name"
+            type="text"
+            label="Product Name *"
+            error={errors.name?.message}
+            {...register('name')}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FloatingInput
+              id="prod-brand"
+              type="text"
+              label="Brand / Composition"
+              {...register('brand_name')}
+            />
+            <FloatingInput
+              id="prod-category"
+              type="text"
+              label="Category"
+              {...register('category')}
+            />
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="prod-brand" className="text-xs font-medium text-slate-700">Brand / Composition</label>
-              <input id="prod-brand" {...register('brand_name')} className={inputClass} placeholder="e.g. Telmisartan 40mg" />
-            </div>
-            <div>
-              <label htmlFor="prod-category" className="text-xs font-medium text-slate-700">Category</label>
-              <input id="prod-category" {...register('category')} className={inputClass} placeholder="e.g. Cardiology" />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="prod-desc" className="text-xs font-medium text-slate-700">Description</label>
-            <textarea id="prod-desc" rows={2} {...register('description')} className="mt-1 w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-blue-600 focus:outline-none" />
-          </div>
+          <FloatingTextarea
+            id="prod-desc"
+            label="Description"
+            rows={2}
+            {...register('description')}
+          />
           <Controller
             control={control}
             name="doctor_ids"
             render={({ field }) => (
               <MultiSelectSearch
                 label="Associated Doctors"
+                floatingLabel
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
                 options={(doctorsQuery.data ?? []).map((d) => ({
@@ -443,7 +450,6 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
                   label: d.name,
                   sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
                 }))}
-                placeholder="Search doctors to associate..."
               />
             )}
           />

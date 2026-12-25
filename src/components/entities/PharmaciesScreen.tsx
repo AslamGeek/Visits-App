@@ -9,11 +9,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
+import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-
-const inputClass =
-  'mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15';
 
 export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
   onOpenDoctor,
@@ -211,23 +209,27 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
         size="md"
         footer={
           <>
-            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" form="pharmacy-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
+            <button type="submit" form="pharmacy-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap disabled:opacity-60">
               {isSubmitting ? 'Saving...' : 'Save pharmacy'}
             </button>
           </>
         }
       >
-        <form id="pharmacy-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-3.5">
-          <div>
-            <label htmlFor="ph-name" className="text-xs font-medium text-slate-700">Pharmacy Name *</label>
-            <input id="ph-name" {...register('name')} className={inputClass} placeholder="e.g. MedPlus Jayanagar" />
-            {errors.name && <p className="mt-1 text-xs text-rose-700">{errors.name.message}</p>}
-          </div>
-          <div>
-            <label htmlFor="ph-area" className="text-xs font-medium text-slate-700">Area</label>
-            <input id="ph-area" {...register('area')} className={inputClass} />
-          </div>
+        <form id="pharmacy-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
+          <FloatingInput
+            id="ph-name"
+            type="text"
+            label="Pharmacy Name *"
+            error={errors.name?.message}
+            {...register('name')}
+          />
+          <FloatingInput
+            id="ph-area"
+            type="text"
+            label="Area"
+            {...register('area')}
+          />
 
           <Controller
             control={control}
@@ -235,6 +237,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
             render={({ field }) => (
               <MultiSelectSearch
                 label="Linked Doctors"
+                floatingLabel
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
                 options={(doctorsQuery.data ?? []).map((d) => ({
@@ -242,15 +245,16 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
                   label: d.name,
                   sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
                 }))}
-                placeholder="Search doctors to link..."
               />
             )}
           />
 
-          <div>
-            <label htmlFor="ph-notes" className="text-xs font-medium text-slate-700">Notes</label>
-            <textarea id="ph-notes" rows={2} {...register('notes')} className="mt-1 w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-blue-600 focus:outline-none" />
-          </div>
+          <FloatingTextarea
+            id="ph-notes"
+            label="Notes"
+            rows={2}
+            {...register('notes')}
+          />
         </form>
       </Modal>
 

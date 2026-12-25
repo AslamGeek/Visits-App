@@ -9,14 +9,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
+import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { joinLocation } from '../../lib/utils/format';
 import { composeHospitalMeta, parseHospitalMeta } from '../../lib/hospitals/hospitalMeta';
 import { extractExternalId } from '../../lib/import/sheetMeta';
-
-const inputClass =
-  'mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15';
 
 export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
   onOpenDoctor,
@@ -239,26 +237,31 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
         size="md"
         footer={
           <>
-            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" form="hospital-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
+            <button type="submit" form="hospital-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap disabled:opacity-60">
               {isSubmitting ? 'Saving...' : 'Save hospital'}
             </button>
           </>
         }
       >
-        <form id="hospital-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-3.5">
-          <div>
-            <label htmlFor="h-name" className="text-xs font-medium text-slate-700">Hospital Name *</label>
-            <input id="h-name" {...register('name')} className={inputClass} placeholder="e.g. Apollo Multispeciality" />
-            {errors.name && <p className="mt-1 text-xs text-rose-700">{errors.name.message}</p>}
-          </div>
-          <div>
-            <label htmlFor="h-area" className="text-xs font-medium text-slate-700">Area</label>
-            <input id="h-area" {...register('area')} className={inputClass} />
-          </div>
+        <form id="hospital-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
+          <FloatingInput
+            id="h-name"
+            type="text"
+            label="Hospital Name *"
+            error={errors.name?.message}
+            {...register('name')}
+          />
+          <FloatingInput
+            id="h-area"
+            type="text"
+            label="Area"
+            {...register('area')}
+          />
 
           <MultiSelectSearch
-            label="Linked Pharmacy (one per hospital)"
+            label="Linked Pharmacy"
+            floatingLabel
             single
             selectedIds={selectedPharmacyIds}
             onChange={(ids) => setSelectedPharmacyIds(ids.slice(0, 1))}
@@ -270,7 +273,6 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
                 sublabel: [extId, joinLocation(p.area, p.city)].filter(Boolean).join(' · ') || undefined,
               };
             })}
-            placeholder="Search pharmacy to link..."
           />
 
           <Controller
@@ -278,7 +280,8 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
             name="doctor_ids"
             render={({ field }) => (
               <MultiSelectSearch
-                label="Associated Doctors (multiple)"
+                label="Associated Doctors"
+                floatingLabel
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
                 options={(doctorsQuery.data ?? []).map((d) => ({
@@ -286,15 +289,16 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
                   label: d.name,
                   sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
                 }))}
-                placeholder="Search doctors to link..."
               />
             )}
           />
 
-          <div>
-            <label htmlFor="h-notes" className="text-xs font-medium text-slate-700">Notes</label>
-            <textarea id="h-notes" rows={2} {...register('notes')} className="mt-1 w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-blue-600 focus:outline-none" />
-          </div>
+          <FloatingTextarea
+            id="h-notes"
+            label="Notes"
+            rows={2}
+            {...register('notes')}
+          />
         </form>
       </Modal>
 

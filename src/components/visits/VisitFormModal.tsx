@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { visitSchema, type VisitFormValues } from '../../lib/validation';
 import type { Doctor, Product, VisitInput } from '../../types/crm';
 import { Modal } from '../ui/Modal';
+import { FloatingInput, FloatingSelect, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -123,85 +124,71 @@ export const VisitFormModal: React.FC<VisitFormModalProps> = ({
         </>
       }
     >
-      <form id="visit-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4">
-        <div>
-          <label htmlFor="visit-doctor" className="text-xs font-medium text-slate-700">Doctor *</label>
-          <select
-            id="visit-doctor"
-            {...register('doctor_id')}
-            className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-          >
-            <option value="">Select a doctor...</option>
-            {doctors.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}{d.specialty ? ` (${d.specialty})` : ''}
-              </option>
-            ))}
-          </select>
-          {errors.doctor_id && <p className="mt-1 text-xs text-rose-700">{errors.doctor_id.message}</p>}
-        </div>
+      <form id="visit-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
+        <FloatingSelect
+          id="visit-doctor"
+          label="Doctor *"
+          error={errors.doctor_id?.message}
+          {...register('doctor_id')}
+        >
+          <option value="">Select a doctor...</option>
+          {doctors.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}{d.specialty ? ` (${d.specialty})` : ''}
+            </option>
+          ))}
+        </FloatingSelect>
 
-        <div>
-          <label htmlFor="visit-at" className="text-xs font-medium text-slate-700">Date &amp; time *</label>
-          <input
-            id="visit-at"
-            type="datetime-local"
-            {...register('visited_at')}
-            className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-          />
-        </div>
+        <FloatingInput
+          id="visit-at"
+          type="datetime-local"
+          alwaysFloat
+          label="Date & time *"
+          {...register('visited_at')}
+        />
 
-        <div>
-          <label htmlFor="visit-notes" className="text-xs font-medium text-slate-700">Visit notes *</label>
-          <textarea
-            id="visit-notes"
-            rows={3}
-            placeholder="Key discussion points, samples shared, next step..."
-            {...register('notes')}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-          />
-          {errors.notes && <p className="mt-1 text-xs text-rose-700">{errors.notes.message}</p>}
-        </div>
+        <FloatingTextarea
+          id="visit-notes"
+          label="Visit notes *"
+          rows={3}
+          error={errors.notes?.message}
+          {...register('notes')}
+        />
 
         <Controller
           control={control}
           name="product_ids"
           render={({ field }) => (
             <MultiSelectSearch
-              label="Products discussed (optional)"
+              label="Products discussed"
+              floatingLabel
               selectedIds={field.value ?? []}
               onChange={field.onChange}
               options={products
                 .filter((p) => !p.archived_at)
                 .map((p) => ({ id: p.id, label: p.name, sublabel: p.category ?? undefined }))}
-              placeholder="Select products discussed..."
             />
           )}
         />
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="visit-followup" className="text-xs font-medium text-slate-700">Follow-up date (optional)</label>
-            <input
-              id="visit-followup"
-              type="date"
-              {...register('follow_up_date')}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-            />
-          </div>
-          <div>
-            <label htmlFor="visit-fu-status" className="text-xs font-medium text-slate-700">Follow-up status</label>
-            <select
-              id="visit-fu-status"
-              {...register('follow_up_status')}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-            >
-              <option value="none">No follow-up</option>
-              <option value="pending">Pending</option>
-              <option value="completed">Completed</option>
-              <option value="missed">Missed</option>
-            </select>
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FloatingInput
+            id="visit-followup"
+            type="date"
+            alwaysFloat
+            label="Follow-up date"
+            {...register('follow_up_date')}
+          />
+          <FloatingSelect
+            id="visit-fu-status"
+            label="Follow-up status"
+            {...register('follow_up_status')}
+          >
+            <option value="none">No follow-up</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+            <option value="missed">Missed</option>
+          </FloatingSelect>
         </div>
       </form>
     </Modal>

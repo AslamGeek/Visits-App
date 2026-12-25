@@ -413,17 +413,17 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           }}
           aria-label="Add doctor"
           title="Add doctor"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-[18px] w-[18px]" />
         </button>
       </div>
 
       {/* Search, Filter, Sort (& Mobile Add) Single-Row Toolbar */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex items-center gap-2 sm:gap-2.5">
         <h1 className="sr-only sm:hidden">Doctors</h1>
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 sm:left-3 sm:h-4 sm:w-4" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             ref={searchInputRef}
             type="search"
@@ -434,7 +434,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             }}
             placeholder="Search doctors..."
             aria-label="Search doctors"
-            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:pl-9 sm:pr-8 sm:text-sm"
+            className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {searchInput && (
             <button
@@ -446,9 +446,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                 searchInputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -458,16 +458,16 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           onClick={() => setFilterSheetOpen(true)}
           aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : 'Filters'}
           title="Filters"
-          className={`inline-flex h-9 shrink-0 items-center justify-center rounded-lg border text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-95 whitespace-nowrap sm:gap-1.5 sm:px-3 ${
+          className={`inline-flex h-11 shrink-0 items-center justify-center rounded-lg border text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-95 whitespace-nowrap sm:gap-2 sm:px-3.5 ${
             activeFilterCount > 0
-              ? 'border-blue-700 bg-blue-50 px-2 gap-1 text-blue-800'
-              : 'w-9 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto'
+              ? 'border-blue-700 bg-blue-50 px-2.5 gap-1.5 text-blue-800'
+              : 'w-11 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto'
           }`}
         >
-          <SlidersHorizontal className="h-4 w-4 shrink-0" />
+          <SlidersHorizontal className="h-[18px] w-[18px] shrink-0" />
           <span className="hidden sm:inline">Filters</span>
           {activeFilterCount > 0 && (
-            <span className="tabular-nums text-[11px] font-semibold">{activeFilterCount}</span>
+            <span className="tabular-nums text-xs font-semibold">{activeFilterCount}</span>
           )}
         </button>
 
@@ -476,12 +476,12 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             aria-label="Sort doctors"
             value={filters.sort}
             onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as DoctorSortOption, page: 1 }))}
-            className="h-9 appearance-none rounded-lg border border-slate-200 bg-white pl-2.5 pr-6 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:pl-3 sm:pr-7"
+            className="h-11 appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-7 text-[13px] font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:pl-3.5 sm:pr-8 sm:text-sm"
           >
             <option value="rx_first">Rx First</option>
             <option value="name_asc">Name</option>
           </select>
-          <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 sm:right-2" />
+          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 sm:right-2.5" />
         </div>
 
         <button
@@ -492,9 +492,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           }}
           aria-label="Add doctor"
           title="Add doctor"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92 sm:hidden"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92 sm:hidden"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-[18px] w-[18px]" />
         </button>
       </div>
 

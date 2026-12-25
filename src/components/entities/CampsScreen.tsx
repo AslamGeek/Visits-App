@@ -10,12 +10,10 @@ import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import { Modal } from '../ui/Modal';
+import { FloatingInput, FloatingSelect, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { formatShortDate, joinLocation } from '../../lib/utils/format';
-
-const inputClass =
-  'mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15';
 
 export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
   onOpenDoctor,
@@ -294,58 +292,73 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
         size="md"
         footer={
           <>
-            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" form="camp-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
+            <button type="submit" form="camp-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap disabled:opacity-60">
               {isSubmitting ? 'Saving...' : 'Save camp'}
             </button>
           </>
         }
       >
-        <form id="camp-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-3.5">
-          <div>
-            <label htmlFor="camp-name" className="text-xs font-medium text-slate-700">Camp Name *</label>
-            <input id="camp-name" {...register('name')} className={inputClass} placeholder="e.g. Cardiac Screening Camp" />
-            {errors.name && <p className="mt-1 text-xs text-rose-700">{errors.name.message}</p>}
+        <form id="camp-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
+          <FloatingInput
+            id="camp-name"
+            type="text"
+            label="Camp Name *"
+            error={errors.name?.message}
+            {...register('name')}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FloatingInput
+              id="camp-date"
+              type="date"
+              alwaysFloat
+              label="Date"
+              {...register('camp_date')}
+            />
+            <FloatingSelect
+              id="camp-status"
+              label="Status"
+              {...register('status')}
+            >
+              <option value="planned">Planned</option>
+              <option value="ongoing">Ongoing</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </FloatingSelect>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="camp-date" className="text-xs font-medium text-slate-700">Date</label>
-              <input id="camp-date" type="date" {...register('camp_date')} className={inputClass} />
-            </div>
-            <div>
-              <label htmlFor="camp-status" className="text-xs font-medium text-slate-700">Status</label>
-              <select id="camp-status" {...register('status')} className={inputClass}>
-                <option value="planned">Planned</option>
-                <option value="ongoing">Ongoing</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </div>
+          <FloatingInput
+            id="camp-venue"
+            type="text"
+            label="Venue"
+            {...register('venue')}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <FloatingInput
+              id="camp-area"
+              type="text"
+              label="Area"
+              {...register('area')}
+            />
+            <FloatingInput
+              id="camp-city"
+              type="text"
+              label="City"
+              {...register('city')}
+            />
           </div>
-          <div>
-            <label htmlFor="camp-venue" className="text-xs font-medium text-slate-700">Venue</label>
-            <input id="camp-venue" {...register('venue')} className={inputClass} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="camp-area" className="text-xs font-medium text-slate-700">Area</label>
-              <input id="camp-area" {...register('area')} className={inputClass} />
-            </div>
-            <div>
-              <label htmlFor="camp-city" className="text-xs font-medium text-slate-700">City</label>
-              <input id="camp-city" {...register('city')} className={inputClass} />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="camp-desc" className="text-xs font-medium text-slate-700">Description</label>
-            <textarea id="camp-desc" rows={2} {...register('description')} className="mt-1 w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-blue-600 focus:outline-none" />
-          </div>
+          <FloatingTextarea
+            id="camp-desc"
+            label="Description"
+            rows={2}
+            {...register('description')}
+          />
           <Controller
             control={control}
             name="doctor_ids"
             render={({ field }) => (
               <MultiSelectSearch
                 label="Associated Doctors"
+                floatingLabel
                 selectedIds={field.value ?? []}
                 onChange={field.onChange}
                 options={(doctorsQuery.data ?? []).map((d) => ({
@@ -353,7 +366,6 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
                   label: d.name,
                   sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
                 }))}
-                placeholder="Search doctors to invite..."
               />
             )}
           />

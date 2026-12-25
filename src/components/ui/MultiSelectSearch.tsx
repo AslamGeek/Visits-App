@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 
 export interface SelectOption {
   id: string;
@@ -241,15 +241,15 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
               setOpen(true);
             }}
             placeholder={inputPlaceholder}
-            className={`w-full truncate rounded-lg border border-slate-200 bg-white pl-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 ${
+            className={`w-full truncate rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 ${
               floatingLabel ? 'h-11' : 'h-10'
-            } ${showClearButton ? 'pr-9' : 'pr-3'}`}
+            }`}
           />
 
           {floatingLabel && label && (
             <label
               htmlFor={inputId}
-              className={`pointer-events-none absolute z-10 max-w-[calc(100%-24px)] truncate leading-none transition-all duration-150 ease-out ${
+              className={`pointer-events-none absolute z-10 max-w-[calc(100%-36px)] truncate leading-none transition-all duration-150 ease-out ${
                 floated
                   ? `left-2.5 top-0 -translate-y-1/2 bg-white px-1 text-[11px] font-medium ${
                       focused ? 'text-blue-700' : 'text-slate-600'
@@ -261,7 +261,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
             </label>
           )}
 
-          {showClearButton && (
+          {showClearButton ? (
             <button
               type="button"
               onClick={handleClear}
@@ -270,6 +270,13 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
             >
               <X className="h-3.5 w-3.5" />
             </button>
+          ) : (
+            <ChevronDown
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-transform duration-150 ${
+                open ? 'rotate-180 text-slate-600' : ''
+              }`}
+            />
           )}
         </div>
 
