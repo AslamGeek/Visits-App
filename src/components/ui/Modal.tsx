@@ -67,6 +67,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   const [rendered, setRendered] = useState(open);
   const [closing, setClosing] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useBackButtonHandler(open, () => onCloseRef.current());
 
@@ -117,6 +118,27 @@ export const Modal: React.FC<ModalProps> = ({
     if (!body) return;
 
     let timer: number | null = null;
+    let orientTimer: number | null = null;
+    const getViewportHeight = () => window.visualViewport?.height ?? window.innerHeight;
+    let baselineHeight = getViewportHeight();
+
+    const updateKeyboardState = () => {
+      const current = getViewportHeight();
+      if (current > baselineHeight) {
+        baselineHeight = current;
+      }
+      const isMobile = window.innerWidth < 768;
+      setKeyboardOpen(isMobile && baselineHeight - current > 120);
+    };
+
+    const handleOrientationChange = () => {
+      if (orientTimer !== null) window.clearTimeout(orientTimer);
+      orientTimer = window.setTimeout(() => {
+        orientTimer = null;
+        baselineHeight = getViewportHeight();
+        updateKeyboardState();
+      }, 200);
+    };
 
     const ensureFocusedVisible = () => {
       const active = document.activeElement as HTMLElement | null;
@@ -149,15 +171,25 @@ export const Modal: React.FC<ModalProps> = ({
     };
 
     const handleFocusIn = () => scheduleCheck(160);
-    const handleViewportResize = () => scheduleCheck(60);
+    const handleViewportResize = () => {
+      updateKeyboardState();
+      scheduleCheck(60);
+    };
 
+    updateKeyboardState();
     body.addEventListener('focusin', handleFocusIn);
     window.visualViewport?.addEventListener('resize', handleViewportResize);
+    window.addEventListener('resize', handleViewportResize);
+    window.addEventListener('orientationchange', handleOrientationChange);
 
     return () => {
       if (timer !== null) window.clearTimeout(timer);
+      if (orientTimer !== null) window.clearTimeout(orientTimer);
+      setKeyboardOpen(false);
       body.removeEventListener('focusin', handleFocusIn);
       window.visualViewport?.removeEventListener('resize', handleViewportResize);
+      window.removeEventListener('resize', handleViewportResize);
+      window.removeEventListener('orientationchange', handleOrientationChange);
     };
   }, [open, rendered]);
 
@@ -204,7 +236,11 @@ export const Modal: React.FC<ModalProps> = ({
           {children}
         </div>
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3 pb-safe md:px-6 md:py-3.5">
+          <div
+            className={`items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3 pb-safe md:flex md:px-6 md:py-3.5 ${
+              keyboardOpen ? 'hidden' : 'flex'
+            }`}
+          >
             {footer}
           </div>
         )}

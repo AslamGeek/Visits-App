@@ -11,6 +11,7 @@ import {
 import type { AppSection } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { OfflineBanner } from '../ui/OfflineBanner';
+import { TopRefreshBar } from '../ui/TopRefreshBar';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Modal } from '../ui/Modal';
 
@@ -51,6 +52,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="flex min-h-screen bg-[#F7F9FC]">
+      <TopRefreshBar />
       {/* Desktop compact sidebar */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:hidden">
         <div className="flex h-14 items-center gap-2.5 border-b border-slate-100 px-5">

@@ -648,6 +648,19 @@ html.dark .cf-card-return-highlight {
   }
 }
 
+@keyframes cf-refresh-slide {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+.cf-refresh-bar {
+  animation: cf-refresh-slide 1150ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cf-backdrop-in,
   .cf-backdrop-out,
@@ -660,6 +673,7 @@ html.dark .cf-card-return-highlight {
   .cf-icon-pop,
   .cf-pill-in,
   .cf-card-return-highlight,
+  .cf-refresh-bar,
   .cf-stagger > * {
     animation: none !important;
   }
