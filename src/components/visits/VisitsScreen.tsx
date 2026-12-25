@@ -601,24 +601,40 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             )}
           </div>
 
-          {/* Holiday / Sunday Toggle */}
-          <div className="flex items-center">
+          {/* Camp Dropdown + Compact Holiday / Sunday Icon Toggle */}
+          <div className="flex items-center gap-2">
+            <FloatingSelect
+              id="dcr-bundle-camp"
+              label="Camp"
+              value={bundleCamp}
+              disabled={isOffDay}
+              onChange={(e) => handleCampChange(e.target.value)}
+              className={`min-w-0 flex-1 ${isOffDay ? 'opacity-50' : ''}`}
+            >
+              {campOptions.map((camp) => (
+                <option key={camp} value={camp}>
+                  {camp}
+                </option>
+              ))}
+            </FloatingSelect>
+
             <button
               type="button"
               onClick={handleToggleOffDay}
               aria-pressed={isOffDay}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              aria-label={isOffDay ? `${offDayLabel} off day (active)` : 'Mark as Holiday / Sunday'}
+              title={
                 isOffDay
-                  ? 'border-amber-300 bg-amber-50 text-amber-900'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? `${offDayLabel} · Off day${isCurrentDateSavedOffDay ? ' (Saved)' : ''}`
+                  : 'Holiday / Sunday'
+              }
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                isOffDay
+                  ? 'border-amber-300 bg-amber-50 text-amber-700'
+                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
-              <CalendarOff className={`h-3.5 w-3.5 shrink-0 ${isOffDay ? 'text-amber-700' : 'text-slate-400'}`} />
-              <span>{isOffDay ? offDayLabel : 'Holiday / Sunday'}</span>
-              {isCurrentDateSavedOffDay && (
-                <span className="text-[10.5px] font-medium text-emerald-700">· Saved</span>
-              )}
-              {isOffDay && <Check className="h-3.5 w-3.5 shrink-0 text-amber-700" />}
+              <CalendarOff className="h-4 w-4" />
             </button>
           </div>
 
@@ -630,20 +646,6 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             </div>
           ) : (
             <>
-              {/* Camp Dropdown */}
-              <FloatingSelect
-                id="dcr-bundle-camp"
-                label="Camp"
-                value={bundleCamp}
-                onChange={(e) => handleCampChange(e.target.value)}
-              >
-                {campOptions.map((camp) => (
-                  <option key={camp} value={camp}>
-                    {camp}
-                  </option>
-                ))}
-              </FloatingSelect>
-
               {/* Doctor Search & Focus-Preserving Multi-select Dropdown */}
           <div
             ref={doctorPickerRef}
