@@ -528,41 +528,31 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 <p className="text-xs text-slate-400">No doctors selected yet.</p>
               ) : (
                 <ul className="divide-y divide-slate-100">
-                  {selectedDoctors.map((doc, idx) => {
-                    const recency = doctorRecencyMap.get(doc.id);
-                    const lastVisitLabel = formatLastVisitLabel(recency);
-                    const recencyClass = getRecencyTextClass(recency);
-                    return (
-                      <li
-                        key={doc.id}
-                        className="flex items-center justify-between gap-2 py-1.5"
+                  {selectedDoctors.map((doc, idx) => (
+                    <li
+                      key={doc.id}
+                      className="flex items-center justify-between gap-2 py-1.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenDoctor(doc.id)}
+                        className="flex min-w-0 items-baseline gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
                       >
-                        <button
-                          type="button"
-                          onClick={() => onOpenDoctor(doc.id)}
-                          className="flex min-w-0 items-start gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
-                        >
-                          <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
-                            {idx + 1}.
-                          </span>
-                          <div className="min-w-0">
-                            <span className="block truncate">{doc.name}</span>
-                            <span className={`block truncate font-mono text-[11px] tabular-nums ${recencyClass}`}>
-                              {lastVisitLabel}
-                            </span>
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleDoctor(doc.id)}
-                          aria-label={`Remove ${doc.name}`}
-                          className="shrink-0 p-1 text-slate-400 hover:text-rose-600"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    );
-                  })}
+                        <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
+                          {idx + 1}.
+                        </span>
+                        <span className="truncate">{doc.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleDoctor(doc.id)}
+                        aria-label={`Remove ${doc.name}`}
+                        className="shrink-0 p-1 text-slate-400 hover:text-rose-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               )}
             </div>
