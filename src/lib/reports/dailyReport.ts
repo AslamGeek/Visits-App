@@ -187,3 +187,172 @@ export function formatDailyReportCsv(report: DailyReportSummary): string {
 
   return [header.join(','), ...rows].join('\n');
 }
+
+export const REPORT_REP_NAME = 'Aslam K. S.';
+export const REPORT_HQ = 'Proddatur';
+export const DEFAULT_WORK_PLACE = 'Proddatur';
+
+export interface DailyScriptEntry {
+  workPlace: string;
+  doctorsVisited: number;
+  chemistsVisited: number;
+  weekNewConversions: number;
+  todayPob: number;
+}
+
+export interface MonthlyBaseline {
+  doctors: number;
+  chemists: number;
+  conversions: number;
+  pob: number;
+}
+
+export interface DailyScriptTotals {
+  doctorsVisited: number;
+  cumDoctors: number;
+  chemistsVisited: number;
+  cumChemists: number;
+  weekNumber: number;
+  weekLabel: string;
+  weekNewConversions: number;
+  weekCumNewConversions: number;
+  totalNewConversions: number;
+  todayPob: number;
+  cumPob: number;
+}
+
+export const EMPTY_SCRIPT_ENTRY: DailyScriptEntry = {
+  workPlace: DEFAULT_WORK_PLACE,
+  doctorsVisited: 0,
+  chemistsVisited: 0,
+  weekNewConversions: 0,
+  todayPob: 0,
+};
+
+export const EMPTY_MONTHLY_BASELINE: MonthlyBaseline = {
+  doctors: 0,
+  chemists: 0,
+  conversions: 0,
+  pob: 0,
+};
+
+export function formatReportDisplayDate(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-');
+  if (!y || !m || !d) return dateKey;
+  return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+}
+
+export function getMonthKey(dateKey: string): string {
+  return dateKey.slice(0, 7);
+}
+
+export function getMonthWeekNumber(dateKey: string): number {
+  const day = Number(dateKey.split('-')[2]);
+  if (!day || Number.isNaN(day)) return 1;
+  return Math.min(5, Math.ceil(day / 7));
+}
+
+export function formatOrdinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
+
+export function computeDailyScriptTotals(
+  dateKey: string,
+  entriesByDate: Record<string, DailyScriptEntry>,
+  baseline: MonthlyBaseline = EMPTY_MONTHLY_BASELINE
+): DailyScriptTotals {
+  const monthKey = getMonthKey(dateKey);
+  const weekNumber = getMonthWeekNumber(dateKey);
+  const current = entriesByDate[dateKey] ?? EMPTY_SCRIPT_ENTRY;
+
+  let cumDoctors = baseline.doctors;
+  let cumChemists = baseline.chemists;
+  let weekCumNewConversions = 0;
+  let totalNewConversions = baseline.conversions;
+  let cumPob = baseline.pob;
+
+  for (const [key, entry] of Object.entries(entriesByDate)) {
+    if (!key.startsWith(monthKey) || key > dateKey) continue;
+    const docs = Number(entry.doctorsVisited) || 0;
+    const chs = Number(entry.chemistsVisited) || 0;
+    const conv = Number(entry.weekNewConversions) || 0;
+    const pob = Number(entry.todayPob) || 0;
+
+    cumDoctors += docs;
+    cumChemists += chs;
+    totalNewConversions += conv;
+    cumPob += pob;
+    if (getMonthWeekNumber(key) === weekNumber) {
+      weekCumNewConversions += conv;
+    }
+  }
+
+  return {
+    doctorsVisited: Number(current.doctorsVisited) || 0,
+    cumDoctors,
+    chemistsVisited: Number(current.chemistsVisited) || 0,
+    cumChemists,
+    weekNumber,
+    weekLabel: formatOrdinal(weekNumber),
+    weekNewConversions: Number(current.weekNewConversions) || 0,
+    weekCumNewConversions,
+    totalNewConversions,
+    todayPob: Number(current.todayPob) || 0,
+    cumPob,
+  };
+}
+
+export function formatMorningScript(dateKey: string, workPlace: string): string {
+  const displayDate = formatReportDisplayDate(dateKey);
+  const camp = workPlace.trim() || DEFAULT_WORK_PLACE;
+  return [
+    'Good Morning Sir!',
+    "Today's Daily Work Report",
+    `Name : ${REPORT_REP_NAME}`,
+    `Date : ${displayDate}`,
+    `HQ : ${REPORT_HQ}`,
+    `Work Place : ${camp}`,
+  ].join('\n');
+}
+
+export function formatEveningScript(
+  dateKey: string,
+  workPlace: string,
+  totals: DailyScriptTotals
+): string {
+  const displayDate = formatReportDisplayDate(dateKey);
+  const camp = workPlace.trim() || DEFAULT_WORK_PLACE;
+  return [
+    'Good Evening Sir!',
+    "Today's Daily Work Report",
+    '',
+    `Date : ${displayDate}`,
+    `Name : ${REPORT_REP_NAME}`,
+    `HQ : ${REPORT_HQ}`,
+    `Work Place : ${camp}`,
+    `No. of Drs Visited : ${totals.doctorsVisited}`,
+    `Cum Drs. : ${totals.cumDoctors}`,
+    `No. of Chs. : ${totals.chemistsVisited}`,
+    `Cum Chs. : ${totals.cumChemists}`,
+    `${totals.weekLabel} Week New Conversions : ${totals.weekNewConversions}`,
+    `${totals.weekLabel} Week Cum New Conversions : ${totals.weekCumNewConversions}`,
+    `Total New Conversions : ${totals.totalNewConversions}`,
+    `Today's POB : ${totals.todayPob}`,
+    `Cum POB : ${totals.cumPob}`,
+    '',
+    'THANK YOU',
+    'GOOD NIGHT SIR',
+  ].join('\n');
+}
+

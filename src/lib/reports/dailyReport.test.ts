@@ -3,8 +3,12 @@ import test from 'node:test';
 import type { VisitItem } from '../../types/crm';
 import {
   buildDailyReport,
+  computeDailyScriptTotals,
   formatDailyReportCsv,
   formatDailyReportText,
+  formatEveningScript,
+  formatMorningScript,
+  formatReportDisplayDate,
   shiftDateKey,
   toLocalDateKey,
 } from './dailyReport';
@@ -125,3 +129,76 @@ test('formatDailyReportCsv escapes commas, quotes, and formula prefixes', () => 
   const csv = formatDailyReportCsv(report);
   assert.match(csv, /"'=SUM\(A1:A2\), ""quoted"""/);
 });
+
+test('Morning and Evening scripts match exact required format and cumulative totals', () => {
+  assert.equal(formatReportDisplayDate('2026-12-25'), '25/12/2026');
+
+  const morning = formatMorningScript('2026-12-25', 'Proddatur');
+  assert.equal(
+    morning,
+    [
+      'Good Morning Sir!',
+      "Today's Daily Work Report",
+      'Name : Aslam K. S.',
+      'Date : 25/12/2026',
+      'HQ : Proddatur',
+      'Work Place : Proddatur',
+    ].join('\n')
+  );
+
+  const entries = {
+    '2026-12-22': {
+      workPlace: 'Jammalamadugu',
+      doctorsVisited: 10,
+      chemistsVisited: 5,
+      weekNewConversions: 2,
+      todayPob: 1000,
+    },
+    '2026-12-25': {
+      workPlace: 'Proddatur',
+      doctorsVisited: 8,
+      chemistsVisited: 4,
+      weekNewConversions: 1,
+      todayPob: 500,
+    },
+  };
+  const totals = computeDailyScriptTotals('2026-12-25', entries, {
+    doctors: 50,
+    chemists: 20,
+    conversions: 3,
+    pob: 2000,
+  });
+  assert.equal(totals.weekLabel, '4th');
+  assert.equal(totals.cumDoctors, 68);
+  assert.equal(totals.cumChemists, 29);
+  assert.equal(totals.weekCumNewConversions, 3);
+  assert.equal(totals.totalNewConversions, 6);
+  assert.equal(totals.cumPob, 3500);
+
+  const evening = formatEveningScript('2026-12-25', 'Proddatur', totals);
+  assert.equal(
+    evening,
+    [
+      'Good Evening Sir!',
+      "Today's Daily Work Report",
+      '',
+      'Date : 25/12/2026',
+      'Name : Aslam K. S.',
+      'HQ : Proddatur',
+      'Work Place : Proddatur',
+      'No. of Drs Visited : 8',
+      'Cum Drs. : 68',
+      'No. of Chs. : 4',
+      'Cum Chs. : 29',
+      '4th Week New Conversions : 1',
+      '4th Week Cum New Conversions : 3',
+      'Total New Conversions : 6',
+      "Today's POB : 500",
+      'Cum POB : 3500',
+      '',
+      'THANK YOU',
+      'GOOD NIGHT SIR',
+    ].join('\n')
+  );
+});
+
