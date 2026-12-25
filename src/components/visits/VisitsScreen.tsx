@@ -362,11 +362,20 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           {/* Doctor Search & Focus-Preserving Multi-select Dropdown */}
           <div ref={doctorPickerRef} className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2">
-                <span className="text-xs font-medium text-slate-700">Doctors</span>
-                <span className="text-[11px] text-slate-400">Oldest visit first</span>
+              <div className="flex min-w-0 items-baseline gap-2">
+                <span className="shrink-0 text-xs font-medium text-slate-700">Doctors</span>
+                {(doctorDropdownOpen || selectedDoctors.length > 0) && (
+                  <span
+                    aria-live="polite"
+                    className={`truncate font-mono text-[11px] font-medium tabular-nums ${
+                      selectedDoctors.length > 0 ? 'text-blue-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {selectedDoctors.length} {selectedDoctors.length === 1 ? 'Dr' : 'Drs'} · {uniquePharmacies.length} Ph
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-3">
                 {doctorDropdownOpen && unselectedFilteredCount > 0 && (
                   <button
                     type="button"
