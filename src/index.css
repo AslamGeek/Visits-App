@@ -360,14 +360,12 @@ html.dark {
   }
 
   /* Focus & peer states */
-  html.dark .border-blue-600,
   html.dark .focus\:border-blue-600:focus {
     border-color: #3b82f6;
   }
   html.dark .focus\:border-rose-600:focus {
     border-color: #f43f5e;
   }
-  html.dark .ring-blue-600\/15,
   html.dark .focus\:ring-blue-600\/15:focus {
     --tw-ring-color: rgba(59, 130, 246, 0.28);
   }

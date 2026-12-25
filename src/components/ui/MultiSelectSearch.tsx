@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, Plus, Search, X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 
 export interface SelectOption {
   id: string;
@@ -77,6 +77,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
       const target = e.target as Node | null;
       if (containerRef.current && target && !containerRef.current.contains(target)) {
         setOpen(false);
+        setQuery('');
       }
     };
 
@@ -85,6 +86,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
       const target = e.target as Node | null;
       if (containerRef.current && target && !containerRef.current.contains(target)) {
         setOpen(false);
+        setQuery('');
       }
     };
 
@@ -92,6 +94,8 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
       if (e.key === 'Escape') {
         e.stopPropagation();
         setOpen(false);
+        setQuery('');
+        inputRef.current?.blur();
       }
     };
 
@@ -119,6 +123,11 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
     [options, selectedSet]
   );
 
+  const selectedSummary = useMemo(
+    () => selectedOptions.map((o) => o.label).join(', '),
+    [selectedOptions]
+  );
+
   const trimmedQuery = query.trim();
   const hasExactMatch = useMemo(() => {
     const q = trimmedQuery.toLowerCase();
@@ -127,27 +136,33 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   }, [options, trimmedQuery]);
   const showQuickCreatePrompt = Boolean(onQuickCreate && trimmedQuery && !hasExactMatch);
 
-  const floated = forceFloat || focused || query.length > 0 || selectedOptions.length > 0;
+  const floated =
+    forceFloat || focused || open || query.length > 0 || selectedOptions.length > 0;
 
   const filtered = useMemo(() => {
     const q = trimmedQuery.toLowerCase();
-    if (!q) return options.slice(0, 60);
+    if (!q) {
+      const selected = options.filter((o) => selectedSet.has(o.id));
+      const unselected = options.filter((o) => !selectedSet.has(o.id));
+      return [...selected, ...unselected].slice(0, 60);
+    }
     return options.filter(
       (o) =>
         o.label.toLowerCase().includes(q) ||
         (o.sublabel?.toLowerCase().includes(q) ?? false)
     );
-  }, [options, trimmedQuery]);
+  }, [options, trimmedQuery, selectedSet]);
 
-  const toggle = (id: string, clearQuery = false) => {
+  const toggle = (id: string) => {
     if (single) {
       if (selectedSet.has(id)) {
         onChange([]);
       } else {
         onChange([id]);
         setOpen(false);
+        setQuery('');
+        inputRef.current?.blur();
       }
-      if (clearQuery) setQuery('');
       return;
     }
     if (selectedSet.has(id)) {
@@ -155,15 +170,43 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
     } else {
       onChange([...selectedIds, id]);
     }
-    if (clearQuery) setQuery('');
+    setQuery('');
   };
 
   const handleQuickCreate = () => {
     if (!onQuickCreate || !trimmedQuery) return;
+    const nextName = trimmedQuery;
     setQuery('');
     setOpen(false);
-    onQuickCreate(trimmedQuery);
+    inputRef.current?.blur();
+    onQuickCreate(nextName);
   };
+
+  const showClearButton = Boolean(
+    query.length > 0 || (single && selectedOptions.length > 0)
+  );
+
+  const handleClear = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (query.length > 0) {
+      setQuery('');
+      inputRef.current?.focus();
+      return;
+    }
+    if (single && selectedOptions.length > 0) {
+      onChange([]);
+      setQuery('');
+      inputRef.current?.focus();
+      setOpen(true);
+    }
+  };
+
+  const inputValue = open ? query : selectedSummary;
+  const inputPlaceholder = open
+    ? selectedSummary || (floatingLabel ? ' ' : placeholder)
+    : floatingLabel
+      ? ' '
+      : placeholder;
 
   return (
     <div ref={containerRef} className="space-y-1.5">
@@ -174,96 +217,55 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
       )}
 
       <div className="relative">
-        <div
-          onClick={() => {
-            inputRef.current?.focus();
-            setOpen(true);
-          }}
-          className={`relative flex w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border bg-white pl-9 py-1.5 transition-colors ${
-            floatingLabel ? 'min-h-[44px]' : 'min-h-[40px]'
-          } ${open ? 'pr-9' : 'pr-3'} ${
-            focused
-              ? 'border-blue-600 ring-2 ring-blue-600/15'
-              : 'border-slate-200'
-          }`}
-        >
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
-          {selectedOptions.map((opt) => (
-            <span
-              key={opt.id}
-              className="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-900"
-            >
-              <span className="min-w-0 truncate">{opt.label}</span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggle(opt.id);
-                }}
-                aria-label={`Remove ${opt.label}`}
-                className="shrink-0 rounded-sm p-0.5 text-blue-700 hover:bg-blue-100 hover:text-blue-900"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
-
+        <div className="relative">
           <input
             ref={inputRef}
             id={inputId}
             type="text"
             data-multiselect-input="true"
-            value={query}
+            autoComplete="off"
+            value={inputValue}
+            title={!open && selectedSummary ? selectedSummary : undefined}
             onFocus={() => {
               setFocused(true);
               setOpen(true);
             }}
-            onBlur={() => setFocused(false)}
+            onClick={() => {
+              setOpen(true);
+            }}
+            onBlur={() => {
+              setFocused(false);
+            }}
             onChange={(e) => {
               setQuery(e.target.value);
               setOpen(true);
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Backspace' && !query && selectedOptions.length > 0) {
-                toggle(selectedOptions[selectedOptions.length - 1].id);
-              }
-            }}
-            placeholder={
-              selectedOptions.length > 0
-                ? ''
-                : floatingLabel
-                  ? ''
-                  : placeholder
-            }
-            className={`min-w-[60px] flex-1 bg-transparent py-0.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none ${
-              selectedOptions.length === 0 ? 'w-full' : ''
-            }`}
+            placeholder={inputPlaceholder}
+            className={`w-full truncate rounded-lg border border-slate-200 bg-white pl-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 ${
+              floatingLabel ? 'h-11' : 'h-10'
+            } ${showClearButton ? 'pr-9' : 'pr-3'}`}
           />
 
           {floatingLabel && label && (
             <label
               htmlFor={inputId}
-              className={`pointer-events-none absolute z-10 max-w-[calc(100%-48px)] truncate leading-none transition-all duration-150 ease-out ${
+              className={`pointer-events-none absolute z-10 max-w-[calc(100%-24px)] truncate leading-none transition-all duration-150 ease-out ${
                 floated
                   ? `left-2.5 top-0 -translate-y-1/2 bg-white px-1 text-[11px] font-medium ${
                       focused ? 'text-blue-700' : 'text-slate-600'
                     }`
-                  : 'left-9 top-1/2 -translate-y-1/2 bg-transparent px-0 text-sm font-normal text-slate-500'
+                  : 'left-3 top-1/2 -translate-y-1/2 bg-transparent px-0 text-sm font-normal text-slate-500'
               }`}
             >
               {label}
             </label>
           )}
 
-          {open && (
+          {showClearButton && (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpen(false);
-              }}
-              aria-label="Close options"
+              onClick={handleClear}
+              aria-label={query.length > 0 ? 'Clear search' : `Clear ${label}`}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
             >
               <X className="h-3.5 w-3.5" />
@@ -295,7 +297,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => toggle(opt.id, true)}
+                      onClick={() => toggle(opt.id)}
                       className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
                         active ? 'bg-blue-50 text-blue-900' : 'text-slate-700 hover:bg-slate-50'
                       }`}
