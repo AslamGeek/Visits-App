@@ -602,29 +602,25 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           </div>
 
           {/* Holiday / Sunday Toggle */}
-          <button
-            type="button"
-            onClick={handleToggleOffDay}
-            aria-pressed={isOffDay}
-            className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border px-3.5 py-2 text-left text-sm font-medium transition-colors ${
-              isOffDay
-                ? 'border-amber-300 bg-amber-50 text-amber-900'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <CalendarOff className={`h-4 w-4 shrink-0 ${isOffDay ? 'text-amber-700' : 'text-slate-400'}`} />
-              <span className="truncate">
-                {isOffDay ? `${offDayLabel} · Off day` : 'Holiday / Sunday'}
-              </span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1.5">
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={handleToggleOffDay}
+              aria-pressed={isOffDay}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                isOffDay
+                  ? 'border-amber-300 bg-amber-50 text-amber-900'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <CalendarOff className={`h-3.5 w-3.5 shrink-0 ${isOffDay ? 'text-amber-700' : 'text-slate-400'}`} />
+              <span>{isOffDay ? offDayLabel : 'Holiday / Sunday'}</span>
               {isCurrentDateSavedOffDay && (
-                <span className="text-[11px] font-medium text-emerald-700">Saved</span>
+                <span className="text-[10.5px] font-medium text-emerald-700">· Saved</span>
               )}
-              {isOffDay && <Check className="h-4 w-4 text-amber-700" />}
-            </span>
-          </button>
+              {isOffDay && <Check className="h-3.5 w-3.5 shrink-0 text-amber-700" />}
+            </button>
+          </div>
 
           {isOffDay ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
