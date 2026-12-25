@@ -15,6 +15,7 @@ import { useToast } from '../ui/Toast';
 import {
   autoSuggestMapping,
   buildImportPlan,
+  isSpecialtyLikelyDoctorName,
   parseStatusBoolean,
   splitMultiValue,
   TARGET_FIELDS,
@@ -221,6 +222,35 @@ export const ImportScreen: React.FC = () => {
     return (campsQuery.data ?? []).map((c) => ({ id: c.id, name: c.name, city: c.city }));
   }, [target, doctorsSlimQuery.data, pharmaciesQuery.data, hospitalsQuery.data, productsQuery.data, campsQuery.data]);
 
+  const sampleValuesByHeader = useMemo(() => {
+    const samples: Record<string, string> = {};
+    for (const h of headers) {
+      for (const r of rows) {
+        const val = (r[h] ?? '').trim();
+        if (val) {
+          samples[h] = val;
+          break;
+        }
+      }
+    }
+    return samples;
+  }, [headers, rows]);
+
+  const duplicateHeaderFields = useMemo(() => {
+    const byHeader = new Map<string, string[]>();
+    for (const field of TARGET_FIELDS[target]) {
+      const h = mapping[field.key];
+      if (!h) continue;
+      byHeader.set(h, [...(byHeader.get(h) ?? []), field.label]);
+    }
+    return Array.from(byHeader.entries()).filter(([, labels]) => labels.length > 1);
+  }, [mapping, target]);
+
+  const duplicateHeaderSet = useMemo(
+    () => new Set(duplicateHeaderFields.map(([h]) => h)),
+    [duplicateHeaderFields]
+  );
+
   const plan = useMemo(() => {
     if (rows.length === 0) return null;
     return buildImportPlan(rows, mapping, target, existingRecords, duplicateStrategy, {
@@ -357,9 +387,14 @@ export const ImportScreen: React.FC = () => {
             }
             const campIds = Array.from(campIdSet);
 
+            const safeSpecialty =
+              m.specialty && !isSpecialtyLikelyDoctorName(m.specialty, m.name)
+                ? m.specialty
+                : null;
+
             const payload = {
               name: m.name,
-              specialty: m.specialty || null,
+              specialty: safeSpecialty,
               qualification: m.qualification || null,
               registration_number: m.registration_number || null,
               phone: m.phone || null,
@@ -700,28 +735,57 @@ export const ImportScreen: React.FC = () => {
             </p>
           )}
 
+          {duplicateHeaderFields.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+              <p className="flex items-center gap-1.5 font-semibold">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                Same spreadsheet column mapped to multiple fields
+              </p>
+              <ul className="mt-1 space-y-0.5 pl-5 list-disc">
+                {duplicateHeaderFields.map(([header, labels]) => (
+                  <li key={header}>
+                    <span className="font-mono font-medium">{header}</span> is mapped to {labels.join(' and ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {TARGET_FIELDS[target].map((field) => (
-              <div key={field.key} className="space-y-1">
-                <label className="text-xs font-medium text-slate-700">
-                  {field.label}
-                  {field.required && <span className="ml-0.5 text-rose-700">*</span>}
-                </label>
-                <select
-                  value={mapping[field.key] ?? ''}
-                  onChange={(e) => setMapping((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
-                >
-                  <option value="">— Skip field —</option>
-                  {headers.map((h) => (
-                    <option key={h} value={h}>{h}</option>
-                  ))}
-                </select>
-                {field.isMultiRelation && (
-                  <p className="text-[11px] text-slate-400">Separate multiple values with ; , or |</p>
-                )}
-              </div>
-            ))}
+            {TARGET_FIELDS[target].map((field) => {
+              const selectedHeader = mapping[field.key] ?? '';
+              const isDup = Boolean(selectedHeader && duplicateHeaderSet.has(selectedHeader));
+              const sampleVal = selectedHeader ? sampleValuesByHeader[selectedHeader] : undefined;
+              return (
+                <div key={field.key} className="space-y-1">
+                  <label className="text-xs font-medium text-slate-700">
+                    {field.label}
+                    {field.required && <span className="ml-0.5 text-rose-700">*</span>}
+                  </label>
+                  <select
+                    value={selectedHeader}
+                    onChange={(e) => setMapping((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    className={`h-10 w-full rounded-lg border bg-white px-3 text-sm text-slate-800 focus:border-blue-600 focus:outline-none ${
+                      isDup ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200'
+                    }`}
+                  >
+                    <option value="">— Skip field —</option>
+                    {headers.map((h) => (
+                      <option key={h} value={h}>{h}</option>
+                    ))}
+                  </select>
+                  {selectedHeader && (
+                    <p className={`truncate text-[11px] ${isDup ? 'text-amber-700' : 'text-slate-500'}`}>
+                      {isDup ? 'Duplicate column · ' : ''}
+                      {sampleVal ? `Sample: ${sampleVal}` : 'Empty in all rows'}
+                    </p>
+                  )}
+                  {field.isMultiRelation && (
+                    <p className="text-[11px] text-slate-400">Separate multiple values with ; , or |</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -794,6 +858,7 @@ export const ImportScreen: React.FC = () => {
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-2 pr-3 font-medium">Row</th>
                   <th className="py-2 pr-3 font-medium">Name</th>
+                  {target === 'doctors' && <th className="py-2 pr-3 font-medium">Specialty</th>}
                   <th className="py-2 pr-3 font-medium">Action</th>
                   <th className="py-2 font-medium">Details / Relationships</th>
                 </tr>
@@ -801,10 +866,16 @@ export const ImportScreen: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {plan.rows.slice(0, 60).map((row) => {
                   const chosen = row.action === 'flagged' ? flaggedOverrides[row.rowIndex] : undefined;
+                  const hasWarning = Boolean(row.warnings && row.warnings.length > 0);
                   return (
                     <tr key={row.rowIndex}>
                       <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-500">{row.rowIndex}</td>
                       <td className="py-2.5 pr-3 font-medium text-slate-900">{row.mapped.name || '—'}</td>
+                      {target === 'doctors' && (
+                        <td className={`py-2.5 pr-3 ${hasWarning ? 'font-medium text-amber-700' : 'text-slate-600'}`}>
+                          {row.mapped.specialty || '—'}
+                        </td>
+                      )}
                       <td className="py-2.5 pr-3">
                         <span className={`font-medium capitalize ${actionColor(chosen ?? row.action)}`}>
                           {chosen ?? row.action}
@@ -812,9 +883,16 @@ export const ImportScreen: React.FC = () => {
                       </td>
                       <td className="py-2.5 text-slate-600">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span>
-                            {row.reason || (row.unresolvedRelations?.length ? row.unresolvedRelations.join(' · ') : 'Ready to import')}
-                          </span>
+                          <div className="space-y-0.5">
+                            <span>
+                              {row.reason || (row.unresolvedRelations?.length ? row.unresolvedRelations.join(' · ') : 'Ready to import')}
+                            </span>
+                            {hasWarning && (
+                              <p className="text-[11px] font-medium text-amber-700">
+                                {row.warnings!.join(' · ')}
+                              </p>
+                            )}
+                          </div>
                           {row.action === 'flagged' && (
                             <div className="flex items-center gap-1.5">
                               <button

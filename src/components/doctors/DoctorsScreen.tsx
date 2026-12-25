@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   Building2,
   ChevronDown,
   ChevronRight,
@@ -13,8 +14,11 @@ import {
 } from 'lucide-react';
 import type { DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../ui/Toast';
 import { parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctors/doctorFilter';
+import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
+import { normalizeText, stripDoctorTitle } from '../../lib/utils/format';
 import { DoctorFiltersSheet } from './DoctorFiltersSheet';
 import { DoctorFormModal } from './DoctorFormModal';
 import { DoctorDetailView } from './DoctorDetailView';
@@ -45,6 +49,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   onSelectDoctorId,
 }) => {
   const { repository, activeOrg } = useAuth();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
 
   const [filters, setFilters] = useState<DoctorFilters>(DEFAULT_FILTERS);
@@ -53,6 +58,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [addEditOpen, setAddEditOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState(false);
+  const [cleaningSpecialties, setCleaningSpecialties] = useState(false);
 
   const orgId = activeOrg?.id ?? '';
 
@@ -108,6 +114,17 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   });
 
   const allDoctors = directoryQuery.data?.items ?? [];
+
+  const doctorsWithNameAsSpecialty = useMemo(() => {
+    const knownNames = new Set(
+      allDoctors
+        .map((d) => normalizeText(stripDoctorTitle(d.name)))
+        .filter((k) => k.length >= 3)
+    );
+    return allDoctors.filter(
+      (d) => !d.archived_at && isSpecialtyLikelyDoctorName(d.specialty, d.name, knownNames)
+    );
+  }, [allDoctors]);
 
   const result = useMemo(
     () => (directoryQuery.data ? filterAndSortDoctors(allDoctors, effectiveFilters) : undefined),
@@ -170,6 +187,48 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const clearFilters = () => {
     setSearchInput('');
     setFilters(DEFAULT_FILTERS);
+  };
+
+  const handleClearInvalidSpecialties = async () => {
+    if (!orgId || doctorsWithNameAsSpecialty.length === 0) return;
+    setCleaningSpecialties(true);
+    let cleaned = 0;
+    try {
+      for (const d of doctorsWithNameAsSpecialty) {
+        await repository.updateDoctor(orgId, d.id, {
+          name: d.name,
+          specialty: null,
+          qualification: d.qualification,
+          registration_number: d.registration_number,
+          phone: d.phone,
+          alternate_phone: d.alternate_phone,
+          email: d.email,
+          clinic_name: d.clinic_name,
+          primary_hospital_id: d.primary_hospital_id,
+          address: d.address,
+          area: d.area,
+          city: d.city,
+          district: d.district,
+          state: d.state,
+          pin_code: d.pin_code,
+          notes: d.notes,
+          is_active: d.is_active,
+        });
+        cleaned += 1;
+      }
+      setFilters((f) => ({ ...f, specialties: [] }));
+      invalidateAll();
+      showToast('Cleared invalid specialties', {
+        description: `Updated ${cleaned} doctor${cleaned === 1 ? '' : 's'}. Re-import your sheet with the Specialty column mapped to refill them.`,
+      });
+    } catch (err) {
+      showToast('Could not clear all specialties', {
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setCleaningSpecialties(false);
+    }
   };
 
   // Detail screen view
@@ -365,6 +424,27 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             className="font-medium text-blue-700 hover:text-blue-800"
           >
             Clear filters
+          </button>
+        </div>
+      )}
+
+      {/* One-click fix for specialties that contain doctor names */}
+      {doctorsWithNameAsSpecialty.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <p>
+              <strong className="font-semibold tabular-nums">{doctorsWithNameAsSpecialty.length}</strong> doctor{doctorsWithNameAsSpecialty.length === 1 ? ' has' : 's have'} a doctor name saved as their specialty.
+              Clear them now, then re-import with the right Specialty column if needed.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={cleaningSpecialties}
+            onClick={() => void handleClearInvalidSpecialties()}
+            className="min-h-[36px] shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
+          >
+            {cleaningSpecialties ? 'Clearing...' : 'Clear invalid specialties'}
           </button>
         </div>
       )}

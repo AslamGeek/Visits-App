@@ -102,6 +102,27 @@ export function splitMultiValue(raw: string | null | undefined): string[] {
   );
 }
 
+export function isSpecialtyLikelyDoctorName(
+  specialty: string | null | undefined,
+  doctorName?: string | null,
+  knownDoctorNameKeys?: Set<string>
+): boolean {
+  const raw = (specialty ?? '').trim();
+  if (!raw) return false;
+  if (/^dr\.?\s+\S/i.test(raw)) return true;
+
+  const specKey = normalizeText(stripDoctorTitle(raw));
+  if (specKey.length < 3) return false;
+
+  if (doctorName) {
+    const docKey = normalizeText(stripDoctorTitle(doctorName));
+    if (docKey.length >= 3 && specKey === docKey) return true;
+  }
+  if (knownDoctorNameKeys && knownDoctorNameKeys.has(specKey)) return true;
+
+  return false;
+}
+
 export function autoSuggestMapping(
   headers: string[],
   target: ImportTargetEntity
@@ -115,6 +136,7 @@ export function autoSuggestMapping(
     const exact = headers.find((h) => {
       if (usedHeaders.has(h)) return false;
       const nh = normalizeText(h);
+      if (!nh) return false;
       return nh === normalizeText(field.key) || field.aliases.some((a) => normalizeText(a) === nh);
     });
     if (exact) {
@@ -123,15 +145,22 @@ export function autoSuggestMapping(
     }
   }
 
-  // Second pass: substring match for unmapped fields
+  // Second pass: substring match for unmapped fields (require >= 4 chars on both sides for reverse match)
   for (const field of fields) {
     if (mapping[field.key]) continue;
     const partial = headers.find((h) => {
       if (usedHeaders.has(h)) return false;
       const nh = normalizeText(h);
+      if (nh.length < 3) return false;
+      // Never auto-map a doctor/name column onto specialty
+      if (field.key === 'specialty' && !/\b(special|dept|department)\w*/.test(nh)) {
+        return false;
+      }
       return field.aliases.some((a) => {
         const na = normalizeText(a);
-        return na.length >= 4 && (nh.includes(na) || na.includes(nh));
+        if (na.length < 4) return false;
+        if (nh.includes(na)) return true;
+        return nh.length >= 4 && na.includes(nh);
       });
     });
     if (partial) {
@@ -164,6 +193,7 @@ export interface PlannedImportRow {
   matchedName?: string;
   reason?: string;
   unresolvedRelations?: string[];
+  warnings?: string[];
 }
 
 export interface ImportPlanSummary {
@@ -346,6 +376,12 @@ export function buildImportPlan(
       }
     }
 
+    // Check if specialty appears to contain a doctor's name
+    const warnings: string[] = [];
+    if (target === 'doctors' && isSpecialtyLikelyDoctorName(mapped.specialty, mapped.name)) {
+      warnings.push(`Specialty "${mapped.specialty}" looks like a doctor name (will be cleared)`);
+    }
+
     if (ambiguousReason) {
       planned.push({
         rowIndex: idx + 2,
@@ -354,6 +390,7 @@ export function buildImportPlan(
         action: 'flagged',
         reason: ambiguousReason,
         unresolvedRelations,
+        warnings: warnings.length > 0 ? warnings : undefined,
       });
       return;
     }
@@ -368,6 +405,7 @@ export function buildImportPlan(
         matchedName: matched.name,
         reason: duplicateStrategy === 'update' ? `Matches "${matched.name}" (will update)` : `Matches "${matched.name}" (will skip)`,
         unresolvedRelations,
+        warnings: warnings.length > 0 ? warnings : undefined,
       });
       return;
     }
@@ -378,6 +416,7 @@ export function buildImportPlan(
       mapped,
       action: 'create',
       unresolvedRelations,
+      warnings: warnings.length > 0 ? warnings : undefined,
     });
   });
 

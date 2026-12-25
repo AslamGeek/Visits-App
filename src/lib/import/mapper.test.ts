@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   autoSuggestMapping,
   buildImportPlan,
+  isSpecialtyLikelyDoctorName,
   parseStatusBoolean,
   splitMultiValue,
 } from './mapper';
@@ -203,3 +204,21 @@ test('format helpers produce safe URLs and clean initials', () => {
   const mapUrl = formatMapHref({ clinic_name: 'HeartBeat Clinic', city: 'Bengaluru' });
   assert.ok(mapUrl?.startsWith('https://www.google.com/maps/search/'));
 });
+
+test('autoSuggestMapping does not map short or doctor-name headers to specialty', () => {
+  const headers = ['Doctor Name', 'Sp', 'S', 'D', 'Dr', 'Doctor Alias'];
+  const mapping = autoSuggestMapping(headers, 'doctors');
+  assert.equal(mapping.name, 'Doctor Name');
+  assert.equal(mapping.specialty, undefined);
+});
+
+test('isSpecialtyLikelyDoctorName detects own name, known names, and Dr. prefix', () => {
+  const known = new Set(['arvind subramanian', 'ravi kumar']);
+  assert.equal(isSpecialtyLikelyDoctorName('Dr. Arvind Subramanian', 'Dr. Arvind Subramanian', known), true);
+  assert.equal(isSpecialtyLikelyDoctorName('Ravi Kumar', 'Dr. Someone Else', known), true);
+  assert.equal(isSpecialtyLikelyDoctorName('Dr. New Person', 'Dr. Other', known), true);
+  assert.equal(isSpecialtyLikelyDoctorName('Cardiology', 'Dr. Arvind Subramanian', known), false);
+  assert.equal(isSpecialtyLikelyDoctorName('Dermatology', 'Dr. Arvind Subramanian', known), false);
+  assert.equal(isSpecialtyLikelyDoctorName(null, 'Dr. Arvind Subramanian', known), false);
+});
+
