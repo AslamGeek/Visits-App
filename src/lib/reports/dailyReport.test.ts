@@ -4,17 +4,20 @@ import type { VisitItem } from '../../types/crm';
 import {
   buildCampCycleStatus,
   buildDailyReport,
+  buildDoctorVisitRecencyMap,
   computeDailyScriptTotals,
   diffDateKeys,
   formatDailyReportCsv,
   formatDailyReportText,
   formatEveningScript,
+  formatLastVisitLabel,
   formatMorningScript,
   formatReportDisplayDate,
   isSundayDateKey,
   listMonthRecords,
   shiftDateKey,
   shiftMonthKey,
+  sortDoctorsByOldestVisit,
   toLocalDateKey,
 } from './dailyReport';
 
@@ -322,3 +325,34 @@ test('Sundays are detected and excluded from totals, camp cycle tracking, and hi
   assert.equal(records.length, 1);
   assert.equal(records[0].dateKey, '2026-12-26');
 });
+
+test('DCR doctors sort by oldest tracked visit first and format days-ago labels', () => {
+  const doctors = [
+    { id: 'd-alpha', name: 'Dr. Alpha', last_visit_at: null },
+    { id: 'd-today', name: 'Dr. Beta', last_visit_at: makeIso(2026, 12, 25, 9, 0) },
+    { id: 'd-oldest', name: 'Dr. Zebra', last_visit_at: makeIso(2026, 12, 10, 10, 0) },
+    { id: 'd-mid', name: 'Dr. Kiran', last_visit_at: makeIso(2026, 12, 24, 15, 0) },
+    { id: 'd-never2', name: 'Dr. Aanya', last_visit_at: null },
+  ];
+
+  // Visits array includes a newer visit for Dr. Zebra overriding older last_visit_at?
+  // Let's test merging: Dr. Zebra gets updated to 12 days ago (2026-12-13), still oldest!
+  const visits = [
+    { doctor_id: 'd-oldest', visited_at: makeIso(2026, 12, 13, 11, 0) },
+    { doctor_id: 'd-mid', visited_at: makeIso(2026, 12, 20, 9, 0) }, // older than doc.last_visit_at (2026-12-24), ignored
+  ];
+
+  const recency = buildDoctorVisitRecencyMap(doctors, visits, '2026-12-25');
+  const sorted = sortDoctorsByOldestVisit(doctors, recency);
+
+  assert.deepEqual(
+    sorted.map((d) => d.id),
+    ['d-oldest', 'd-mid', 'd-today', 'd-never2', 'd-alpha']
+  );
+
+  assert.equal(formatLastVisitLabel(recency.get('d-oldest')), '12 days ago · 13/12/2026');
+  assert.equal(formatLastVisitLabel(recency.get('d-mid')), '1 day ago · 24/12/2026');
+  assert.equal(formatLastVisitLabel(recency.get('d-today')), 'Visited today · 25/12/2026');
+  assert.equal(formatLastVisitLabel(recency.get('d-alpha')), 'Not visited yet');
+});
+

@@ -491,4 +491,99 @@ export function listMonthRecords(
     }));
 }
 
+export interface DoctorVisitRecency {
+  lastVisitedAt: string | null;
+  lastDateKey: string | null;
+  lastVisitedMs: number | null;
+  daysAgo: number | null;
+}
 
+export function buildDoctorVisitRecencyMap(
+  doctors: readonly { id: string; last_visit_at?: string | null }[],
+  visits: readonly { doctor_id: string; visited_at: string }[],
+  referenceDateKey: string
+): Map<string, DoctorVisitRecency> {
+  const latestByDoctor = new Map<string, { iso: string; ms: number; dateKey: string }>();
+
+  const record = (doctorId: string, iso: string | null | undefined) => {
+    if (!doctorId || !iso) return;
+    const ms = new Date(iso).getTime();
+    if (Number.isNaN(ms)) return;
+    const dateKey = toLocalDateKey(iso);
+    if (!dateKey) return;
+    const prev = latestByDoctor.get(doctorId);
+    if (!prev || ms > prev.ms) {
+      latestByDoctor.set(doctorId, { iso, ms, dateKey });
+    }
+  };
+
+  for (const doc of doctors) {
+    record(doc.id, doc.last_visit_at);
+  }
+  for (const visit of visits) {
+    record(visit.doctor_id, visit.visited_at);
+  }
+
+  const result = new Map<string, DoctorVisitRecency>();
+  for (const doc of doctors) {
+    const latest = latestByDoctor.get(doc.id);
+    if (!latest) {
+      result.set(doc.id, {
+        lastVisitedAt: null,
+        lastDateKey: null,
+        lastVisitedMs: null,
+        daysAgo: null,
+      });
+    } else {
+      result.set(doc.id, {
+        lastVisitedAt: latest.iso,
+        lastDateKey: latest.dateKey,
+        lastVisitedMs: latest.ms,
+        daysAgo: diffDateKeys(referenceDateKey, latest.dateKey),
+      });
+    }
+  }
+  return result;
+}
+
+export function sortDoctorsByOldestVisit<T extends { id: string; name: string }>(
+  doctors: readonly T[],
+  recencyByDoctorId: ReadonlyMap<string, DoctorVisitRecency>
+): T[] {
+  return [...doctors].sort((a, b) => {
+    const recA = recencyByDoctorId.get(a.id);
+    const recB = recencyByDoctorId.get(b.id);
+    const daysA = recA?.daysAgo ?? null;
+    const daysB = recB?.daysAgo ?? null;
+
+    // Surface doctors with a tracked visit first, ordered from oldest visit (most days ago) to newest.
+    // Doctors with no recorded visit follow alphabetically.
+    const hasA = daysA !== null;
+    const hasB = daysB !== null;
+    if (hasA !== hasB) return hasA ? -1 : 1;
+    if (hasA && hasB) {
+      if (daysA !== daysB) return daysB - daysA;
+      const msA = recA?.lastVisitedMs ?? 0;
+      const msB = recB?.lastVisitedMs ?? 0;
+      if (msA !== msB) return msA - msB;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export function formatLastVisitLabel(recency?: DoctorVisitRecency): string {
+  if (!recency || recency.daysAgo === null || !recency.lastDateKey) {
+    return 'Not visited yet';
+  }
+  const dateLabel = formatReportDisplayDate(recency.lastDateKey);
+  if (recency.daysAgo < 0) {
+    return `Scheduled · ${dateLabel}`;
+  }
+  if (recency.daysAgo === 0) {
+    return `Visited today · ${dateLabel}`;
+  }
+  if (recency.daysAgo === 1) {
+    return `1 day ago · ${dateLabel}`;
+  }
+  return `${recency.daysAgo} days ago · ${dateLabel}`;
+}

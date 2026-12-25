@@ -7,10 +7,15 @@ import { useToast } from '../ui/Toast';
 import { FloatingSelect } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import {
+  buildDoctorVisitRecencyMap,
+  CAMP_CYCLE_DAYS,
   DEFAULT_WORK_PLACE,
+  formatLastVisitLabel,
   formatReportDisplayDate,
   shiftDateKey,
+  sortDoctorsByOldestVisit,
   toLocalDateKey,
+  type DoctorVisitRecency,
 } from '../../lib/reports/dailyReport';
 
 const DIRECTORY_FILTERS: DoctorFilters = {
@@ -51,6 +56,15 @@ function buildBundleVisitedAt(dateKey: string): string {
   const [y, m, d] = dateKey.split('-').map(Number);
   if (!y || !m || !d) return now.toISOString();
   return new Date(y, m - 1, d, 10, 0, 0).toISOString();
+}
+
+function getRecencyTextClass(recency?: DoctorVisitRecency): string {
+  if (!recency || recency.daysAgo === null) return 'text-slate-400';
+  if (recency.daysAgo < 0) return 'text-blue-700';
+  if (recency.daysAgo === 0) return 'text-emerald-700';
+  if (recency.daysAgo > CAMP_CYCLE_DAYS) return 'text-rose-600';
+  if (recency.daysAgo >= CAMP_CYCLE_DAYS - 3) return 'text-amber-700';
+  return 'text-slate-600';
 }
 
 export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
@@ -165,6 +179,11 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     return set;
   }, [allVisitsQuery.data, bundleDate, bundleCamp]);
 
+  const doctorRecencyMap = useMemo(
+    () => buildDoctorVisitRecencyMap(allDoctors, allVisitsQuery.data ?? [], todayKey),
+    [allDoctors, allVisitsQuery.data, todayKey]
+  );
+
   const filteredDoctors = useMemo(() => {
     const docs = allDoctors.filter((d) => d.is_active !== false);
     const q = doctorSearch.trim().toLowerCase();
@@ -186,8 +205,8 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
         })
       : docs;
 
-    return [...matched].sort((a, b) => a.name.localeCompare(b.name));
-  }, [allDoctors, doctorSearch]);
+    return sortDoctorsByOldestVisit(matched, doctorRecencyMap);
+  }, [allDoctors, doctorSearch, doctorRecencyMap]);
 
   const toggleDoctor = (doctorId: string) => {
     setSelectedDoctorIds((prev) =>
@@ -343,7 +362,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           {/* Doctor Search & Focus-Preserving Multi-select Dropdown */}
           <div ref={doctorPickerRef} className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-slate-700">Doctors</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs font-medium text-slate-700">Doctors</span>
+                <span className="text-[11px] text-slate-400">Oldest visit first</span>
+              </div>
               <div className="flex items-center gap-3">
                 {doctorDropdownOpen && unselectedFilteredCount > 0 && (
                   <button
@@ -437,6 +459,9 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                       const specialty = doc.specialty?.trim() || '';
                       const pharmList = (doc.linked_pharmacy_names ?? []).filter(Boolean);
                       const subtitle = [specialty, pharmList.join(', ')].filter(Boolean).join(' · ');
+                      const recency = doctorRecencyMap.get(doc.id);
+                      const lastVisitLabel = formatLastVisitLabel(recency);
+                      const recencyClass = getRecencyTextClass(recency);
                       return (
                         <button
                           key={doc.id}
@@ -469,6 +494,9 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                               )}
                             </div>
                             {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
+                            <p className={`mt-0.5 truncate font-mono text-[11px] font-medium tabular-nums ${recencyClass}`}>
+                              {lastVisitLabel}
+                            </p>
                           </div>
                         </button>
                       );
@@ -491,31 +519,41 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 <p className="text-xs text-slate-400">No doctors selected yet.</p>
               ) : (
                 <ul className="divide-y divide-slate-100">
-                  {selectedDoctors.map((doc, idx) => (
-                    <li
-                      key={doc.id}
-                      className="flex items-center justify-between gap-2 py-1.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenDoctor(doc.id)}
-                        className="flex min-w-0 items-baseline gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
+                  {selectedDoctors.map((doc, idx) => {
+                    const recency = doctorRecencyMap.get(doc.id);
+                    const lastVisitLabel = formatLastVisitLabel(recency);
+                    const recencyClass = getRecencyTextClass(recency);
+                    return (
+                      <li
+                        key={doc.id}
+                        className="flex items-center justify-between gap-2 py-1.5"
                       >
-                        <span className="w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
-                          {idx + 1}.
-                        </span>
-                        <span className="truncate">{doc.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleDoctor(doc.id)}
-                        aria-label={`Remove ${doc.name}`}
-                        className="shrink-0 p-1 text-slate-400 hover:text-rose-600"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
+                        <button
+                          type="button"
+                          onClick={() => onOpenDoctor(doc.id)}
+                          className="flex min-w-0 items-start gap-2 text-left text-sm text-slate-900 hover:text-blue-700"
+                        >
+                          <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs text-slate-400 tabular-nums">
+                            {idx + 1}.
+                          </span>
+                          <div className="min-w-0">
+                            <span className="block truncate">{doc.name}</span>
+                            <span className={`block truncate font-mono text-[11px] tabular-nums ${recencyClass}`}>
+                              {lastVisitLabel}
+                            </span>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleDoctor(doc.id)}
+                          aria-label={`Remove ${doc.name}`}
+                          className="shrink-0 p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
