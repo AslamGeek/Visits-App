@@ -132,6 +132,10 @@ export interface DoctorListItem extends Doctor {
   linked_product_names: string[];
   linked_camp_count: number;
   linked_hospital_count: number;
+  linked_hospital_ids?: string[];
+  linked_pharmacy_ids?: string[];
+  linked_product_ids?: string[];
+  linked_camp_ids?: string[];
   last_visit_at: string | null;
 }
 

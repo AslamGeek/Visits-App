@@ -19,7 +19,8 @@ import { SetupSyncScreen } from './components/setup/SetupSyncScreen';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      staleTime: 3 * 60_000,
+      gcTime: 15 * 60_000,
       retry: 1,
       refetchOnWindowFocus: false,
     },

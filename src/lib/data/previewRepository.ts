@@ -507,11 +507,15 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     const slice = filtered.slice(start, start + filters.pageSize);
 
     const items: DoctorListItem[] = slice.map((d) => {
-      const pIds = docPharms.get(d.id) ?? [];
-      const hIds = docHosps.get(d.id) ?? [];
-      const prodIds = docProds.get(d.id) ?? [];
-      const pharmacyNames = Array.from(new Set(pIds.map((id) => pharmMap.get(id) ?? '').filter(Boolean)));
-      const productNames = Array.from(new Set(prodIds.map((id) => prodMap.get(id) ?? '').filter(Boolean)));
+      const pIds = Array.from(new Set(docPharms.get(d.id) ?? []));
+      const hIds = Array.from(new Set([
+        ...(docHosps.get(d.id) ?? []),
+        ...(d.primary_hospital_id ? [d.primary_hospital_id] : []),
+      ]));
+      const prodIds = Array.from(new Set(docProds.get(d.id) ?? []));
+      const campIds = Array.from(new Set(docCamps.get(d.id) ?? []));
+      const pharmacyNames = pIds.map((id) => pharmMap.get(id) ?? '').filter(Boolean);
+      const productNames = prodIds.map((id) => prodMap.get(id) ?? '').filter(Boolean);
       const fallbackHosp = hIds.length > 0 ? hospMap.get(hIds[0]) ?? null : null;
       return {
         ...d,
@@ -521,8 +525,12 @@ export class PreviewIndexedDbRepository implements CrmRepository {
         linked_pharmacy_names: pharmacyNames,
         linked_product_count: prodIds.length,
         linked_product_names: productNames,
-        linked_camp_count: (docCamps.get(d.id) ?? []).length,
+        linked_camp_count: campIds.length,
         linked_hospital_count: hIds.length,
+        linked_hospital_ids: hIds,
+        linked_pharmacy_ids: pIds,
+        linked_product_ids: prodIds,
+        linked_camp_ids: campIds,
         last_visit_at: lastVisit.get(d.id) ?? null,
       };
     });

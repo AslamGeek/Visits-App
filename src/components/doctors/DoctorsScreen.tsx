@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 import type { DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
-import { useDebounce } from '../../hooks/useOnlineStatus';
 import { parseDoctorMeta } from '../../lib/doctors/doctorMeta';
+import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctors/doctorFilter';
 import { DoctorFiltersSheet } from './DoctorFiltersSheet';
 import { DoctorFormModal } from './DoctorFormModal';
 import { DoctorDetailView } from './DoctorDetailView';
@@ -50,7 +50,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
   const [filters, setFilters] = useState<DoctorFilters>(DEFAULT_FILTERS);
   const [searchInput, setSearchInput] = useState('');
-  const debouncedSearch = useDebounce(searchInput, 250);
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [addEditOpen, setAddEditOpen] = useState(false);
@@ -60,8 +59,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const orgId = activeOrg?.id ?? '';
 
   const effectiveFilters = useMemo(
-    () => ({ ...filters, search: debouncedSearch }),
-    [filters, debouncedSearch]
+    () => ({ ...filters, search: searchInput }),
+    [filters, searchInput]
   );
 
   // Compact dashboard counts
@@ -71,7 +70,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     enabled: Boolean(orgId),
   });
 
-  // Reference datasets for filters and forms
+  // Reference datasets for filters, forms, and instant detail hydration
   const facetsQuery = useQuery({
     queryKey: ['doctor-facets', orgId],
     queryFn: () => repository.getDoctorFacets(orgId),
@@ -98,21 +97,60 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     enabled: Boolean(orgId),
   });
 
-  // Paginated Doctors listing
-  const doctorsQuery = useQuery({
-    queryKey: ['doctors', orgId, effectiveFilters],
-    queryFn: () => repository.listDoctors(orgId, effectiveFilters),
+  // Full org doctor directory cached once for 0ms client-side search, filter, sort, and paging
+  const directoryQuery = useQuery({
+    queryKey: ['doctors-directory', orgId],
+    queryFn: () =>
+      repository.listDoctors(orgId, {
+        ...DEFAULT_FILTERS,
+        page: 1,
+        pageSize: 2000,
+      }),
     enabled: Boolean(orgId),
   });
 
-  // Selected doctor detail
+  const allDoctors = directoryQuery.data?.items ?? [];
+
+  const result = useMemo(
+    () => (directoryQuery.data ? filterAndSortDoctors(allDoctors, effectiveFilters) : undefined),
+    [directoryQuery.data, allDoctors, effectiveFilters]
+  );
+
+  const selectedListItem = useMemo(
+    () => (selectedDoctorId ? allDoctors.find((d) => d.id === selectedDoctorId) ?? null : null),
+    [selectedDoctorId, allDoctors]
+  );
+
+  const instantDetail = useMemo(() => {
+    if (!selectedListItem) return undefined;
+    return buildInstantDoctorDetail(
+      selectedListItem,
+      hospitalsQuery.data ?? [],
+      pharmaciesQuery.data ?? [],
+      productsQuery.data ?? [],
+      campsQuery.data ?? []
+    );
+  }, [selectedListItem, hospitalsQuery.data, pharmaciesQuery.data, productsQuery.data, campsQuery.data]);
+
+  // Selected doctor detail (renders instantly with placeholderData, hydrates visits in 1 RTT)
   const detailQuery = useQuery({
     queryKey: ['doctor-detail', orgId, selectedDoctorId],
     queryFn: () => repository.getDoctorDetail(orgId, selectedDoctorId!),
     enabled: Boolean(orgId && selectedDoctorId),
+    placeholderData: instantDetail,
   });
 
+  const prefetchDoctor = (doctorId: string) => {
+    if (!orgId) return;
+    void queryClient.prefetchQuery({
+      queryKey: ['doctor-detail', orgId, doctorId],
+      queryFn: () => repository.getDoctorDetail(orgId, doctorId),
+      staleTime: 60_000,
+    });
+  };
+
   const invalidateAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctors', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['counts', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctor-facets', orgId] });
@@ -198,8 +236,11 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     );
   }
 
-  const counts = countsQuery.data ?? { doctors: 0, pharmacies: 0, hospitals: 0 };
-  const result = doctorsQuery.data;
+  const counts = countsQuery.data ?? {
+    doctors: directoryQuery.data?.total ?? 0,
+    pharmacies: pharmaciesQuery.data?.length ?? 0,
+    hospitals: hospitalsQuery.data?.length ?? 0,
+  };
   const totalPages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
 
   return (
@@ -342,7 +383,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
       {/* Doctor Cards */}
       <section aria-label="Doctor cards">
-        {doctorsQuery.isLoading ? (
+        {directoryQuery.isLoading ? (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -360,15 +401,15 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               </div>
             ))}
           </div>
-        ) : doctorsQuery.isError ? (
+        ) : directoryQuery.isError ? (
           <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
             <p className="text-sm font-medium text-rose-700">Could not load doctors.</p>
             <p className="mt-1 text-xs text-slate-500">
-              {doctorsQuery.error instanceof Error ? doctorsQuery.error.message : 'Check your connection and retry.'}
+              {directoryQuery.error instanceof Error ? directoryQuery.error.message : 'Check your connection and retry.'}
             </p>
             <button
               type="button"
-              onClick={() => void doctorsQuery.refetch()}
+              onClick={() => void directoryQuery.refetch()}
               className="mt-4 min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Retry
@@ -422,6 +463,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                 <li
                   key={doc.id}
                   data-prescriber-status={isRx ? 'Rx' : meta.prescriberStatus || 'unset'}
+                  onMouseEnter={() => prefetchDoctor(doc.id)}
+                  onPointerDown={() => prefetchDoctor(doc.id)}
+                  onFocus={() => prefetchDoctor(doc.id)}
                   className={`group flex flex-col rounded-2xl border transition-colors ${
                     isRx
                       ? 'border-blue-300 bg-blue-50/55 hover:border-blue-400 hover:bg-blue-50/80'

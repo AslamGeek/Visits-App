@@ -139,66 +139,231 @@ export class SupabaseRepository implements CrmRepository {
 
   private async resolveMatchingDoctorIds(orgId: string, filters: DoctorFilters): Promise<string[] | null> {
     const client = getSupabaseClient();
-    const sets: string[][] = [];
+    const tasks: Promise<string[]>[] = [];
 
     if (filters.pharmacyIds.length > 0) {
-      const { data, error } = await client
-        .from('doctor_pharmacies')
-        .select('doctor_id')
-        .eq('organization_id', orgId)
-        .in('pharmacy_id', filters.pharmacyIds);
-      if (error) throw error;
-      sets.push((data ?? []).map((r) => r.doctor_id as string));
-    }
-    if (filters.productIds.length > 0) {
-      const { data, error } = await client
-        .from('doctor_products')
-        .select('doctor_id')
-        .eq('organization_id', orgId)
-        .in('product_id', filters.productIds);
-      if (error) throw error;
-      sets.push((data ?? []).map((r) => r.doctor_id as string));
-    }
-    if (filters.campIds.length > 0) {
-      const { data, error } = await client
-        .from('doctor_camps')
-        .select('doctor_id')
-        .eq('organization_id', orgId)
-        .in('camp_id', filters.campIds);
-      if (error) throw error;
-      sets.push((data ?? []).map((r) => r.doctor_id as string));
-    }
-    if (filters.hospitalIds.length > 0) {
-      const [primaryRes, joinRes] = await Promise.all([
-        client
-          .from('doctors')
-          .select('id')
-          .eq('organization_id', orgId)
-          .in('primary_hospital_id', filters.hospitalIds),
-        client
-          .from('doctor_hospitals')
+      tasks.push((async () => {
+        const { data, error } = await client
+          .from('doctor_pharmacies')
           .select('doctor_id')
           .eq('organization_id', orgId)
-          .in('hospital_id', filters.hospitalIds),
-      ]);
-      if (primaryRes.error) throw primaryRes.error;
-      if (joinRes.error) throw joinRes.error;
-      const merged = new Set<string>([
-        ...(primaryRes.data ?? []).map((r) => r.id as string),
-        ...(joinRes.data ?? []).map((r) => r.doctor_id as string),
-      ]);
-      sets.push(Array.from(merged));
+          .in('pharmacy_id', filters.pharmacyIds);
+        if (error) throw error;
+        return (data ?? []).map((r) => r.doctor_id as string);
+      })());
+    }
+    if (filters.productIds.length > 0) {
+      tasks.push((async () => {
+        const { data, error } = await client
+          .from('doctor_products')
+          .select('doctor_id')
+          .eq('organization_id', orgId)
+          .in('product_id', filters.productIds);
+        if (error) throw error;
+        return (data ?? []).map((r) => r.doctor_id as string);
+      })());
+    }
+    if (filters.campIds.length > 0) {
+      tasks.push((async () => {
+        const { data, error } = await client
+          .from('doctor_camps')
+          .select('doctor_id')
+          .eq('organization_id', orgId)
+          .in('camp_id', filters.campIds);
+        if (error) throw error;
+        return (data ?? []).map((r) => r.doctor_id as string);
+      })());
+    }
+    if (filters.hospitalIds.length > 0) {
+      tasks.push((async () => {
+        const [primaryRes, joinRes] = await Promise.all([
+          client
+            .from('doctors')
+            .select('id')
+            .eq('organization_id', orgId)
+            .in('primary_hospital_id', filters.hospitalIds),
+          client
+            .from('doctor_hospitals')
+            .select('doctor_id')
+            .eq('organization_id', orgId)
+            .in('hospital_id', filters.hospitalIds),
+        ]);
+        if (primaryRes.error) throw primaryRes.error;
+        if (joinRes.error) throw joinRes.error;
+        const merged = new Set<string>([
+          ...(primaryRes.data ?? []).map((r) => r.id as string),
+          ...(joinRes.data ?? []).map((r) => r.doctor_id as string),
+        ]);
+        return Array.from(merged);
+      })());
     }
 
-    if (sets.length === 0) return null;
+    if (tasks.length === 0) return null;
+    const sets = await Promise.all(tasks);
     return sets.reduce((acc, current) => {
       const currentSet = new Set(current);
       return acc.filter((id) => currentSet.has(id));
     });
   }
 
+  private async fetchAllOrgRows<T>(
+    table: string,
+    selectCols: string,
+    orgId: string,
+    extra?: { archivedNull?: boolean; orderNameAsc?: boolean }
+  ): Promise<T[]> {
+    const client = getSupabaseClient();
+    const PAGE = 1000;
+    const all: T[] = [];
+    for (let offset = 0; ; offset += PAGE) {
+      let q = client.from(table).select(selectCols).eq('organization_id', orgId);
+      if (extra?.archivedNull) q = q.is('archived_at', null);
+      if (extra?.orderNameAsc) q = q.order('name', { ascending: true });
+      const { data, error } = await q.range(offset, offset + PAGE - 1);
+      if (error) throw error;
+      const batch = (data ?? []) as T[];
+      all.push(...batch);
+      if (batch.length < PAGE) break;
+    }
+    return all;
+  }
+
   async listDoctors(orgId: string, filters: DoctorFilters): Promise<PaginatedResult<DoctorListItem>> {
     const client = getSupabaseClient();
+
+    // Fast directory mode: fetch all org doctors + joins in ONE parallel burst
+    // with zero .in('doctor_id', ...) URI bloat and zero visits scan.
+    const isDirectoryMode =
+      filters.page === 1 &&
+      filters.pageSize >= 500 &&
+      !filters.search.trim() &&
+      filters.specialties.length === 0 &&
+      filters.areas.length === 0 &&
+      filters.hospitalIds.length === 0 &&
+      filters.pharmacyIds.length === 0 &&
+      filters.productIds.length === 0 &&
+      filters.campIds.length === 0 &&
+      filters.status === 'all';
+
+    if (isDirectoryMode) {
+      const [doctors, hospitals, pharmJoins, prodJoins, campJoins, hospJoins] = await Promise.all([
+        this.fetchAllOrgRows<Doctor>('doctors', '*', orgId, { archivedNull: true, orderNameAsc: true }),
+        this.fetchAllOrgRows<{ id: string; name: string }>('hospitals', 'id, name', orgId),
+        this.fetchAllOrgRows<{ doctor_id: string; pharmacy_id: string; pharmacies: { name?: string } | null }>(
+          'doctor_pharmacies',
+          'doctor_id, pharmacy_id, pharmacies(name)',
+          orgId
+        ),
+        this.fetchAllOrgRows<{ doctor_id: string; product_id: string; products: { name?: string } | null }>(
+          'doctor_products',
+          'doctor_id, product_id, products(name)',
+          orgId
+        ),
+        this.fetchAllOrgRows<{ doctor_id: string; camp_id: string }>(
+          'doctor_camps',
+          'doctor_id, camp_id',
+          orgId
+        ),
+        this.fetchAllOrgRows<{ doctor_id: string; hospital_id: string }>(
+          'doctor_hospitals',
+          'doctor_id, hospital_id',
+          orgId
+        ),
+      ]);
+
+      const hospMap = new Map<string, string>();
+      for (const h of hospitals) hospMap.set(h.id, h.name);
+
+      const pharmIds = new Map<string, string[]>();
+      const pharmNames = new Map<string, string[]>();
+      for (const row of pharmJoins) {
+        const ids = pharmIds.get(row.doctor_id) ?? [];
+        if (!ids.includes(row.pharmacy_id)) ids.push(row.pharmacy_id);
+        pharmIds.set(row.doctor_id, ids);
+        const name = row.pharmacies?.name;
+        if (name) {
+          const names = pharmNames.get(row.doctor_id) ?? [];
+          if (!names.includes(name)) names.push(name);
+          pharmNames.set(row.doctor_id, names);
+        }
+      }
+
+      const prodIds = new Map<string, string[]>();
+      const prodNames = new Map<string, string[]>();
+      for (const row of prodJoins) {
+        const ids = prodIds.get(row.doctor_id) ?? [];
+        if (!ids.includes(row.product_id)) ids.push(row.product_id);
+        prodIds.set(row.doctor_id, ids);
+        const name = row.products?.name;
+        if (name) {
+          const names = prodNames.get(row.doctor_id) ?? [];
+          if (!names.includes(name)) names.push(name);
+          prodNames.set(row.doctor_id, names);
+        }
+      }
+
+      const campIds = new Map<string, string[]>();
+      for (const row of campJoins) {
+        const ids = campIds.get(row.doctor_id) ?? [];
+        if (!ids.includes(row.camp_id)) ids.push(row.camp_id);
+        campIds.set(row.doctor_id, ids);
+      }
+
+      const hospIds = new Map<string, string[]>();
+      const hospFallbackName = new Map<string, string>();
+      for (const row of hospJoins) {
+        const ids = hospIds.get(row.doctor_id) ?? [];
+        if (!ids.includes(row.hospital_id)) ids.push(row.hospital_id);
+        hospIds.set(row.doctor_id, ids);
+        if (!hospFallbackName.has(row.doctor_id)) {
+          const name = hospMap.get(row.hospital_id);
+          if (name) hospFallbackName.set(row.doctor_id, name);
+        }
+      }
+
+      // Non-blocking background IndexedDB cache write
+      void getOfflineDb()
+        .then((db) => {
+          const tx = db.transaction('doctors', 'readwrite');
+          for (const d of doctors) void tx.store.put(d);
+          return tx.done;
+        })
+        .catch(() => undefined);
+
+      const items: DoctorListItem[] = doctors.map((d) => {
+        const pIds = pharmIds.get(d.id) ?? [];
+        const prIds = prodIds.get(d.id) ?? [];
+        const cIds = campIds.get(d.id) ?? [];
+        const hIds = hospIds.get(d.id) ?? (d.primary_hospital_id ? [d.primary_hospital_id] : []);
+        return {
+          ...d,
+          primary_hospital_name:
+            (d.primary_hospital_id ? hospMap.get(d.primary_hospital_id) ?? null : null) ??
+            hospFallbackName.get(d.id) ??
+            null,
+          linked_pharmacy_count: pIds.length,
+          linked_pharmacy_names: pharmNames.get(d.id) ?? [],
+          linked_product_count: prIds.length,
+          linked_product_names: prodNames.get(d.id) ?? [],
+          linked_camp_count: cIds.length,
+          linked_hospital_count: hIds.length,
+          linked_hospital_ids: hIds,
+          linked_pharmacy_ids: pIds,
+          linked_product_ids: prIds,
+          linked_camp_ids: cIds,
+          last_visit_at: null,
+        };
+      });
+
+      return {
+        items,
+        total: items.length,
+        page: 1,
+        pageSize: filters.pageSize,
+        hasMore: false,
+      };
+    }
+
     const restrictedIds = await this.resolveMatchingDoctorIds(orgId, filters);
     if (restrictedIds !== null && restrictedIds.length === 0) {
       return { items: [], total: 0, page: filters.page, pageSize: filters.pageSize, hasMore: false };
@@ -388,13 +553,14 @@ export class SupabaseRepository implements CrmRepository {
       if (!lastVisit.has(did)) lastVisit.set(did, row.visited_at as string);
     }
 
-    // Cache page doctors into IndexedDB for offline read fallback
-    const db = await getOfflineDb();
-    const tx = db.transaction('doctors', 'readwrite');
-    for (const d of doctors) {
-      void tx.store.put(d);
-    }
-    await tx.done;
+    // Non-blocking IndexedDB cache write
+    void getOfflineDb()
+      .then((db) => {
+        const tx = db.transaction('doctors', 'readwrite');
+        for (const d of doctors) void tx.store.put(d);
+        return tx.done;
+      })
+      .catch(() => undefined);
 
     const items: DoctorListItem[] = doctors.map((d) => ({
       ...d,
@@ -438,16 +604,14 @@ export class SupabaseRepository implements CrmRepository {
 
   async getDoctorDetail(orgId: string, doctorId: string): Promise<DoctorDetail | null> {
     const client = getSupabaseClient();
-    const { data: doc, error } = await client
-      .from('doctors')
-      .select('*')
-      .eq('organization_id', orgId)
-      .eq('id', doctorId)
-      .maybeSingle();
-    if (error) throw error;
-    if (!doc) return null;
-
-    const [hospRes, pharmRes, prodRes, campRes, visitRes] = await Promise.all([
+    // Run ALL 6 queries in a single parallel round trip instead of a sequential waterfall
+    const [docRes, hospRes, pharmRes, prodRes, campRes, visitRes] = await Promise.all([
+      client
+        .from('doctors')
+        .select('*')
+        .eq('organization_id', orgId)
+        .eq('id', doctorId)
+        .maybeSingle(),
       client
         .from('doctor_hospitals')
         .select('hospitals(*)')
@@ -475,6 +639,10 @@ export class SupabaseRepository implements CrmRepository {
         .eq('doctor_id', doctorId)
         .order('visited_at', { ascending: false }),
     ]);
+
+    if (docRes.error) throw docRes.error;
+    const doc = docRes.data;
+    if (!doc) return null;
 
     const hospitals = ((hospRes.data ?? []) as unknown as { hospitals: Hospital | null }[])
       .map((r) => r.hospitals)
