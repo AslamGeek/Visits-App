@@ -28,7 +28,7 @@ import { composeDoctorMeta, parseDoctorMeta } from '../../lib/doctors/doctorMeta
 import { extractExternalId } from '../../lib/import/sheetMeta';
 import { SearchableLinkList } from './SearchableLinkList';
 
-type DetailTab = 'overview' | 'products' | 'pharmacies' | 'hospitals' | 'camps' | 'visits' | 'notes';
+type DetailTab = 'overview' | 'products' | 'pharmacies' | 'hospitals' | 'visits' | 'notes';
 
 interface DoctorDetailViewProps {
   doctor: DoctorDetail;
@@ -65,7 +65,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   const [linkProductOpen, setLinkProductOpen] = useState(false);
   const [linkPharmacyOpen, setLinkPharmacyOpen] = useState(false);
   const [linkHospitalOpen, setLinkHospitalOpen] = useState(false);
-  const [linkCampOpen, setLinkCampOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState(parsedMeta.cleanNotes);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -233,21 +232,15 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   const availableHospitals = allHospitals.filter(
     (h) => !h.archived_at && !doctor.hospitals.some((lh) => lh.id === h.id)
   );
-  const availableCamps = allCamps.filter(
-    (c) => !c.archived_at && !doctor.camps.some((lc) => lc.id === c.id)
-  );
 
   const tabs: { id: DetailTab; label: string; count?: number }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'products', label: 'Products', count: doctor.products.length },
     { id: 'pharmacies', label: 'Pharmacy', count: doctor.pharmacies.length },
     { id: 'hospitals', label: 'Hospital', count: doctor.hospitals.length },
-    { id: 'camps', label: 'Camps', count: doctor.camps.length },
     { id: 'visits', label: 'Visit History', count: doctor.visits.length },
     { id: 'notes', label: 'Notes' },
   ];
-
-  const locationSummary = joinLocation(doctor.area, doctor.city, doctor.district);
 
   return (
     <div className="space-y-5">
@@ -279,9 +272,9 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                 {[doctor.specialty, doctor.qualification].filter(Boolean).join(' · ') || 'Specialty not set'}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {[doctor.clinic_name, doctor.primary_hospital?.name, locationSummary]
+                {[doctor.clinic_name, doctor.primary_hospital?.name]
                   .filter(Boolean)
-                  .join(' · ') || 'Location not added'}
+                  .join(' · ') || 'Hospital not linked'}
               </p>
             </div>
           </div>
@@ -407,7 +400,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                   ['Alternate Phone', doctor.alternate_phone],
                   ['Email', doctor.email],
                   ['Registration No.', doctor.registration_number],
-                  ['Status', doctor.is_active ? 'Active' : 'Inactive'],
                 ].map(([label, val]) => (
                   <div key={label} className="flex items-center justify-between gap-4 py-2.5">
                     <dt className="text-xs text-slate-500">{label}</dt>
@@ -424,7 +416,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                   ['Clinic', doctor.clinic_name],
                   ['Primary Hospital', doctor.primary_hospital?.name],
                   ['Address', doctor.address],
-                  ['Area / City', joinLocation(doctor.area, doctor.city)],
                   ['District / State / PIN', [doctor.district, doctor.state, doctor.pin_code].filter(Boolean).join(', ')],
                 ].map(([label, val]) => (
                   <div key={label} className="flex items-start justify-between gap-4 py-2.5">
@@ -601,58 +592,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
           </div>
         )}
 
-        {tab === 'camps' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">Associated Camps</h2>
-              <div className="flex items-center gap-2">
-                {onOpenDirectory && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenDirectory('camps')}
-                    className="min-h-[38px] px-2 text-xs font-medium text-slate-600 hover:text-slate-900"
-                  >
-                    Manage all
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setLinkCampOpen(true)}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-blue-700 px-3 text-xs font-medium text-white hover:bg-blue-800"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Link Camp
-                </button>
-              </div>
-            </div>
-            {doctor.camps.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">No camps associated with this doctor yet.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {doctor.camps.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{c.name}</p>
-                      <p className="truncate text-xs text-slate-500">
-                        {[c.camp_date ? formatShortDate(c.camp_date) : null, c.venue, c.status].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleUnlink('camp', c.id)}
-                      aria-label={`Remove ${c.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
         {tab === 'visits' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
@@ -796,27 +735,6 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
           onSelect={(id) => {
             void handleSetSingleHospital(id);
             setLinkHospitalOpen(false);
-          }}
-        />
-      </Modal>
-
-      {/* Link Camp Modal */}
-      <Modal open={linkCampOpen} onClose={() => setLinkCampOpen(false)} title="Associate camp" size="sm">
-        <SearchableLinkList
-          items={availableCamps.map((c) => ({
-            id: c.id,
-            label: c.name,
-            sublabel: [c.camp_date ? formatShortDate(c.camp_date) : null, c.venue, c.area].filter(Boolean).join(' · ') || undefined,
-            searchText: c.description ?? undefined,
-          }))}
-          nounSingular="camp"
-          nounPlural="camps"
-          placeholder="Search camps by name or venue..."
-          emptyAllLinkedText="All camps are already associated."
-          busy={busy}
-          onSelect={(id) => {
-            void handleLink('camp', id);
-            setLinkCampOpen(false);
           }}
         />
       </Modal>

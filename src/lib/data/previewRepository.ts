@@ -20,6 +20,7 @@ import type {
   VisitItem,
 } from '../../types/crm';
 import { createUuid, getMeta, getOfflineDb, setMeta } from '../offline/db';
+import { parseDoctorMeta } from '../doctors/doctorMeta';
 import type { CrmRepository } from './repository';
 
 export const PREVIEW_ORG_ID = '00000000-0000-4000-8000-000000000001';
@@ -395,10 +396,11 @@ export class PreviewIndexedDbRepository implements CrmRepository {
 
   async listDoctors(orgId: string, filters: DoctorFilters): Promise<PaginatedResult<DoctorListItem>> {
     const db = await this.ready();
-    const [rawDocs, hosps, pharms, dp, dh, dpr, dc, visits] = await Promise.all([
+    const [rawDocs, hosps, pharms, prods, dp, dh, dpr, dc, visits] = await Promise.all([
       db.getAllFromIndex('doctors', 'by-org', orgId),
       db.getAllFromIndex('hospitals', 'by-org', orgId),
       db.getAllFromIndex('pharmacies', 'by-org', orgId),
+      db.getAllFromIndex('products', 'by-org', orgId),
       db.getAllFromIndex('doctor_pharmacies', 'by-org', orgId),
       db.getAllFromIndex('doctor_hospitals', 'by-org', orgId),
       db.getAllFromIndex('doctor_products', 'by-org', orgId),
@@ -408,6 +410,7 @@ export class PreviewIndexedDbRepository implements CrmRepository {
 
     const hospMap = new Map(hosps.filter((h) => !h.archived_at).map((h) => [h.id, h.name]));
     const pharmMap = new Map(pharms.filter((p) => !p.archived_at).map((p) => [p.id, p.name]));
+    const prodMap = new Map(prods.filter((p) => !p.archived_at).map((p) => [p.id, p.name]));
 
     const docPharms = new Map<string, string[]>();
     for (const j of dp) {
@@ -421,6 +424,7 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     }
     const docProds = new Map<string, string[]>();
     for (const j of dpr) {
+      if (!prodMap.has(j.entity_id)) continue;
       docProds.set(j.doctor_id, [...(docProds.get(j.doctor_id) ?? []), j.entity_id]);
     }
     const docCamps = new Map<string, string[]>();
@@ -485,6 +489,12 @@ export class PreviewIndexedDbRepository implements CrmRepository {
 
     filtered.sort((a, b) => {
       switch (filters.sort) {
+        case 'rx_first': {
+          const aRx = parseDoctorMeta(a.notes).prescriberStatus.toLowerCase() === 'rx' ? 0 : 1;
+          const bRx = parseDoctorMeta(b.notes).prescriberStatus.toLowerCase() === 'rx' ? 0 : 1;
+          if (aRx !== bRx) return aRx - bRx;
+          return a.name.localeCompare(b.name);
+        }
         case 'name_asc': return a.name.localeCompare(b.name);
         case 'name_desc': return b.name.localeCompare(a.name);
         case 'created_desc': return b.created_at.localeCompare(a.created_at);
@@ -498,14 +508,21 @@ export class PreviewIndexedDbRepository implements CrmRepository {
 
     const items: DoctorListItem[] = slice.map((d) => {
       const pIds = docPharms.get(d.id) ?? [];
+      const hIds = docHosps.get(d.id) ?? [];
+      const prodIds = docProds.get(d.id) ?? [];
+      const pharmacyNames = Array.from(new Set(pIds.map((id) => pharmMap.get(id) ?? '').filter(Boolean)));
+      const productNames = Array.from(new Set(prodIds.map((id) => prodMap.get(id) ?? '').filter(Boolean)));
+      const fallbackHosp = hIds.length > 0 ? hospMap.get(hIds[0]) ?? null : null;
       return {
         ...d,
-        primary_hospital_name: d.primary_hospital_id ? hospMap.get(d.primary_hospital_id) ?? null : null,
+        primary_hospital_name:
+          (d.primary_hospital_id ? hospMap.get(d.primary_hospital_id) ?? null : null) ?? fallbackHosp,
         linked_pharmacy_count: pIds.length,
-        linked_pharmacy_names: pIds.map((id) => pharmMap.get(id) ?? '').filter(Boolean),
-        linked_product_count: (docProds.get(d.id) ?? []).length,
+        linked_pharmacy_names: pharmacyNames,
+        linked_product_count: prodIds.length,
+        linked_product_names: productNames,
         linked_camp_count: (docCamps.get(d.id) ?? []).length,
-        linked_hospital_count: (docHosps.get(d.id) ?? []).length,
+        linked_hospital_count: hIds.length,
         last_visit_at: lastVisit.get(d.id) ?? null,
       };
     });

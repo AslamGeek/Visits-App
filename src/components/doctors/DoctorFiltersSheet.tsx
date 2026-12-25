@@ -57,13 +57,9 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
   }, [open, filters]);
 
   const activeCount =
-    draft.specialties.length +
-    draft.areas.length +
-    draft.hospitalIds.length +
-    draft.pharmacyIds.length +
-    draft.productIds.length +
     draft.campIds.length +
-    (draft.status !== 'all' ? 1 : 0);
+    draft.specialties.length +
+    draft.productIds.length;
 
   const renderToggleGroup = (
     title: string,
@@ -133,25 +129,12 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
       }
     >
       <div className="space-y-5">
-        <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-slate-800">Status</h3>
-          <div className="inline-flex rounded-lg bg-slate-100 p-1">
-            {(['all', 'active', 'inactive'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setDraft((d) => ({ ...d, status: s }))}
-                className={`min-h-[34px] rounded-md px-4 text-xs font-medium capitalize transition-colors ${
-                  draft.status === s
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
+        {renderToggleGroup(
+          'Camp',
+          camps.map((c) => ({ id: c.id, label: c.name })),
+          draft.campIds,
+          (id) => setDraft((d) => ({ ...d, campIds: toggleInList(d.campIds, id) }))
+        )}
 
         {renderToggleGroup(
           'Specialty',
@@ -161,38 +144,10 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
         )}
 
         {renderToggleGroup(
-          'Area / City',
-          facets.areas.map((a) => ({ id: a, label: a })),
-          draft.areas,
-          (id) => setDraft((d) => ({ ...d, areas: toggleInList(d.areas, id) }))
-        )}
-
-        {renderToggleGroup(
-          'Hospital',
-          hospitals.map((h) => ({ id: h.id, label: h.name })),
-          draft.hospitalIds,
-          (id) => setDraft((d) => ({ ...d, hospitalIds: toggleInList(d.hospitalIds, id) }))
-        )}
-
-        {renderToggleGroup(
-          'Linked Pharmacy',
-          pharmacies.map((p) => ({ id: p.id, label: p.name })),
-          draft.pharmacyIds,
-          (id) => setDraft((d) => ({ ...d, pharmacyIds: toggleInList(d.pharmacyIds, id) }))
-        )}
-
-        {renderToggleGroup(
-          'Associated Product',
+          'Products',
           products.filter((p) => !p.archived_at).map((p) => ({ id: p.id, label: p.name })),
           draft.productIds,
           (id) => setDraft((d) => ({ ...d, productIds: toggleInList(d.productIds, id) }))
-        )}
-
-        {renderToggleGroup(
-          'Camp',
-          camps.map((c) => ({ id: c.id, label: c.name })),
-          draft.campIds,
-          (id) => setDraft((d) => ({ ...d, campIds: toggleInList(d.campIds, id) }))
         )}
       </div>
     </Modal>

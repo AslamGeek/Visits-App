@@ -1,18 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Building2,
   ChevronDown,
   ChevronRight,
-  Phone,
+  Pill,
   Plus,
   Search,
   SlidersHorizontal,
+  Store,
   X,
 } from 'lucide-react';
 import type { DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
-import { formatPhoneHref, getInitials, joinLocation } from '../../lib/utils/format';
 import { parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 import { DoctorFiltersSheet } from './DoctorFiltersSheet';
 import { DoctorFormModal } from './DoctorFormModal';
@@ -124,13 +125,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   };
 
   const activeFilterCount =
-    filters.specialties.length +
-    filters.areas.length +
-    filters.hospitalIds.length +
-    filters.pharmacyIds.length +
-    filters.productIds.length +
     filters.campIds.length +
-    (filters.status !== 'all' ? 1 : 0);
+    filters.specialties.length +
+    filters.productIds.length;
 
   const hasAnyFilter = activeFilterCount > 0 || searchInput.trim().length > 0;
 
@@ -278,7 +275,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               setSearchInput(e.target.value);
               setFilters((f) => ({ ...f, page: 1 }));
             }}
-            placeholder="Search doctor, specialty, phone, hospital, area..."
+            placeholder="Search doctor, specialty, hospital..."
             aria-label="Search doctors"
             className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
@@ -318,10 +315,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as DoctorSortOption, page: 1 }))}
               className="h-11 appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-700 focus:border-blue-600 focus:outline-none"
             >
-              <option value="name_asc">Name A–Z</option>
-              <option value="name_desc">Name Z–A</option>
-              <option value="updated_desc">Recently Updated</option>
-              <option value="created_desc">Recently Added</option>
+              <option value="name_asc">Name</option>
+              <option value="rx_first">Prescribers First</option>
             </select>
             <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           </div>
@@ -345,22 +340,28 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         </div>
       )}
 
-      {/* Doctor List */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      {/* Doctor Cards */}
+      <section aria-label="Doctor cards">
         {doctorsQuery.isLoading ? (
-          <div className="divide-y divide-slate-100">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3.5 px-4 py-4 md:px-5">
-                <div className="h-10 w-10 animate-pulse rounded-xl bg-slate-100" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-48 animate-pulse rounded bg-slate-100" />
-                  <div className="h-3 w-72 max-w-full animate-pulse rounded bg-slate-100" />
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-44 animate-pulse rounded bg-slate-100" />
+                    <div className="h-3 w-32 animate-pulse rounded bg-slate-100" />
+                  </div>
+                </div>
+                <div className="mt-4 space-y-2">
+                  <div className="h-3 w-56 animate-pulse rounded bg-slate-100" />
+                  <div className="h-3 w-48 animate-pulse rounded bg-slate-100" />
+                  <div className="h-3 w-64 max-w-full animate-pulse rounded bg-slate-100" />
                 </div>
               </div>
             ))}
           </div>
         ) : doctorsQuery.isError ? (
-          <div className="px-6 py-12 text-center">
+          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
             <p className="text-sm font-medium text-rose-700">Could not load doctors.</p>
             <p className="mt-1 text-xs text-slate-500">
               {doctorsQuery.error instanceof Error ? doctorsQuery.error.message : 'Check your connection and retry.'}
@@ -374,7 +375,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             </button>
           </div>
         ) : !result || result.items.length === 0 ? (
-          <div className="px-6 py-14 text-center">
+          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center">
             <p className="text-sm font-semibold text-slate-900">
               {hasAnyFilter ? 'No doctors match your current filters' : 'No doctors added yet'}
             </p>
@@ -408,89 +409,128 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             </div>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {result.items.map((doc) => {
-              const loc = joinLocation(doc.area, doc.city);
-              const workplace = doc.clinic_name || doc.primary_hospital_name;
-              const phoneHref = formatPhoneHref(doc.phone);
+              const hospitalName = doc.primary_hospital_name || doc.clinic_name || null;
+              const pharmacyName = doc.linked_pharmacy_names[0] ?? null;
+              const productNames = doc.linked_product_names ?? [];
               const meta = parseDoctorMeta(doc.notes);
+              const isRx = meta.prescriberStatus.toLowerCase() === 'rx';
+              const footerParts = [meta.callSchedule, doc.phone].filter(Boolean);
 
               return (
-                <li key={doc.id} className="group flex items-center gap-2 px-3 py-3 transition-colors hover:bg-slate-50/80 md:px-5 md:py-3.5">
-                  <button
-                    type="button"
-                    onClick={() => onSelectDoctorId(doc.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 font-display text-xs font-semibold text-blue-800">
-                      {getInitials(doc.name)}
-                    </div>
-                    <div className="min-w-0 flex-1">
+                <li
+                  key={doc.id}
+                  data-prescriber-status={isRx ? 'Rx' : meta.prescriberStatus || 'unset'}
+                  className={`group flex flex-col rounded-2xl border transition-colors ${
+                    isRx
+                      ? 'border-blue-300 bg-blue-50/55 hover:border-blue-400 hover:bg-blue-50/80'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                  }`}
+                >
+                  <div className="flex items-start gap-2 p-4">
+                    <button
+                      type="button"
+                      onClick={() => onSelectDoctorId(doc.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <p className="truncate text-sm font-semibold text-slate-900">{doc.name}</p>
+                        <p className="text-[15px] font-semibold leading-snug text-slate-900">
+                          {doc.name}
+                        </p>
                         {meta.prescriberStatus && (
                           <span
-                            className={`text-xs font-medium ${
-                              meta.prescriberStatus.toLowerCase() === 'rx'
-                                ? 'text-blue-700'
-                                : 'text-slate-500'
+                            className={`text-xs tracking-wide ${
+                              isRx
+                                ? 'font-bold text-blue-700'
+                                : 'font-medium text-slate-500'
                             }`}
                           >
                             {meta.prescriberStatus}
                           </span>
                         )}
-                        {!doc.is_active && (
-                          <span className="text-xs font-medium text-rose-700">Inactive</span>
-                        )}
                       </div>
 
-                      <p className="mt-0.5 truncate text-xs text-slate-600">
-                        {[doc.specialty, workplace, loc].filter(Boolean).join(' · ') || 'Details not completed'}
-                      </p>
+                      {doc.specialty && (
+                        <p className="mt-0.5 text-xs font-medium text-slate-600">
+                          {doc.specialty}
+                        </p>
+                      )}
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                        {meta.callSchedule && (
-                          <span className="whitespace-nowrap font-medium text-slate-600">{meta.callSchedule}</span>
-                        )}
-                        {doc.phone && <span className="font-mono tabular-nums whitespace-nowrap">{doc.phone}</span>}
-                        {(doc.linked_pharmacy_count > 0 || doc.linked_product_count > 0) && (
-                          <span className="whitespace-nowrap">
-                            {[
-                              doc.linked_pharmacy_count > 0
-                                ? `${doc.linked_pharmacy_count} ${doc.linked_pharmacy_count === 1 ? 'pharmacy' : 'pharmacies'}`
-                                : null,
-                              doc.linked_product_count > 0
-                                ? `${doc.linked_product_count} ${doc.linked_product_count === 1 ? 'product' : 'products'}`
-                                : null,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
+                      {(hospitalName || pharmacyName || productNames.length > 0) && (
+                        <div className="mt-2.5 space-y-1 text-xs">
+                          {hospitalName && (
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Building2 className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-500' : 'text-slate-400'}`} aria-hidden="true" />
+                              <span className="min-w-0 truncate font-medium text-slate-800">
+                                {hospitalName}
+                              </span>
+                            </div>
+                          )}
 
-                  <div className="flex shrink-0 items-center">
-                    {phoneHref && (
-                      <a
-                        href={phoneHref}
-                        aria-label={`Call ${doc.name}`}
-                        title={`Call ${doc.name}`}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
-                      >
-                        <Phone className="h-4 w-4" />
-                      </a>
-                    )}
+                          {pharmacyName && (
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Store className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-500' : 'text-slate-400'}`} aria-hidden="true" />
+                              <span className="min-w-0 truncate font-medium text-slate-700">
+                                {pharmacyName}
+                              </span>
+                            </div>
+                          )}
+
+                          {productNames.length > 0 && (
+                            <div className="flex items-start gap-2 min-w-0">
+                              <Pill className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
+                              <span
+                                className={`min-w-0 leading-relaxed ${
+                                  isRx
+                                    ? 'font-semibold text-blue-950'
+                                    : 'font-medium text-slate-800'
+                                }`}
+                              >
+                                {productNames.join(', ')}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => onSelectDoctorId(doc.id)}
                       aria-label={`Open ${doc.name} profile`}
-                      className="flex h-10 w-6 items-center justify-center rounded-lg text-slate-400 group-hover:text-slate-700"
+                      className="-mr-1 -mt-1 flex h-10 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 group-hover:text-slate-700"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   </div>
+
+                  {footerParts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectDoctorId(doc.id)}
+                      className={`mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t px-4 py-2 text-left text-[11px] text-slate-500 ${
+                        isRx ? 'border-blue-200/80' : 'border-slate-100'
+                      }`}
+                    >
+                      {footerParts.map((part, idx) => (
+                        <React.Fragment key={`${doc.id}-foot-${idx}`}>
+                          {idx > 0 && <span aria-hidden="true">·</span>}
+                          <span
+                            className={
+                              part === meta.callSchedule
+                                ? 'font-medium text-slate-700 whitespace-nowrap'
+                                : part === doc.phone
+                                  ? 'font-mono tabular-nums whitespace-nowrap'
+                                  : 'truncate'
+                            }
+                          >
+                            {part}
+                          </span>
+                        </React.Fragment>
+                      ))}
+                    </button>
+                  )}
                 </li>
               );
             })}

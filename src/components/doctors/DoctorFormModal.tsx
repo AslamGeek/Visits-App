@@ -12,7 +12,6 @@ import { clearFormDraft, loadFormDraft, saveFormDraft } from '../../lib/offline/
 import {
   CALL_SCHEDULE_PRESETS,
   composeDoctorMeta,
-  DEFAULT_CAMPS,
   DEFAULT_SPECIALTIES,
   formatSpecialties,
   parseDoctorMeta,
@@ -67,7 +66,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
   const [customSpecialties, setCustomSpecialties] = useState<string[]>([]);
   const [prescriberStatus, setPrescriberStatus] = useState('');
   const [callSchedule, setCallSchedule] = useState('');
-  const [pendingPresetCamps, setPendingPresetCamps] = useState<string[]>([]);
 
   // Quick-create nested modal state (preserves all doctor form data)
   const [quickCreate, setQuickCreate] = useState<{
@@ -83,7 +81,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
   const [localHospitals, setLocalHospitals] = useState<Hospital[]>(hospitals);
   const [localPharmacies, setLocalPharmacies] = useState<Pharmacy[]>(pharmacies);
   const [localProducts, setLocalProducts] = useState<Product[]>(products);
-  const [localCamps, setLocalCamps] = useState<Camp[]>(camps);
+  const [, setLocalCamps] = useState<Camp[]>(camps);
 
   useEffect(() => setLocalHospitals(hospitals), [hospitals]);
   useEffect(() => setLocalPharmacies(pharmacies), [pharmacies]);
@@ -127,7 +125,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
       );
       setPrescriberStatus(parsedMeta.prescriberStatus);
       setCallSchedule(parsedMeta.callSchedule);
-      setPendingPresetCamps([]);
 
       reset({
         name: existingDoctor.name,
@@ -164,7 +161,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
           );
           setPrescriberStatus(draft.prescriberStatus ?? '');
           setCallSchedule(draft.callSchedule ?? '');
-          setPendingPresetCamps([]);
           reset({
             name: draft.name ?? '',
             specialty: formatSpecialties(draft.specialties ?? []) ?? '',
@@ -182,7 +178,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
           setCustomSpecialties([]);
           setPrescriberStatus('');
           setCallSchedule('');
-          setPendingPresetCamps([]);
           reset({
             name: '',
             specialty: '',
@@ -252,43 +247,9 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
     return all.map((s) => ({ id: s, label: s }));
   }, [customSpecialties]);
 
-  const togglePresetCamp = (campName: string) => {
-    const existing = localCamps.find((c) => c.name.trim().toLowerCase() === campName.toLowerCase());
-    if (existing) {
-      const currentIds = watch('camp_ids') ?? [];
-      if (currentIds.includes(existing.id)) {
-        setValue('camp_ids', currentIds.filter((id) => id !== existing.id));
-      } else {
-        setValue('camp_ids', [...currentIds, existing.id]);
-      }
-      return;
-    }
-    setPendingPresetCamps((prev) =>
-      prev.includes(campName) ? prev.filter((name) => name !== campName) : [...prev, campName]
-    );
-  };
-
   const onSubmit = async (raw: DoctorFormValues) => {
     if (!activeOrg) return;
     try {
-      const finalCampIds = [...(raw.camp_ids ?? [])];
-      for (const presetName of pendingPresetCamps) {
-        const existing = localCamps.find((c) => c.name.trim().toLowerCase() === presetName.toLowerCase());
-        if (existing) {
-          if (!finalCampIds.includes(existing.id)) finalCampIds.push(existing.id);
-        } else {
-          const createdCamp = await repository.createCamp(activeOrg.id, {
-            name: presetName,
-            status: 'planned',
-          });
-          setLocalCamps((prev) => [...prev, createdCamp]);
-          finalCampIds.push(createdCamp.id);
-        }
-      }
-      if (pendingPresetCamps.length > 0) {
-        onEntitiesUpdated();
-      }
-
       const combinedNotes = composeDoctorMeta({
         prescriberStatus,
         callSchedule,
@@ -306,7 +267,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
         pharmacy_ids: singlePharmacyId ? [singlePharmacyId] : [],
         product_ids:
           prescriberStatus.toLowerCase() === 'nrx' ? [] : (raw.product_ids ?? []),
-        camp_ids: Array.from(new Set(finalCampIds)),
+        camp_ids: Array.from(new Set(raw.camp_ids ?? [])),
         notes: combinedNotes,
       }) as DoctorInput;
 
@@ -516,15 +477,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
             )}
           </div>
 
-          {/* 4. Area */}
-          <FloatingInput
-            id="doc-area"
-            type="text"
-            label="Area"
-            {...register('area')}
-          />
-
-          {/* 5. Call Schedule */}
+          {/* 4. Call Schedule */}
           <div className="space-y-1.5">
             <span className="block text-xs font-medium text-slate-700">Call Schedule</span>
             <div className="grid max-w-[260px] grid-cols-2 gap-2">
@@ -608,63 +561,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
             )}
           />
 
-          {/* 8. Camp */}
-          <div className="space-y-2">
-            <Controller
-              control={control}
-              name="camp_ids"
-              render={({ field }) => (
-                <MultiSelectSearch
-                  label="Camp"
-                  floatingLabel
-                  forceFloat={pendingPresetCamps.length > 0}
-                  selectedIds={field.value ?? []}
-                  onChange={field.onChange}
-                  options={localCamps.map((c) => ({
-                    id: c.id,
-                    label: c.name,
-                    sublabel: [c.camp_date, c.area || c.city].filter(Boolean).join(' · ') || undefined,
-                  }))}
-                  quickCreateLabel="New"
-                  quickCreateAriaLabel="New camp"
-                  onQuickCreate={(initial) =>
-                    setQuickCreate({
-                      type: 'camp',
-                      name: initial,
-                      area: watch('area') ?? '',
-                      city: existingDoctor?.city ?? '',
-                      camp_date: '',
-                    })
-                  }
-                />
-              )}
-            />
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preset camps">
-              {DEFAULT_CAMPS.map((campName) => {
-                const matched = localCamps.find((c) => c.name.trim().toLowerCase() === campName.toLowerCase());
-                const selectedIds = watch('camp_ids') ?? [];
-                const active = matched
-                  ? selectedIds.includes(matched.id)
-                  : pendingPresetCamps.includes(campName);
-                return (
-                  <button
-                    key={campName}
-                    type="button"
-                    onClick={() => togglePresetCamp(campName)}
-                    className={`min-h-[34px] rounded-lg border px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? 'border-blue-700 bg-blue-50 text-blue-800'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {campName}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 9. Notes */}
+          {/* 7. Notes */}
           <FloatingTextarea
             id="doc-notes"
             label="Notes"

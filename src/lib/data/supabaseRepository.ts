@@ -22,6 +22,7 @@ import type {
 } from '../../types/crm';
 import { getSupabaseClient } from '../supabase/client';
 import { createUuid, enqueueSyncMutation, getOfflineDb } from '../offline/db';
+import { parseDoctorMeta } from '../doctors/doctorMeta';
 import type { CrmRepository } from './repository';
 
 function isNetworkFailure(err: unknown): boolean {
@@ -258,26 +259,42 @@ export class SupabaseRepository implements CrmRepository {
       }
     }
 
-    switch (filters.sort) {
-      case 'name_asc':
-        query = query.order('name', { ascending: true });
-        break;
-      case 'name_desc':
-        query = query.order('name', { ascending: false });
-        break;
-      case 'created_desc':
-        query = query.order('created_at', { ascending: false });
-        break;
-      default:
-        query = query.order('updated_at', { ascending: false });
-    }
-
     const from = (filters.page - 1) * filters.pageSize;
     const to = from + filters.pageSize - 1;
-    const { data: rows, error, count } = await query.range(from, to);
-    if (error) throw error;
+    let doctors: Doctor[];
+    let count: number | null;
 
-    const doctors = (rows ?? []) as Doctor[];
+    if (filters.sort === 'rx_first') {
+      const { data: rows, error, count: totalCount } = await query.order('name', { ascending: true });
+      if (error) throw error;
+      const allDocs = (rows ?? []) as Doctor[];
+      allDocs.sort((a, b) => {
+        const aRx = parseDoctorMeta(a.notes).prescriberStatus.toLowerCase() === 'rx' ? 0 : 1;
+        const bRx = parseDoctorMeta(b.notes).prescriberStatus.toLowerCase() === 'rx' ? 0 : 1;
+        if (aRx !== bRx) return aRx - bRx;
+        return a.name.localeCompare(b.name);
+      });
+      doctors = allDocs.slice(from, from + filters.pageSize);
+      count = totalCount ?? allDocs.length;
+    } else {
+      switch (filters.sort) {
+        case 'name_asc':
+          query = query.order('name', { ascending: true });
+          break;
+        case 'name_desc':
+          query = query.order('name', { ascending: false });
+          break;
+        case 'created_desc':
+          query = query.order('created_at', { ascending: false });
+          break;
+        default:
+          query = query.order('updated_at', { ascending: false });
+      }
+      const { data: rows, error, count: totalCount } = await query.range(from, to);
+      if (error) throw error;
+      doctors = (rows ?? []) as Doctor[];
+      count = totalCount;
+    }
     const doctorIds = doctors.map((d) => d.id);
     if (doctorIds.length === 0) {
       return {
@@ -298,7 +315,7 @@ export class SupabaseRepository implements CrmRepository {
         .in('doctor_id', doctorIds),
       client
         .from('doctor_products')
-        .select('doctor_id')
+        .select('doctor_id, products(name)')
         .eq('organization_id', orgId)
         .in('doctor_id', doctorIds),
       client
@@ -308,7 +325,7 @@ export class SupabaseRepository implements CrmRepository {
         .in('doctor_id', doctorIds),
       client
         .from('doctor_hospitals')
-        .select('doctor_id')
+        .select('doctor_id, hospital_id')
         .eq('organization_id', orgId)
         .in('doctor_id', doctorIds),
       client
@@ -330,15 +347,22 @@ export class SupabaseRepository implements CrmRepository {
       const p = row.pharmacies as unknown as { name?: string } | null;
       if (p?.name) {
         const list = pharmNames.get(did) ?? [];
-        list.push(p.name);
+        if (!list.includes(p.name)) list.push(p.name);
         pharmNames.set(did, list);
       }
     }
 
     const prodCount = new Map<string, number>();
+    const prodNames = new Map<string, string[]>();
     for (const row of prodJoinRes.data ?? []) {
       const did = row.doctor_id as string;
       prodCount.set(did, (prodCount.get(did) ?? 0) + 1);
+      const p = row.products as unknown as { name?: string } | null;
+      if (p?.name) {
+        const list = prodNames.get(did) ?? [];
+        if (!list.includes(p.name)) list.push(p.name);
+        prodNames.set(did, list);
+      }
     }
 
     const campCount = new Map<string, number>();
@@ -348,9 +372,14 @@ export class SupabaseRepository implements CrmRepository {
     }
 
     const hospCount = new Map<string, number>();
+    const hospFallbackName = new Map<string, string>();
     for (const row of hospJoinRes.data ?? []) {
       const did = row.doctor_id as string;
       hospCount.set(did, (hospCount.get(did) ?? 0) + 1);
+      if (!hospFallbackName.has(did)) {
+        const name = hospMap.get(row.hospital_id as string);
+        if (name) hospFallbackName.set(did, name);
+      }
     }
 
     const lastVisit = new Map<string, string>();
@@ -369,10 +398,14 @@ export class SupabaseRepository implements CrmRepository {
 
     const items: DoctorListItem[] = doctors.map((d) => ({
       ...d,
-      primary_hospital_name: d.primary_hospital_id ? hospMap.get(d.primary_hospital_id) ?? null : null,
+      primary_hospital_name:
+        (d.primary_hospital_id ? hospMap.get(d.primary_hospital_id) ?? null : null) ??
+        hospFallbackName.get(d.id) ??
+        null,
       linked_pharmacy_count: pharmCount.get(d.id) ?? 0,
       linked_pharmacy_names: pharmNames.get(d.id) ?? [],
       linked_product_count: prodCount.get(d.id) ?? 0,
+      linked_product_names: prodNames.get(d.id) ?? [],
       linked_camp_count: campCount.get(d.id) ?? 0,
       linked_hospital_count: hospCount.get(d.id) ?? (d.primary_hospital_id ? 1 : 0),
       last_visit_at: lastVisit.get(d.id) ?? null,

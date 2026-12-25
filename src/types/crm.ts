@@ -129,6 +129,7 @@ export interface DoctorListItem extends Doctor {
   linked_pharmacy_count: number;
   linked_pharmacy_names: string[];
   linked_product_count: number;
+  linked_product_names: string[];
   linked_camp_count: number;
   linked_hospital_count: number;
   last_visit_at: string | null;
@@ -165,7 +166,7 @@ export interface DashboardCounts {
   hospitals: number;
 }
 
-export type DoctorSortOption = 'name_asc' | 'name_desc' | 'updated_desc' | 'created_desc';
+export type DoctorSortOption = 'name_asc' | 'name_desc' | 'updated_desc' | 'created_desc' | 'rx_first';
 
 export interface DoctorFilters {
   search: string;
