@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
-import { FloatingInput, FloatingSelect } from '../ui/FloatingField';
+import { FloatingInput } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import { formatShortDate } from '../../lib/utils/format';
 import {
@@ -324,6 +324,33 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
 
   const isLoading = visitsQuery.isLoading || doctorsQuery.isLoading;
 
+  const workPlacePicker = (
+    <div className="space-y-2">
+      <span className="block text-xs font-medium text-slate-700">Work Place</span>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Work Place">
+        {campOptions.map((camp) => {
+          const active = selectedWorkPlace === camp;
+          return (
+            <button
+              key={camp}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => updateEntry({ workPlace: camp })}
+              className={`min-h-[40px] rounded-lg border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                active
+                  ? 'border-blue-700 bg-blue-50 text-blue-800'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {camp}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-4 md:space-y-5">
       {/* Header */}
@@ -482,18 +509,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-5">
             <h2 className="text-sm font-semibold text-slate-900">Morning Details</h2>
-            <FloatingSelect
-              id="morning-work-place"
-              label="Work Place"
-              value={selectedWorkPlace}
-              onChange={(e) => updateEntry({ workPlace: e.target.value })}
-            >
-              {campOptions.map((camp) => (
-                <option key={camp} value={camp}>
-                  {camp}
-                </option>
-              ))}
-            </FloatingSelect>
+            {workPlacePicker}
           </section>
 
           <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-7">
@@ -520,19 +536,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = ({ onOpenDo
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6">
             <h2 className="text-sm font-semibold text-slate-900">Evening Entry</h2>
-
-            <FloatingSelect
-              id="evening-work-place"
-              label="Work Place"
-              value={selectedWorkPlace}
-              onChange={(e) => updateEntry({ workPlace: e.target.value })}
-            >
-              {campOptions.map((camp) => (
-                <option key={camp} value={camp}>
-                  {camp}
-                </option>
-              ))}
-            </FloatingSelect>
 
             <div className="grid grid-cols-2 gap-3.5 pt-0.5">
               <FloatingInput
