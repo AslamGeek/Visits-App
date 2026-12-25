@@ -2,11 +2,55 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+function pickPublicEnv(
+  env: Record<string, string>,
+  names: string[],
+  placeholders: string[] = []
+): string {
+  for (const name of names) {
+    const val = (env[name] ?? process.env[name] ?? '').trim();
+    if (!val) continue;
+    if (placeholders.some((p) => val.includes(p))) continue;
+    return val;
+  }
+  return '';
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  // Only allow-listed public Supabase keys are forwarded to the browser bundle.
+  // Never forward service_role keys, JWT secrets, or database passwords.
+  const supabaseUrl = pickPublicEnv(
+    env,
+    ['VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL'],
+    ['YOUR_PROJECT_ID']
+  );
+  const supabaseAnonKey = pickPublicEnv(
+    env,
+    [
+      'VITE_SUPABASE_ANON_KEY',
+      'VITE_SUPABASE_PUBLISHABLE_KEY',
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+      'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      'SUPABASE_PUBLISHABLE_KEY',
+      'SUPABASE_ANON_KEY',
+    ],
+    ['YOUR_SUPABASE_ANON_KEY']
+  );
+
+  const publicDefine: Record<string, string> = {};
+  if (supabaseUrl) {
+    publicDefine['import.meta.env.VITE_SUPABASE_URL'] = JSON.stringify(supabaseUrl);
+  }
+  if (supabaseAnonKey) {
+    publicDefine['import.meta.env.VITE_SUPABASE_ANON_KEY'] = JSON.stringify(supabaseAnonKey);
+  }
+
   return {
+    define: publicDefine,
     plugins: [
       react(),
       tailwindcss(),
