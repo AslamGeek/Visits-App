@@ -172,6 +172,7 @@ export interface DoctorFilters {
   pharmacyIds: string[];
   productIds: string[];
   campIds: string[];
+  callSchedules?: string[];
   status: 'all' | 'active' | 'inactive';
   sort: DoctorSortOption;
   page: number;

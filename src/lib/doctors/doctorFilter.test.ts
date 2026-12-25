@@ -164,3 +164,42 @@ test('computeFacetedFilterOptions narrows options mutually across camp, specialt
   assert.deepEqual(byProd.specialties.map((s) => s.label), ['Pediatrics']);
   assert.equal(byProd.matchingCount, 1);
 });
+
+test('filterAndSortDoctors and computeFacetedFilterOptions support Call Schedule filtering', () => {
+  const docs = [
+    makeDoc({ id: '1', specialty: 'Cardiology', notes: 'Prescriber: Rx\nSchedule: Everyday' }),
+    makeDoc({ id: '2', specialty: 'Orthopedics', notes: 'Schedule: Tue & Fri' }),
+    makeDoc({ id: '3', specialty: 'Pediatrics', notes: 'Schedule: Mon & Thu' }),
+    makeDoc({ id: '4', specialty: 'ENT', notes: null }),
+  ];
+
+  assert.deepEqual(
+    filterAndSortDoctors(docs, { ...baseFilters, callSchedules: ['Tue & Fri'] }).items.map((d) => d.id),
+    ['2']
+  );
+  assert.deepEqual(
+    filterAndSortDoctors(docs, { ...baseFilters, callSchedules: ['mon & thu'] }).items.map((d) => d.id),
+    ['3']
+  );
+
+  const faceted = computeFacetedFilterOptions(docs, [], [], {
+    campIds: [],
+    specialties: [],
+    productIds: [],
+    callSchedules: ['Everyday'],
+  });
+  assert.equal(faceted.matchingCount, 1);
+  assert.deepEqual(
+    faceted.specialties.map((s) => s.label),
+    ['Cardiology']
+  );
+  assert.deepEqual(
+    faceted.callSchedules.map((s) => ({ id: s.id, count: s.count })),
+    [
+      { id: 'Everyday', count: 1 },
+      { id: 'Tue & Fri', count: 1 },
+      { id: 'Mon & Thu', count: 1 },
+    ]
+  );
+});
+

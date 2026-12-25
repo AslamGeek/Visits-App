@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { FloatingSelect } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
+import { CALL_SCHEDULE_PRESETS, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 import {
   buildDoctorVisitRecencyMap,
   CAMP_CYCLE_DAYS,
@@ -80,35 +81,78 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const [bundleDate, setBundleDate] = useState(todayKey);
   const [bundleCamp, setBundleCamp] = useState<string>(DEFAULT_WORK_PLACE);
   const [doctorSearch, setDoctorSearch] = useState('');
+  const [selectedSchedule, setSelectedSchedule] = useState<string>('');
   const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
   const doctorPickerRef = useRef<HTMLDivElement>(null);
   const doctorSearchRef = useRef<HTMLInputElement>(null);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
+  const [viewportStyle, setViewportStyle] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
-    if (!doctorDropdownOpen) return;
+    if (!doctorDropdownOpen) {
+      setViewportStyle(null);
+      return;
+    }
+
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const prevOverflow = document.body.style.overflow;
+
+    const syncViewport = () => {
+      if (!mq.matches) {
+        document.body.style.overflow = prevOverflow;
+        setViewportStyle(null);
+        return;
+      }
+      document.body.style.overflow = 'hidden';
+      const vv = window.visualViewport;
+      if (vv) {
+        setViewportStyle({
+          top: Math.max(0, Math.round(vv.offsetTop)),
+          height: Math.round(vv.height),
+        });
+      } else {
+        setViewportStyle(null);
+      }
+    };
+
     const handleOutside = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node | null;
       if (doctorPickerRef.current && target && !doctorPickerRef.current.contains(target)) {
         setDoctorDropdownOpen(false);
       }
     };
+
+    syncViewport();
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('touchstart', handleOutside);
+    mq.addEventListener('change', syncViewport);
+    window.visualViewport?.addEventListener('resize', syncViewport);
+    window.visualViewport?.addEventListener('scroll', syncViewport);
+
     return () => {
+      document.body.style.overflow = prevOverflow;
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
+      mq.removeEventListener('change', syncViewport);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
+      window.visualViewport?.removeEventListener('scroll', syncViewport);
     };
   }, [doctorDropdownOpen]);
 
   const scrollPickerToTop = () => {
+    if (!window.matchMedia('(min-width: 1024px)').matches) return;
     window.requestAnimationFrame(() => {
       const el = doctorPickerRef.current;
       if (!el) return;
-      const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 8);
+      const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 12);
       window.scrollTo({ top, behavior: 'smooth' });
     });
+  };
+
+  const closeDoctorPicker = () => {
+    setDoctorDropdownOpen(false);
+    doctorSearchRef.current?.blur();
   };
 
   const allVisitsQuery = useQuery({
@@ -184,8 +228,31 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     [allDoctors, allVisitsQuery.data, todayKey]
   );
 
+  const callScheduleOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const preset of CALL_SCHEDULE_PRESETS) {
+      map.set(preset.toLowerCase(), preset);
+    }
+    for (const doc of allDoctors) {
+      if (doc.is_active === false) continue;
+      const sched = parseDoctorMeta(doc.notes).callSchedule.trim();
+      if (!sched) continue;
+      const key = sched.toLowerCase();
+      if (!map.has(key)) map.set(key, sched);
+    }
+    return Array.from(map.values());
+  }, [allDoctors]);
+
   const filteredDoctors = useMemo(() => {
-    const docs = allDoctors.filter((d) => d.is_active !== false);
+    const scheduleKey = selectedSchedule.trim().toLowerCase();
+    const docs = allDoctors.filter((d) => {
+      if (d.is_active === false) return false;
+      if (scheduleKey) {
+        const docSchedule = parseDoctorMeta(d.notes).callSchedule.trim().toLowerCase();
+        if (docSchedule !== scheduleKey) return false;
+      }
+      return true;
+    });
     const q = doctorSearch.trim().toLowerCase();
     const matched = q
       ? docs.filter((d) => {
@@ -206,7 +273,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       : docs;
 
     return sortDoctorsByOldestVisit(matched, doctorRecencyMap);
-  }, [allDoctors, doctorSearch, doctorRecencyMap]);
+  }, [allDoctors, doctorSearch, selectedSchedule, doctorRecencyMap]);
 
   const toggleDoctor = (doctorId: string) => {
     setSelectedDoctorIds((prev) =>
@@ -360,8 +427,20 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           </FloatingSelect>
 
           {/* Doctor Search & Focus-Preserving Multi-select Dropdown */}
-          <div ref={doctorPickerRef} className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
+          <div
+            ref={doctorPickerRef}
+            style={
+              doctorDropdownOpen && viewportStyle
+                ? { top: `${viewportStyle.top}px`, height: `${viewportStyle.height}px` }
+                : undefined
+            }
+            className={
+              doctorDropdownOpen
+                ? 'fixed inset-x-0 top-0 z-50 flex h-[100dvh] flex-col bg-white px-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:static lg:inset-auto lg:z-auto lg:block lg:h-auto lg:space-y-2 lg:bg-transparent lg:p-0'
+                : 'space-y-2'
+            }
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2">
               <div className="flex min-w-0 items-baseline gap-2">
                 <span className="shrink-0 text-xs font-medium text-slate-700">Doctors</span>
                 {(doctorDropdownOpen || selectedDoctors.length > 0) && (
@@ -381,7 +460,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={handleSelectAllFiltered}
-                    className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"
+                    className="hidden text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap lg:inline"
                   >
                     Select all ({filteredDoctors.length})
                   </button>
@@ -391,16 +470,26 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setSelectedDoctorIds([])}
-                    className="text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap"
+                    className={`${doctorDropdownOpen ? 'hidden lg:inline' : 'inline'} text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap`}
                   >
                     Clear all
+                  </button>
+                )}
+                {doctorDropdownOpen && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={closeDoctorPicker}
+                    className="inline-flex min-h-[32px] items-center rounded-lg bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100 whitespace-nowrap lg:hidden"
+                  >
+                    Done
                   </button>
                 )}
               </div>
             </div>
 
-            <div className="relative">
-              <div className="relative">
+            <div className={doctorDropdownOpen ? 'mt-2 flex min-h-0 flex-1 flex-col lg:relative lg:mt-0 lg:block' : 'relative'}>
+              <div className="relative shrink-0">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   ref={doctorSearchRef}
@@ -411,13 +500,12 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                   onFocus={() => {
                     if (!doctorDropdownOpen) {
                       setDoctorDropdownOpen(true);
-                      scrollPickerToTop();
                     }
+                    scrollPickerToTop();
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
-                      setDoctorDropdownOpen(false);
-                      doctorSearchRef.current?.blur();
+                      closeDoctorPicker();
                     }
                   }}
                   onChange={(e) => {
@@ -445,11 +533,79 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               </div>
 
               {doctorDropdownOpen && (
+                <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+                  <div
+                    role="group"
+                    aria-label="Filter by call schedule"
+                    className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+                  >
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setSelectedSchedule('')}
+                      aria-pressed={selectedSchedule === ''}
+                      className={`min-h-[30px] shrink-0 rounded-md border px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        selectedSchedule === ''
+                          ? 'border-blue-700 bg-blue-50 text-blue-800'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {callScheduleOptions.map((sched) => {
+                      const active = selectedSchedule.toLowerCase() === sched.toLowerCase();
+                      return (
+                        <button
+                          key={sched}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => setSelectedSchedule(active ? '' : sched)}
+                          aria-pressed={active}
+                          className={`min-h-[30px] shrink-0 rounded-md border px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                            active
+                              ? 'border-blue-700 bg-blue-50 text-blue-800'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {sched}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {(unselectedFilteredCount > 0 || selectedDoctors.length > 0) && (
+                    <div className="flex shrink-0 items-center gap-3 lg:hidden">
+                      {unselectedFilteredCount > 0 && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={handleSelectAllFiltered}
+                          className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"
+                        >
+                          Select all ({filteredDoctors.length})
+                        </button>
+                      )}
+                      {selectedDoctors.length > 0 && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => setSelectedDoctorIds([])}
+                          className="text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {doctorDropdownOpen && (
                 <div
                   id="dcr-doctor-options"
                   role="listbox"
                   aria-label="Doctors"
-                  className="mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10 divide-y divide-slate-100 sm:max-h-72"
+                  className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-slate-100 pb-[max(0.75rem,env(safe-area-inset-bottom))] divide-y divide-slate-100 lg:mt-1.5 lg:max-h-[calc(100vh-140px)] lg:flex-none lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:pb-0 lg:shadow-lg lg:shadow-slate-900/10"
                 >
                   {directoryQuery.isLoading ? (
                     <div className="space-y-2 p-3">
@@ -459,7 +615,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                     </div>
                   ) : filteredDoctors.length === 0 ? (
                     <div className="px-4 py-6 text-center text-xs text-slate-500">
-                      {doctorSearch.trim() ? 'No matching doctors found.' : 'No active doctors available.'}
+                      {doctorSearch.trim() || selectedSchedule ? 'No matching doctors found.' : 'No active doctors available.'}
                     </div>
                   ) : (
                     filteredDoctors.map((doc) => {

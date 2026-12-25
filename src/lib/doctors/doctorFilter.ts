@@ -8,7 +8,7 @@ import type {
   Pharmacy,
   Product,
 } from '../../types/crm';
-import { DEFAULT_SPECIALTIES, parseDoctorMeta, parseSpecialties } from './doctorMeta';
+import { CALL_SCHEDULE_PRESETS, DEFAULT_SPECIALTIES, parseDoctorMeta, parseSpecialties } from './doctorMeta';
 
 export function isRxDoctor(notes: string | null | undefined, activeProductCount?: number): boolean {
   if (activeProductCount !== undefined && activeProductCount <= 0) return false;
@@ -29,6 +29,10 @@ export function filterAndSortDoctors(
   const pharmSet = filters.pharmacyIds.length > 0 ? new Set(filters.pharmacyIds) : null;
   const prodSet = filters.productIds.length > 0 ? new Set(filters.productIds) : null;
   const campSet = filters.campIds.length > 0 ? new Set(filters.campIds) : null;
+  const scheduleSet =
+    (filters.callSchedules?.length ?? 0) > 0
+      ? new Set(filters.callSchedules!.map((s) => s.trim().toLowerCase()).filter(Boolean))
+      : null;
 
   const filtered = allDoctors.filter((d) => {
     if (d.archived_at) return false;
@@ -66,6 +70,11 @@ export function filterAndSortDoctors(
     if (campSet) {
       const ids = d.linked_camp_ids ?? [];
       if (!ids.some((id) => campSet.has(id))) return false;
+    }
+
+    if (scheduleSet) {
+      const docSchedule = parseDoctorMeta(d.notes).callSchedule.trim().toLowerCase();
+      if (!docSchedule || !scheduleSet.has(docSchedule)) return false;
     }
 
     if (term) {
@@ -161,10 +170,18 @@ export interface FacetOptionItem {
   count: number;
 }
 
+interface FacetDraft {
+  campIds: string[];
+  specialties: string[];
+  productIds: string[];
+  callSchedules?: string[];
+}
+
 interface FacetedFilterResult {
   camps: FacetOptionItem[];
   specialties: FacetOptionItem[];
   products: FacetOptionItem[];
+  callSchedules: FacetOptionItem[];
   matchingCount: number;
 }
 
@@ -172,8 +189,8 @@ const EXCLUDED_FILTER_SPECIALTIES = new Set(['pulmonology', 'oncology']);
 
 function doctorMatchesFacetDraft(
   d: DoctorListItem,
-  draft: { campIds: string[]; specialties: string[]; productIds: string[] },
-  ignore?: 'camp' | 'specialty' | 'product'
+  draft: FacetDraft,
+  ignore?: 'camp' | 'specialty' | 'product' | 'callSchedule'
 ): boolean {
   if (d.archived_at) return false;
 
@@ -193,12 +210,18 @@ function doctorMatchesFacetDraft(
     if (!draft.productIds.some((id) => ids.includes(id))) return false;
   }
 
+  if (ignore !== 'callSchedule' && (draft.callSchedules?.length ?? 0) > 0) {
+    const schedSet = new Set(draft.callSchedules!.map((s) => s.trim().toLowerCase()).filter(Boolean));
+    const docSchedule = parseDoctorMeta(d.notes).callSchedule.trim().toLowerCase();
+    if (!docSchedule || !schedSet.has(docSchedule)) return false;
+  }
+
   return true;
 }
 
 function countByIds(
   doctors: DoctorListItem[],
-  draft: { campIds: string[]; specialties: string[]; productIds: string[] },
+  draft: FacetDraft,
   ignore: 'camp' | 'product',
   getIds: (d: DoctorListItem) => string[] | undefined
 ): Map<string, number> {
@@ -233,16 +256,18 @@ export function computeFacetedFilterOptions(
   allDoctors: DoctorListItem[],
   camps: Camp[],
   products: Product[],
-  draft: { campIds: string[]; specialties: string[]; productIds: string[] }
+  draft: FacetDraft
 ): FacetedFilterResult {
   const activeDoctors = allDoctors.filter((d) => !d.archived_at);
   const hasDoctors = activeDoctors.length > 0;
   const matchingCount = activeDoctors.filter((d) => doctorMatchesFacetDraft(d, draft)).length;
+  const selectedSchedules = draft.callSchedules ?? [];
+  const hasScheduleFilter = selectedSchedules.length > 0;
 
   // Camps
   const campCounts = countByIds(activeDoctors, draft, 'camp', (d) => d.linked_camp_ids);
   const selectedCamps = new Set(draft.campIds);
-  const hasOtherForCamp = draft.specialties.length > 0 || draft.productIds.length > 0;
+  const hasOtherForCamp = draft.specialties.length > 0 || draft.productIds.length > 0 || hasScheduleFilter;
   const campOptions: FacetOptionItem[] = camps
     .filter((c) => !c.archived_at)
     .map((c) => ({ id: c.id, label: c.name, count: campCounts.get(c.id) ?? 0 }))
@@ -271,7 +296,7 @@ export function computeFacetedFilterOptions(
     if (!canonicalSpecs.has(key)) canonicalSpecs.set(key, entry.label);
   }
   const selectedSpecKeys = new Set(draft.specialties.map((s) => s.trim().toLowerCase()));
-  const hasOtherForSpecialty = draft.campIds.length > 0 || draft.productIds.length > 0;
+  const hasOtherForSpecialty = draft.campIds.length > 0 || draft.productIds.length > 0 || hasScheduleFilter;
   const specialtyOptions: FacetOptionItem[] = Array.from(canonicalSpecs.entries())
     .map(([key, label]) => ({
       key,
@@ -283,16 +308,54 @@ export function computeFacetedFilterOptions(
   // Products
   const productCounts = countByIds(activeDoctors, draft, 'product', (d) => d.linked_product_ids);
   const selectedProducts = new Set(draft.productIds);
-  const hasOtherForProduct = draft.campIds.length > 0 || draft.specialties.length > 0;
+  const hasOtherForProduct = draft.campIds.length > 0 || draft.specialties.length > 0 || hasScheduleFilter;
   const productOptions: FacetOptionItem[] = products
     .filter((p) => !p.archived_at)
     .map((p) => ({ id: p.id, label: p.name, count: productCounts.get(p.id) ?? 0 }))
     .filter((item) => keepFacetOption(item, selectedProducts.has(item.id), hasOtherForProduct, hasDoctors));
 
+  // Call Schedules (presets + custom schedules saved in doctor notes)
+  const scheduleCounts = new Map<string, { label: string; count: number }>();
+  let anyDoctorHasSchedule = false;
+  for (const d of activeDoctors) {
+    const rawSched = parseDoctorMeta(d.notes).callSchedule.trim();
+    if (!rawSched) continue;
+    anyDoctorHasSchedule = true;
+    if (!doctorMatchesFacetDraft(d, draft, 'callSchedule')) continue;
+    const key = rawSched.toLowerCase();
+    const prev = scheduleCounts.get(key);
+    if (prev) {
+      prev.count += 1;
+    } else {
+      scheduleCounts.set(key, { label: rawSched, count: 1 });
+    }
+  }
+  const canonicalSchedules = new Map<string, string>();
+  for (const preset of CALL_SCHEDULE_PRESETS) {
+    canonicalSchedules.set(preset.toLowerCase(), preset);
+  }
+  for (const [key, entry] of scheduleCounts.entries()) {
+    if (!canonicalSchedules.has(key)) canonicalSchedules.set(key, entry.label);
+  }
+  const selectedScheduleKeys = new Set(selectedSchedules.map((s) => s.trim().toLowerCase()));
+  const hasOtherForSchedule =
+    draft.campIds.length > 0 || draft.specialties.length > 0 || draft.productIds.length > 0;
+  const callScheduleOptions: FacetOptionItem[] = Array.from(canonicalSchedules.entries())
+    .map(([key, label]) => ({
+      key,
+      option: { id: label, label, count: scheduleCounts.get(key)?.count ?? 0 },
+    }))
+    .filter(({ key, option }) => {
+      if (!anyDoctorHasSchedule && !hasOtherForSchedule) return true;
+      return keepFacetOption(option, selectedScheduleKeys.has(key), hasOtherForSchedule, hasDoctors);
+    })
+    .map(({ option }) => option);
+
   return {
     camps: campOptions,
     specialties: specialtyOptions,
     products: productOptions,
+    callSchedules: callScheduleOptions,
     matchingCount,
   };
 }

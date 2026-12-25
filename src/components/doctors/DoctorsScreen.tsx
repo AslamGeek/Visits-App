@@ -31,6 +31,7 @@ const DEFAULT_FILTERS: DoctorFilters = {
   pharmacyIds: [],
   productIds: [],
   campIds: [],
+  callSchedules: [],
   status: 'all',
   sort: 'rx_first',
   page: 1,
@@ -141,6 +142,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     filters.campIds.length +
     filters.specialties.length +
     filters.productIds.length +
+    (filters.callSchedules?.length ?? 0) +
     filters.areas.length +
     filters.hospitalIds.length +
     filters.pharmacyIds.length > 0 ||
@@ -232,7 +234,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const activeFilterCount =
     filters.campIds.length +
     filters.specialties.length +
-    filters.productIds.length;
+    filters.productIds.length +
+    (filters.callSchedules?.length ?? 0);
 
   const clearFilters = () => {
     setSearchInput('');

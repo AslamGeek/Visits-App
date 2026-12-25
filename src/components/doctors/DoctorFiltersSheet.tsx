@@ -33,6 +33,7 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
     campIds: filters.campIds,
     specialties: filters.specialties,
     productIds: filters.productIds,
+    callSchedules: filters.callSchedules ?? [],
   });
 
   React.useEffect(() => {
@@ -41,6 +42,7 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
         campIds: filters.campIds,
         specialties: filters.specialties,
         productIds: filters.productIds,
+        callSchedules: filters.callSchedules ?? [],
       });
     }
   }, [open, filters]);
@@ -53,7 +55,8 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
   const activeCount =
     draft.campIds.length +
     draft.specialties.length +
-    draft.productIds.length;
+    draft.productIds.length +
+    draft.callSchedules.length;
 
   const renderToggleGroup = (
     title: string,
@@ -153,6 +156,13 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
           faceted.products,
           draft.productIds,
           (id) => setDraft((d) => ({ ...d, productIds: toggleInList(d.productIds, id) }))
+        )}
+
+        {renderToggleGroup(
+          'Call Schedule',
+          faceted.callSchedules,
+          draft.callSchedules,
+          (id) => setDraft((d) => ({ ...d, callSchedules: toggleInList(d.callSchedules, id) }))
         )}
       </div>
     </Modal>
