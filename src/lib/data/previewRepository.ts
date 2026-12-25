@@ -24,11 +24,54 @@ import { parseDoctorMeta } from '../doctors/doctorMeta';
 import type { CrmRepository } from './repository';
 
 export const PREVIEW_ORG_ID = '00000000-0000-4000-8000-000000000001';
+export const PRESET_CAMP_NAMES = [
+  'Proddatur',
+  'Jammalamadugu',
+  'Mydukuru/GV Satram',
+  'Yerraguntla/Kamalapuram',
+  'Porumamilla/Kalasapadu',
+] as const;
 const SEED_FLAG_KEY = 'preview_seeded_v1';
+const PRESET_CAMPS_FLAG_KEY = 'preset_camps_v1';
+
+async function ensurePresetCampsSeeded(): Promise<void> {
+  const already = await getMeta(PRESET_CAMPS_FLAG_KEY);
+  if (already === 'true') return;
+
+  const db = await getOfflineDb();
+  const existing = await db.getAllFromIndex('camps', 'by-org', PREVIEW_ORG_ID);
+  const existingKeys = new Set(existing.map((c) => c.name.trim().toLowerCase()));
+  const nowIso = new Date().toISOString();
+
+  const tx = db.transaction('camps', 'readwrite');
+  for (let i = 0; i < PRESET_CAMP_NAMES.length; i++) {
+    const name = PRESET_CAMP_NAMES[i];
+    if (existingKeys.has(name.toLowerCase())) continue;
+    await tx.objectStore('camps').put({
+      id: `cm-preset-${i + 1}`,
+      organization_id: PREVIEW_ORG_ID,
+      name,
+      camp_date: null,
+      venue: null,
+      area: null,
+      city: null,
+      description: null,
+      status: 'planned',
+      archived_at: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    });
+  }
+  await tx.done;
+  await setMeta(PRESET_CAMPS_FLAG_KEY, 'true');
+}
 
 async function ensurePreviewSeeded(): Promise<void> {
   const already = await getMeta(SEED_FLAG_KEY);
-  if (already === 'true') return;
+  if (already === 'true') {
+    await ensurePresetCampsSeeded();
+    return;
+  }
 
   const db = await getOfflineDb();
   const now = new Date();
@@ -354,6 +397,7 @@ async function ensurePreviewSeeded(): Promise<void> {
 
   await tx.done;
   await setMeta(SEED_FLAG_KEY, 'true');
+  await ensurePresetCampsSeeded();
 }
 
 export class PreviewIndexedDbRepository implements CrmRepository {

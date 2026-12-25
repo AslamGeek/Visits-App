@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
 import type { Camp, DoctorFacetOptions, DoctorFilters, Hospital, Pharmacy, Product } from '../../types/crm';
+import { DEFAULT_SPECIALTIES } from '../../lib/doctors/doctorMeta';
 import { Modal } from '../ui/Modal';
 
 interface DoctorFiltersSheetProps {
@@ -138,7 +139,19 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
 
         {renderToggleGroup(
           'Specialty',
-          facets.specialties.map((s) => ({ id: s, label: s })),
+          (() => {
+            const excluded = new Set(['pulmonology', 'oncology']);
+            const seen = new Set<string>();
+            const merged: string[] = [];
+            for (const s of [...DEFAULT_SPECIALTIES, ...facets.specialties]) {
+              const cleaned = s.trim();
+              const key = cleaned.toLowerCase();
+              if (!cleaned || excluded.has(key) || seen.has(key)) continue;
+              seen.add(key);
+              merged.push(cleaned);
+            }
+            return merged.map((s) => ({ id: s, label: s }));
+          })(),
           draft.specialties,
           (id) => setDraft((d) => ({ ...d, specialties: toggleInList(d.specialties, id) }))
         )}

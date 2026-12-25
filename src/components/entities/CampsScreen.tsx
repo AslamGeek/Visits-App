@@ -8,6 +8,7 @@ import { campSchema, type CampFormValues } from '../../lib/validation';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
+import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import { Modal } from '../ui/Modal';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -33,6 +34,13 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
   const [viewingDoctors, setViewingDoctors] = useState<Doctor[]>([]);
   const [deleting, setDeleting] = useState<Camp | null>(null);
   const [busy, setBusy] = useState(false);
+  const [addingPresets, setAddingPresets] = useState(false);
+
+  const allCampsQuery = useQuery({
+    queryKey: ['camps', orgId],
+    queryFn: () => repository.listCamps(orgId),
+    enabled: Boolean(orgId),
+  });
 
   const listQuery = useQuery({
     queryKey: ['camps', orgId, debounced, statusFilter],
@@ -114,6 +122,42 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
     }
   };
 
+  const existingCampKeys = new Set(
+    (allCampsQuery.data ?? []).map((c) => c.name.trim().toLowerCase())
+  );
+  const missingPresetCamps = allCampsQuery.isSuccess
+    ? PRESET_CAMP_NAMES.filter((name) => !existingCampKeys.has(name.toLowerCase()))
+    : [];
+
+  const handleAddPresetCamps = async () => {
+    if (!orgId || missingPresetCamps.length === 0) return;
+    setAddingPresets(true);
+    try {
+      for (const name of missingPresetCamps) {
+        await repository.createCamp(orgId, {
+          name,
+          camp_date: null,
+          venue: null,
+          area: null,
+          city: null,
+          description: null,
+          status: 'planned',
+        });
+      }
+      refreshAll();
+      showToast('Camps added', {
+        description: `Added ${missingPresetCamps.length} camp${missingPresetCamps.length === 1 ? '' : 's'}.`,
+      });
+    } catch (err) {
+      showToast('Could not add camps', {
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setAddingPresets(false);
+    }
+  };
+
   const items = listQuery.data ?? [];
 
   return (
@@ -163,6 +207,22 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
           <option value="cancelled">Cancelled</option>
         </select>
       </div>
+
+      {missingPresetCamps.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-900">
+          <p>
+            Quick-add missing camps: <span className="font-medium">{missingPresetCamps.join(', ')}</span>
+          </p>
+          <button
+            type="button"
+            disabled={addingPresets}
+            onClick={() => void handleAddPresetCamps()}
+            className="min-h-[36px] shrink-0 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
+          >
+            {addingPresets ? 'Adding...' : `Add ${missingPresetCamps.length} camp${missingPresetCamps.length === 1 ? '' : 's'}`}
+          </button>
+        </div>
+      )}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {listQuery.isLoading ? (
