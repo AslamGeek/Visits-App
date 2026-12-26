@@ -35,7 +35,12 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
 
   useEffect(() => {
     if (open) {
-      setDraft(filters);
+      setDraft({
+        ...filters,
+        gstRates: [],
+        schemeFilter: 'all',
+        status: 'all',
+      });
     }
   }, [open, filters]);
 
@@ -123,7 +128,7 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
       subtitle={
         activeCount > 0
           ? `${matchingCount} matching product${matchingCount === 1 ? '' : 's'} · ${activeCount} filter${activeCount === 1 ? '' : 's'} selected`
-          : 'Filter by specialties, scheme, dosage form, GST, or doctor links'
+          : 'Filter by specialties, dosage form, or doctor links'
       }
       size="lg"
       footer={
@@ -144,10 +149,10 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
               onApply({
                 specialties: draft.specialties,
                 dosageForms: draft.dosageForms,
-                gstRates: draft.gstRates,
-                schemeFilter: draft.schemeFilter,
+                gstRates: [],
+                schemeFilter: 'all',
                 doctorFilter: draft.doctorFilter,
-                status: draft.status,
+                status: 'all',
               });
               onClose();
             }}
@@ -161,17 +166,6 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
       }
     >
       <div className="space-y-5">
-        {renderSingleGroup(
-          'Scheme',
-          [
-            { value: 'all', label: 'All' },
-            { value: 'with_scheme', label: 'With scheme' },
-            { value: 'no_scheme', label: 'No scheme' },
-          ],
-          draft.schemeFilter,
-          (schemeFilter) => setDraft((d) => ({ ...d, schemeFilter }))
-        )}
-
         {options.specialties.length > 0 &&
           renderMultiGroup(
             'Specialties',
@@ -188,14 +182,6 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
             (id) => setDraft((d) => ({ ...d, dosageForms: toggleInList(d.dosageForms, id) }))
           )}
 
-        {options.gstRates.length > 0 &&
-          renderMultiGroup(
-            'GST %',
-            options.gstRates,
-            draft.gstRates,
-            (id) => setDraft((d) => ({ ...d, gstRates: toggleInList(d.gstRates, id) }))
-          )}
-
         {renderSingleGroup(
           'Associated Doctors',
           [
@@ -205,17 +191,6 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
           ],
           draft.doctorFilter,
           (doctorFilter) => setDraft((d) => ({ ...d, doctorFilter }))
-        )}
-
-        {renderSingleGroup(
-          'Status',
-          [
-            { value: 'all', label: 'All' },
-            { value: 'active', label: 'Active' },
-            { value: 'inactive', label: 'Inactive' },
-          ],
-          draft.status,
-          (status) => setDraft((d) => ({ ...d, status }))
         )}
       </div>
     </Modal>
