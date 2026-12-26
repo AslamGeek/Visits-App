@@ -32,6 +32,7 @@ const WorkspaceApp: React.FC = () => {
   const { user, isLoading, needsWorkspaceSetup } = useAuth();
   const [section, setSection] = useState<AppSection>('doctors');
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
 
   if (isLoading) {
     return (
@@ -49,14 +50,23 @@ const WorkspaceApp: React.FC = () => {
   }
 
   const handleOpenDoctor = (doctorId: string) => {
+    setSelectedProductId(null);
     setSelectedDoctorId(doctorId);
     setSection('doctors');
+  };
+
+  const handleOpenProduct = (productId: string) => {
+    setSelectedDoctorId(null);
+    setSelectedProductId(productId);
+    setSection('products');
   };
 
   const handleNavigate = (next: AppSection) => {
     if (next === section) {
       if (next === 'doctors' && selectedDoctorId) {
         setSelectedDoctorId(null);
+      } else if (next === 'products' && selectedProductId) {
+        setSelectedProductId(null);
       } else {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -66,9 +76,14 @@ const WorkspaceApp: React.FC = () => {
     if (next !== 'doctors') {
       setSelectedDoctorId(null);
     }
+    if (next !== 'products') {
+      setSelectedProductId(null);
+    }
   };
 
-  const hideMobileBottomNav = section === 'doctors' && Boolean(selectedDoctorId);
+  const hideMobileBottomNav =
+    (section === 'doctors' && Boolean(selectedDoctorId)) ||
+    (section === 'products' && Boolean(selectedProductId));
 
   const backToDoctors = (
     <div className="mb-3 flex justify-end">
@@ -94,6 +109,7 @@ const WorkspaceApp: React.FC = () => {
           <DoctorsScreen
             selectedDoctorId={selectedDoctorId}
             onSelectDoctorId={setSelectedDoctorId}
+            onOpenProduct={handleOpenProduct}
             onNavigateToSection={(s) => handleNavigate(s)}
           />
         )}
@@ -115,7 +131,13 @@ const WorkspaceApp: React.FC = () => {
             <CampsScreen onOpenDoctor={handleOpenDoctor} />
           </>
         )}
-        {section === 'products' && <ProductsScreen onOpenDoctor={handleOpenDoctor} />}
+        {section === 'products' && (
+          <ProductsScreen
+            selectedProductId={selectedProductId}
+            onSelectProductId={setSelectedProductId}
+            onOpenDoctor={handleOpenDoctor}
+          />
+        )}
         {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
         {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
       </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  ChevronRight,
   Clock,
   Edit3,
   Trash2,
@@ -17,6 +18,7 @@ interface DoctorDetailViewProps {
   onBack: () => void;
   onEdit: () => void;
   onDeleted: () => void;
+  onOpenProduct?: (productId: string) => void;
 }
 
 export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
@@ -24,6 +26,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   onBack,
   onEdit,
   onDeleted,
+  onOpenProduct,
 }) => {
   const { repository, activeOrg } = useAuth();
   const { showToast } = useToast();
@@ -239,29 +242,39 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                   const priceParts = formatProductPriceLine(pm);
                   if (pm.scheme) priceParts.push(`Scheme ${pm.scheme}`);
                   return (
-                    <li key={p.id} className="flex items-baseline gap-3.5 py-3.5">
-                      <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <div className="min-w-0">
-                        <p
-                          className={`truncate text-[15px] font-semibold leading-snug ${
-                            isRx ? 'text-blue-950' : 'text-slate-900'
-                          }`}
-                        >
-                          {p.name}
-                        </p>
-                        {(p.brand_name || p.category) && (
-                          <p className="mt-0.5 truncate text-xs text-slate-500">
-                            {[p.brand_name, p.category].filter(Boolean).join(' · ')}
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        disabled={!onOpenProduct}
+                        onClick={() => onOpenProduct?.(p.id)}
+                        className="flex w-full items-center gap-3.5 rounded-lg py-3.5 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 disabled:cursor-default disabled:hover:bg-transparent"
+                      >
+                        <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`truncate text-[15px] font-semibold leading-snug ${
+                              isRx ? 'text-blue-950' : 'text-slate-900'
+                            }`}
+                          >
+                            {p.name}
                           </p>
+                          {(p.brand_name || p.category) && (
+                            <p className="mt-0.5 truncate text-xs text-slate-500">
+                              {[p.brand_name, p.category].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                          {priceParts.length > 0 && (
+                            <p className="mt-0.5 truncate text-xs text-slate-500 tabular-nums">
+                              {priceParts.join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                        {onOpenProduct && (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                         )}
-                        {priceParts.length > 0 && (
-                          <p className="mt-0.5 truncate text-xs text-slate-500 tabular-nums">
-                            {priceParts.join(' · ')}
-                          </p>
-                        )}
-                      </div>
+                      </button>
                     </li>
                   );
                 })}

@@ -40,12 +40,14 @@ const DEFAULT_FILTERS: DoctorFilters = {
 
 interface DoctorsScreenProps {
   onNavigateToSection?: (section: 'pharmacies' | 'hospitals' | 'camps') => void;
+  onOpenProduct?: (productId: string) => void;
   selectedDoctorId: string | null;
   onSelectDoctorId: (id: string | null) => void;
 }
 
 export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   onNavigateToSection,
+  onOpenProduct,
   selectedDoctorId,
   onSelectDoctorId,
 }) => {
@@ -373,6 +375,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               onSelectDoctorId(null);
               invalidateAll();
             }}
+            onOpenProduct={onOpenProduct}
           />
         </div>
 
