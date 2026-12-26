@@ -18,6 +18,46 @@ export const DOSAGE_FORMS = [
   'IV Fluid',
 ] as const;
 
+export const PACK_SIZE_PRESETS_BY_FORM: Record<string, readonly string[]> = {
+  Injection: ['1 ML', '2 ML', '5 ML', '10 ML', '1 Vial', '5 Amp'],
+  Syrup: ['60 ML', '100 ML', '150 ML', '200 ML'],
+  Suspension: ['30 ML', '60 ML', '100 ML'],
+  Drops: ['5 ML', '10 ML', '15 ML', '30 ML'],
+  'IV Fluid': ['100 ML', '500 ML', '1000 ML'],
+  Solution: ['10 ML', '30 ML', '60 ML', '100 ML', '500 ML'],
+  Spray: ['10 ML', '15 ML', '30 ML', '100 Doses'],
+  Inhaler: ['100 Doses', '120 Doses', '200 Doses'],
+  Cream: ['10 g', '15 g', '20 g', '30 g', '50 g'],
+  Ointment: ['10 g', '15 g', '20 g', '30 g'],
+  Gel: ['15 g', '20 g', '30 g', '50 g'],
+  Tablet: ['10x10 Tabs', '10x15 Tabs', '10x1 Tabs', '1x10 Tabs'],
+  Capsule: ['10x10 Caps', '10x15 Caps', '1x10 Caps'],
+  Sachet: ['1 g', '5 g', '10 g', '10 Sachets'],
+  Powder: ['30 g', '50 g', '100 g', '200 g'],
+};
+
+export const DEFAULT_PACK_SIZE_PRESETS = [
+  '10x10 Tabs',
+  '10x15 Tabs',
+  '10x10 Caps',
+  '5 ML',
+  '10 ML',
+  '60 ML',
+  '100 ML',
+  '200 ML',
+] as const;
+
+export function getPackSizePresetsForForm(
+  dosageForm: string | null | undefined
+): readonly string[] {
+  const raw = (dosageForm ?? '').trim().toLowerCase();
+  if (!raw) return DEFAULT_PACK_SIZE_PRESETS;
+  const entry = Object.entries(PACK_SIZE_PRESETS_BY_FORM).find(
+    ([form]) => form.toLowerCase() === raw
+  );
+  return entry ? entry[1] : DEFAULT_PACK_SIZE_PRESETS;
+}
+
 export const GST_OPTIONS = ['5%', '12%', '18%', '28%', '0%'] as const;
 export const DEFAULT_GST = '5%';
 

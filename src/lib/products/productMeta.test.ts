@@ -9,6 +9,7 @@ import {
   formatInr,
   formatSchemeParts,
   getEffectiveGst,
+  getPackSizePresetsForForm,
   parseProductMeta,
   parseSchemeParts,
 } from './productMeta';
@@ -144,4 +145,12 @@ test('computeLandingRateInclGst adds effective GST defaulting to 5%', () => {
     gstRatePct: 0,
     gstLabel: '0%',
   });
+});
+
+test('getPackSizePresetsForForm includes volume options like 5 ML for Injection', () => {
+  assert.ok(getPackSizePresetsForForm('Injection').includes('5 ML'));
+  assert.ok(getPackSizePresetsForForm('injection').includes('1 ML'));
+  assert.ok(getPackSizePresetsForForm('Syrup').includes('100 ML'));
+  assert.ok(getPackSizePresetsForForm('Tablet').includes('10x10 Tabs'));
+  assert.ok(getPackSizePresetsForForm('').includes('5 ML'));
 });

@@ -24,6 +24,7 @@ import {
   formatInr,
   formatSchemeParts,
   getEffectiveGst,
+  getPackSizePresetsForForm,
   parseProductMeta,
   parseSchemeParts,
 } from '../../lib/products/productMeta';
@@ -140,6 +141,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const watchedPts = watch('pts');
   const watchedSchemePaid = watch('scheme_paid');
   const watchedSchemeOffer = watch('scheme_offer');
+  const watchedDosageForm = watch('dosage_form');
+  const watchedPackSize = watch('pack_size');
+  const packSizePresets = getPackSizePresetsForForm(watchedDosageForm);
   const watchedScheme = formatSchemeParts(watchedSchemePaid, watchedSchemeOffer);
   const liveMargins = computeProductMargins(watchedMrp, watchedPtr, watchedPts);
 
@@ -473,12 +477,42 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
               {DOSAGE_FORMS.map((f) => <option key={f} value={f} />)}
             </datalist>
           </div>
-          <FloatingInput
-            id="prod-pack"
-            type="text"
-            label="Pack Size (e.g. 10x10 Tabs)"
-            {...register('pack_size')}
-          />
+          <div>
+            <FloatingInput
+              id="prod-pack"
+              type="text"
+              list="prod-pack-sizes"
+              label="Pack Size / Volume"
+              {...register('pack_size')}
+            />
+            <datalist id="prod-pack-sizes">
+              {packSizePresets.map((preset) => <option key={preset} value={preset} />)}
+            </datalist>
+            <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1">
+              {packSizePresets.map((preset) => {
+                const active = (watchedPackSize ?? '').trim().toLowerCase() === preset.toLowerCase();
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() =>
+                      setValue('pack_size', active ? '' : preset, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                    className={`text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'text-blue-700 underline underline-offset-2'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <Controller

@@ -76,12 +76,10 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     },
     {
       label: 'Scheme',
-      value:
-        meta.schemePaid && meta.schemeOffer
-          ? `${meta.scheme} (${meta.schemePaid} paid + ${meta.schemeOffer} offer)`
-          : meta.scheme || null,
+      value: meta.scheme || null,
       emptyText: 'None',
       accentClass: meta.scheme ? 'text-emerald-700' : undefined,
+      mono: true,
     },
     ...(effectivePrice !== null
       ? [
