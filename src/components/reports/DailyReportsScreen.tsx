@@ -805,18 +805,19 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 <button
                   type="button"
                   onClick={() => void handleCopy('morning')}
-                  className={`cf-press inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap ${
+                  aria-label={copiedTab === 'morning' ? 'Morning message copied' : 'Copy morning message'}
+                  title={copiedTab === 'morning' ? 'Copied' : 'Copy'}
+                  className={`cf-press inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border ${
                     copiedTab === 'morning'
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
                   }`}
                 >
                   {copiedTab === 'morning' ? (
-                    <Check key="check" weight="bold" className="cf-icon-pop h-3.5 w-3.5" />
+                    <Check key="check" weight="bold" className="cf-icon-pop h-[18px] w-[18px]" />
                   ) : (
-                    <Copy key="copy" className="h-3.5 w-3.5" />
+                    <Copy key="copy" className="h-[18px] w-[18px]" />
                   )}
-                  {copiedTab === 'morning' ? 'Copied' : 'Copy'}
                 </button>
                 <a
                   href={morningWhatsAppUrl}
@@ -910,18 +911,19 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 <button
                   type="button"
                   onClick={() => void handleCopy('evening')}
-                  className={`cf-press inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium whitespace-nowrap ${
+                  aria-label={copiedTab === 'evening' ? 'Evening message copied' : 'Copy evening message'}
+                  title={copiedTab === 'evening' ? 'Copied' : 'Copy'}
+                  className={`cf-press inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border ${
                     copiedTab === 'evening'
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
                   }`}
                 >
                   {copiedTab === 'evening' ? (
-                    <Check key="check" weight="bold" className="cf-icon-pop h-3.5 w-3.5" />
+                    <Check key="check" weight="bold" className="cf-icon-pop h-[18px] w-[18px]" />
                   ) : (
-                    <Copy key="copy" className="h-3.5 w-3.5" />
+                    <Copy key="copy" className="h-[18px] w-[18px]" />
                   )}
-                  {copiedTab === 'evening' ? 'Copied' : 'Copy'}
                 </button>
                 <a
                   href={eveningWhatsAppUrl}
