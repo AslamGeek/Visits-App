@@ -27,46 +27,12 @@ import {
 import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
 import { normalizeText, stripDoctorTitle } from '../../lib/utils/format';
 import { useBackButtonHandler } from '../../lib/utils/backStack';
-const DoctorFiltersSheet = lazy(() =>
-  import('./DoctorFiltersSheet').then((m) => ({ default: m.DoctorFiltersSheet }))
-);
+import { DoctorFiltersSheet } from './DoctorFiltersSheet';
+import { DoctorDetailView } from './DoctorDetailView';
+
 const DoctorFormModal = lazy(() =>
   import('./DoctorFormModal').then((m) => ({ default: m.DoctorFormModal }))
 );
-let LoadedDoctorDetailView: React.ComponentType<
-  React.ComponentProps<typeof import('./DoctorDetailView').DoctorDetailView>
-> | null = null;
-let doctorDetailPromise: Promise<{
-  default: React.ComponentType<
-    React.ComponentProps<typeof import('./DoctorDetailView').DoctorDetailView>
-  >;
-}> | null = null;
-
-function preloadDoctorDetailView() {
-  if (!doctorDetailPromise) {
-    doctorDetailPromise = import('./DoctorDetailView')
-      .then((m) => {
-        LoadedDoctorDetailView = m.DoctorDetailView;
-        return { default: m.DoctorDetailView };
-      })
-      .catch((err) => {
-        doctorDetailPromise = null;
-        throw err;
-      });
-  }
-  return doctorDetailPromise;
-}
-
-const LazyDoctorDetailView = lazy(preloadDoctorDetailView);
-
-const DoctorDetailView: React.FC<
-  React.ComponentProps<typeof import('./DoctorDetailView').DoctorDetailView>
-> = (props) => {
-  if (LoadedDoctorDetailView) {
-    return <LoadedDoctorDetailView {...props} />;
-  }
-  return <LazyDoctorDetailView {...props} />;
-};
 
 const DEFAULT_FILTERS: DoctorFilters = {
   search: '',
@@ -415,7 +381,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   });
 
   const prefetchDoctor = (doctorId: string) => {
-    void preloadDoctorDetailView().catch(() => {});
     if (!orgId) return;
     void queryClient.prefetchQuery({
       queryKey: ['doctor-detail', orgId, doctorId],
@@ -574,28 +539,19 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     return (
       <>
         <div key={doc.id} className="cf-page-in">
-          <Suspense
-            fallback={
-              <div className="space-y-4">
-                <div className="h-6 w-32 animate-pulse rounded bg-slate-200" />
-                <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-              </div>
-            }
-          >
-            <DoctorDetailView
-              doctor={doc}
-              onBack={() => onSelectDoctorId(null)}
-              onEdit={() => {
-                setEditingDetail(true);
-                setAddEditOpen(true);
-              }}
-              onDeleted={() => {
-                onSelectDoctorId(null);
-                invalidateAll();
-              }}
-              onOpenProduct={onOpenProduct}
-            />
-          </Suspense>
+          <DoctorDetailView
+            doctor={doc}
+            onBack={() => onSelectDoctorId(null)}
+            onEdit={() => {
+              setEditingDetail(true);
+              setAddEditOpen(true);
+            }}
+            onDeleted={() => {
+              onSelectDoctorId(null);
+              invalidateAll();
+            }}
+            onOpenProduct={onOpenProduct}
+          />
         </div>
 
         {addEditOpen && editingDetail && (
@@ -1002,20 +958,16 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       </section>
 
       {/* Modals */}
-      {filterSheetOpen && (
-        <Suspense fallback={null}>
-          <DoctorFiltersSheet
-            open
-            onClose={() => setFilterSheetOpen(false)}
-            filters={filters}
-            doctors={allDoctors}
-            products={productsQuery.data ?? []}
-            camps={campsQuery.data ?? []}
-            onApply={(patch) => updateSessionFilters((f) => ({ ...f, ...patch }))}
-            onClearAll={clearFilters}
-          />
-        </Suspense>
-      )}
+      <DoctorFiltersSheet
+        open={filterSheetOpen}
+        onClose={() => setFilterSheetOpen(false)}
+        filters={filters}
+        doctors={allDoctors}
+        products={productsQuery.data ?? []}
+        camps={campsQuery.data ?? []}
+        onApply={(patch) => updateSessionFilters((f) => ({ ...f, ...patch }))}
+        onClearAll={clearFilters}
+      />
 
       {addEditOpen && !editingDetail && (
         <Suspense fallback={null}>

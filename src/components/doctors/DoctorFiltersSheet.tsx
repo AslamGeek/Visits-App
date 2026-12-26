@@ -48,8 +48,17 @@ export const DoctorFiltersSheet: React.FC<DoctorFiltersSheetProps> = ({
   }, [open, filters]);
 
   const faceted = useMemo(
-    () => computeFacetedFilterOptions(doctors, camps, products, draft),
-    [doctors, camps, products, draft]
+    () =>
+      open
+        ? computeFacetedFilterOptions(doctors, camps, products, draft)
+        : {
+            camps: [] as FacetOptionItem[],
+            specialties: [] as FacetOptionItem[],
+            products: [] as FacetOptionItem[],
+            callSchedules: [] as FacetOptionItem[],
+            matchingCount: 0,
+          },
+    [open, doctors, camps, products, draft]
   );
 
   const activeCount =
