@@ -107,9 +107,9 @@ const WorkspaceApp: React.FC = () => {
       <button
         type="button"
         onClick={() => handleNavigate('doctors')}
-        className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+        className="cf-back-btn"
       >
-        <ArrowLeft className="h-4 w-4" />
+        <ArrowLeft className="cf-back-arrow h-4 w-4" />
         Back to Doctors
       </button>
     </div>

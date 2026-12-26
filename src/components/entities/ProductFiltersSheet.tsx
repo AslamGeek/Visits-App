@@ -65,13 +65,13 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onToggle(item.id)}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`cf-chip-tap inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
                   active
-                    ? 'border-blue-700 bg-blue-50 text-blue-800'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-blue-700 bg-blue-50 text-blue-800 shadow-xs'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                {active && <Check className="h-3.5 w-3.5 shrink-0 text-blue-700" />}
+                {active && <Check className="cf-icon-pop h-3.5 w-3.5 shrink-0 text-blue-700" />}
                 <span className="max-w-[200px] truncate">{item.label}</span>
                 <span className={`tabular-nums text-[10px] ${active ? 'text-blue-700/80' : 'text-slate-400'}`}>
                   {item.count}
@@ -100,13 +100,13 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
               key={item.value}
               type="button"
               onClick={() => onSelect(item.value)}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`cf-chip-tap inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
                 active
-                  ? 'border-blue-700 bg-blue-50 text-blue-800'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-blue-700 bg-blue-50 text-blue-800 shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
-              {active && <Check className="h-3.5 w-3.5 shrink-0 text-blue-700" />}
+              {active && <Check className="cf-icon-pop h-3.5 w-3.5 shrink-0 text-blue-700" />}
               <span>{item.label}</span>
             </button>
           );

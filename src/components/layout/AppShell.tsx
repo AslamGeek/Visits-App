@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   ChevronDown,
@@ -45,6 +45,98 @@ export const AppShell: React.FC<AppShellProps> = ({
   const { user, activeOrg, organizations, switchOrganization, signOut, mode } = useAuth();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
+  const [topBarVisible, setTopBarVisible] = useState(false);
+  const lastScrollYRef = useRef(0);
+  const suppressRevealUntilRef = useRef(0);
+
+  // Always start with the mobile top bar hidden whenever switching tabs or opening/closing profiles
+  useEffect(() => {
+    setTopBarVisible(false);
+    suppressRevealUntilRef.current = performance.now() + 250;
+    lastScrollYRef.current = typeof window !== 'undefined' ? Math.max(0, window.scrollY) : 0;
+  }, [activeSection, hideMobileBottomNav]);
+
+  // Reveal the mobile top bar only when scrolling up (or pulling down while already at top)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let trackingTouch = false;
+
+    lastScrollYRef.current = Math.max(0, window.scrollY);
+
+    const handleScroll = () => {
+      if (!mq.matches) return;
+      const y = Math.max(0, window.scrollY);
+      const delta = y - lastScrollYRef.current;
+      if (performance.now() < suppressRevealUntilRef.current) {
+        lastScrollYRef.current = y;
+        return;
+      }
+      if (Math.abs(delta) < 6) return;
+      if (delta < 0) {
+        setTopBarVisible(true);
+      } else {
+        setTopBarVisible(false);
+      }
+      lastScrollYRef.current = y;
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (!mq.matches || e.touches.length !== 1) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[role="dialog"], input, textarea, select')) {
+        trackingTouch = false;
+        return;
+      }
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      trackingTouch = true;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!mq.matches || !trackingTouch || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
+      if (Math.abs(dy) < 16 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
+      if (dy > 32 && window.scrollY <= 4) {
+        setTopBarVisible(true);
+        trackingTouch = false;
+      } else if (dy < -24) {
+        setTopBarVisible(false);
+        trackingTouch = false;
+      }
+    };
+
+    const handleTouchEnd = () => {
+      trackingTouch = false;
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (!mq.matches) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[role="dialog"]')) return;
+      if (e.deltaY < -12 && window.scrollY <= 4) {
+        setTopBarVisible(true);
+      } else if (e.deltaY > 12) {
+        setTopBarVisible(false);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('wheel', handleWheel, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('wheel', handleWheel);
+    };
+  }, []);
 
   const handleConfirmLogout = async () => {
     setLogoutBusy(true);
@@ -141,11 +233,21 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main viewport column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Compact Mobile Top Bar (52px) — scrolls away when browsing */}
-        <header className="relative z-30 flex h-[52px] items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md md:hidden print:hidden">
+        {/* Compact Mobile Top Bar (52px) — hidden by default everywhere, reveals on scroll up */}
+        <header
+          aria-hidden={!topBarVisible}
+          className={`fixed inset-x-0 top-0 z-30 flex h-[52px] items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 shadow-xs backdrop-blur-md transition-[transform,visibility] duration-200 ease-out md:hidden print:hidden ${
+            topBarVisible
+              ? 'visible translate-y-0 pointer-events-auto'
+              : 'invisible -translate-y-full pointer-events-none'
+          }`}
+        >
           <button
             type="button"
-            onClick={() => onNavigate('doctors')}
+            onClick={() => {
+              setTopBarVisible(false);
+              onNavigate('doctors');
+            }}
             className="flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
@@ -159,7 +261,10 @@ export const AppShell: React.FC<AppShellProps> = ({
             {activeSection === 'products' && (
               <button
                 type="button"
-                onClick={() => setLogoutOpen(true)}
+                onClick={() => {
+                  setTopBarVisible(false);
+                  setLogoutOpen(true);
+                }}
                 aria-label="Log out"
                 title="Log out"
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"

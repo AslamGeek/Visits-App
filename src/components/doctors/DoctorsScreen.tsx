@@ -358,13 +358,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       lastScrolledDoctorIdRef.current = selectedDoctorId;
 
       const scrollToProfileTop = () => {
-        if (window.innerWidth < 768) {
-          const mobileHeader = document.querySelector('header');
-          const headerHeight = mobileHeader ? mobileHeader.offsetHeight : 52;
-          window.scrollTo({ top: headerHeight, behavior: 'auto' });
-        } else {
-          window.scrollTo({ top: 0, behavior: 'auto' });
-        }
+        window.scrollTo({ top: 0, behavior: 'auto' });
       };
 
       scrollToProfileTop();

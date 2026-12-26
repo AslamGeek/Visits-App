@@ -661,6 +661,126 @@ html.dark .cf-card-return-highlight {
   animation: cf-refresh-slide 1150ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+@keyframes cf-tab-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cf-num-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.cf-tab-panel {
+  animation: cf-tab-in 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.cf-num-pop {
+  animation: cf-num-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tactile spring press for buttons, icon actions, and chips */
+.cf-press {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
+    border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.cf-press:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.cf-press-sm {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
+    border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.cf-press-sm:not(:disabled):active {
+  transform: scale(0.982);
+}
+
+.cf-chip-tap {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
+    border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.cf-chip-tap:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+/* Elevated, unmistakable Back button with sliding arrow nudge */
+.cf-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem 0 0.625rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--cf-border);
+  background-color: var(--cf-surface);
+  color: var(--cf-text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease,
+    border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.cf-back-btn:hover {
+  border-color: #bfdbfe;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.1);
+}
+
+.cf-back-btn:active {
+  transform: scale(0.94);
+  background-color: #dbeafe;
+}
+
+.cf-back-btn .cf-back-arrow {
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-back-btn:hover .cf-back-arrow {
+  transform: translate3d(-2px, 0, 0);
+}
+
+.cf-back-btn:active .cf-back-arrow {
+  transform: translate3d(-4px, 0, 0);
+}
+
+html.dark .cf-back-btn {
+  border-color: var(--cf-border-strong);
+  background-color: var(--cf-surface);
+  color: var(--cf-text-primary);
+  box-shadow: 0 1px 3px rgba(2, 6, 23, 0.45);
+}
+
+html.dark .cf-back-btn:hover {
+  border-color: var(--cf-blue-border-strong);
+  background-color: var(--cf-blue-soft);
+  color: var(--cf-blue-text-bright);
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.22);
+}
+
+html.dark .cf-back-btn:active {
+  background-color: var(--cf-blue-soft-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cf-backdrop-in,
   .cf-backdrop-out,
@@ -672,10 +792,20 @@ html.dark .cf-card-return-highlight {
   .cf-toast-out,
   .cf-icon-pop,
   .cf-pill-in,
+  .cf-tab-panel,
+  .cf-num-pop,
   .cf-card-return-highlight,
   .cf-refresh-bar,
   .cf-stagger > * {
     animation: none !important;
+  }
+
+  .cf-press,
+  .cf-press-sm,
+  .cf-chip-tap,
+  .cf-back-btn,
+  .cf-back-btn .cf-back-arrow {
+    transition: none !important;
   }
 }
 

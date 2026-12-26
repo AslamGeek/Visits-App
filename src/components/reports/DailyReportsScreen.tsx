@@ -181,7 +181,7 @@ const StepperNumberField: React.FC<StepperNumberFieldProps> = ({
         onClick={onDecrement}
         disabled={decrementDisabled}
         aria-label={decreaseLabel}
-        className="flex w-10 shrink-0 items-center justify-center border-r border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+        className="cf-press flex w-10 shrink-0 items-center justify-center border-r border-slate-200 text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
       >
         <Minus className="h-4 w-4" />
       </button>
@@ -200,7 +200,7 @@ const StepperNumberField: React.FC<StepperNumberFieldProps> = ({
         type="button"
         onClick={onIncrement}
         aria-label={increaseLabel}
-        className="flex w-10 shrink-0 items-center justify-center border-l border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 active:bg-slate-100"
+        className="cf-press flex w-10 shrink-0 items-center justify-center border-l border-slate-200 text-slate-600 hover:bg-slate-50 active:bg-slate-100"
       >
         <Plus className="h-4 w-4" />
       </button>
@@ -281,19 +281,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const prevTodayKeyRef = useRef(todayKey);
   const prevMonthKeyRef = useRef(currentMonthKey);
   const [copiedTab, setCopiedTab] = useState<ReportTab | null>(null);
-  const subTabsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const raf = window.requestAnimationFrame(() => {
-      const el = subTabsRef.current;
-      if (!el) return;
-      const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 8);
-      if (top > 0) {
-        window.scrollTo({ top, behavior: 'auto' });
-      }
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, []);
 
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyScriptEntry>>(() =>
     loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId))
@@ -634,10 +621,10 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
               role="radio"
               aria-checked={active}
               onClick={() => handleSelectWorkPlace(camp)}
-              className={`inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm font-medium transition-colors ${
+              className={`cf-chip-tap inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm font-medium ${
                 active
-                  ? 'border-blue-700 bg-blue-50 text-blue-800'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-blue-700 bg-blue-50 text-blue-800 shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
               {dotClass && <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />}
@@ -664,7 +651,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
       {/* Date Navigator + Tabs */}
       <div
-        ref={subTabsRef}
         className="flex flex-col gap-3 print:hidden"
       >
         <div className="flex items-center gap-2">
@@ -672,7 +658,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             type="button"
             onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
             aria-label="Previous day"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -684,14 +670,14 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             onChange={(e) => {
               if (e.target.value) setSelectedDate(e.target.value);
             }}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:w-[168px] sm:flex-none"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:w-[168px] sm:flex-none"
           />
 
           <button
             type="button"
             onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
             aria-label="Next day"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -700,7 +686,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             <button
               type="button"
               onClick={() => setSelectedDate(todayKey)}
-              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 whitespace-nowrap"
+              className="cf-press h-10 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100 whitespace-nowrap"
             >
               Today
             </button>
@@ -717,13 +703,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             role="tab"
             aria-selected={activeTab === 'morning'}
             onClick={() => setActiveTab('morning')}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap ${
+            className={`cf-chip-tap inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium sm:text-sm whitespace-nowrap ${
               activeTab === 'morning'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sun className="h-3.5 w-3.5" />
+            <Sun className={`h-3.5 w-3.5 ${activeTab === 'morning' ? 'cf-icon-pop text-amber-600' : ''}`} />
             Morning
           </button>
           <button
@@ -731,13 +717,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             role="tab"
             aria-selected={activeTab === 'evening'}
             onClick={() => setActiveTab('evening')}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap ${
+            className={`cf-chip-tap inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium sm:text-sm whitespace-nowrap ${
               activeTab === 'evening'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Moon className="h-3.5 w-3.5" />
+            <Moon className={`h-3.5 w-3.5 ${activeTab === 'evening' ? 'cf-icon-pop text-blue-700' : ''}`} />
             Evening
           </button>
           <button
@@ -745,13 +731,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             role="tab"
             aria-selected={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors sm:text-sm whitespace-nowrap ${
+            className={`cf-chip-tap inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium sm:text-sm whitespace-nowrap ${
               activeTab === 'history'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <History className="h-3.5 w-3.5" />
+            <History className={`h-3.5 w-3.5 ${activeTab === 'history' ? 'cf-icon-pop text-blue-700' : ''}`} />
             History
           </button>
         </div>
@@ -762,7 +748,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
         (isOffDay ? (
           offDayNotice
         ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div key="morning" className="cf-tab-panel grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-5">
             <h2 className="text-sm font-semibold text-slate-900">Morning Details</h2>
             {urgentCamps.length > 0 && (
@@ -781,7 +767,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                         key={item.camp}
                         type="button"
                         onClick={() => handleSelectWorkPlace(item.camp)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                        className={`cf-press-sm flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs ${
                           isOverdue
                             ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100/70'
                             : 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100/70'
@@ -807,9 +793,17 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 <button
                   type="button"
                   onClick={() => void handleCopy('morning')}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+                  className={`cf-press inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap ${
+                    copiedTab === 'morning'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  }`}
                 >
-                  {copiedTab === 'morning' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedTab === 'morning' ? (
+                    <Check key="check" className="cf-icon-pop h-3.5 w-3.5" />
+                  ) : (
+                    <Copy key="copy" className="h-3.5 w-3.5" />
+                  )}
                   {copiedTab === 'morning' ? 'Copied' : 'Copy'}
                 </button>
                 <a
@@ -819,7 +813,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                   onClick={() => updateEntry({ workPlace: draftWorkPlace })}
                   aria-label="Send morning message on WhatsApp"
                   title="Send on WhatsApp"
-                  className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  className="cf-press inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                 >
                   <WhatsAppIcon className="h-[18px] w-[18px]" />
                 </a>
@@ -837,7 +831,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
         (isOffDay ? (
           offDayNotice
         ) : (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
+        <div key="evening" className="cf-tab-panel grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
           <section className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-3.5 pt-4 sm:p-5 lg:col-span-6 lg:self-start">
             <h2 className="sr-only sm:not-sr-only sm:mb-4 sm:text-sm sm:font-semibold sm:text-slate-900">
               Evening Entry
@@ -904,9 +898,17 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 <button
                   type="button"
                   onClick={() => void handleCopy('evening')}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+                  className={`cf-press inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium whitespace-nowrap ${
+                    copiedTab === 'evening'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  }`}
                 >
-                  {copiedTab === 'evening' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedTab === 'evening' ? (
+                    <Check key="check" className="cf-icon-pop h-3.5 w-3.5" />
+                  ) : (
+                    <Copy key="copy" className="h-3.5 w-3.5" />
+                  )}
                   {copiedTab === 'evening' ? 'Copied' : 'Copy'}
                 </button>
                 <a
@@ -915,7 +917,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                   rel="noopener noreferrer"
                   aria-label="Send evening message on WhatsApp"
                   title="Send on WhatsApp"
-                  className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  className="cf-press inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                 >
                   <WhatsAppIcon className="h-[18px] w-[18px]" />
                 </a>
@@ -930,7 +932,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
       {/* History Tab: 14-day Camp Visit Tracker + Monthly Daily Records */}
       {activeTab === 'history' && (
-        <div className="space-y-4">
+        <div key="history" className="cf-tab-panel space-y-4">
           {/* 14-day Camp Visit Tracker */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
@@ -1003,18 +1005,18 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                   type="button"
                   onClick={() => setHistoryMonth((m) => shiftMonthKey(m, -1))}
                   aria-label="Previous month"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  className="cf-press flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="min-w-[116px] text-center text-xs font-medium text-slate-800 sm:text-sm whitespace-nowrap">
+                <span key={historyMonth} className="cf-banner-in min-w-[116px] text-center text-xs font-medium text-slate-800 sm:text-sm whitespace-nowrap">
                   {historyMonthLabel}
                 </span>
                 <button
                   type="button"
                   onClick={() => setHistoryMonth((m) => shiftMonthKey(m, 1))}
                   aria-label="Next month"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  className="cf-press flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -1022,28 +1024,28 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             </div>
 
             {/* Monthly Totals Strip */}
-            <div className="grid grid-cols-4 gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-5">
+            <div key={`totals-${historyMonth}`} className="grid grid-cols-4 gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-5">
               <div>
                 <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">Drs</p>
-                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                <p className="cf-num-pop font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
                   {historyMonthSummary.doctors}
                 </p>
               </div>
               <div>
                 <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">Chs</p>
-                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                <p className="cf-num-pop font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
                   {historyMonthSummary.chemists}
                 </p>
               </div>
               <div>
                 <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">Conv</p>
-                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                <p className="cf-num-pop font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
                   {historyMonthSummary.conversions}
                 </p>
               </div>
               <div>
                 <p className="text-[10.5px] font-medium text-slate-500 sm:text-xs">POB</p>
-                <p className="font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
+                <p className="cf-num-pop font-display text-sm font-semibold text-slate-900 tabular-nums sm:text-base">
                   {historyMonthSummary.pob}
                 </p>
               </div>
@@ -1066,7 +1068,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                         setSelectedDate(rec.dateKey);
                         setActiveTab('evening');
                       }}
-                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 sm:px-5"
+                      className="cf-press-sm flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50/80 sm:px-5"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-slate-900 tabular-nums">

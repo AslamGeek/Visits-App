@@ -856,31 +856,31 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             setView((prev) => (prev === 'saved' ? 'builder' : 'saved'));
           }}
           aria-pressed={view === 'saved'}
-          className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+          className={`cf-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium whitespace-nowrap ${
             view === 'saved'
-              ? 'border-blue-700 bg-blue-50 text-blue-800'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'border-blue-700 bg-blue-50 text-blue-800 shadow-xs'
+              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
           }`}
         >
-          <History className="h-3.5 w-3.5" />
+          <History className={`h-3.5 w-3.5 ${view === 'saved' ? 'cf-icon-pop' : ''}`} />
           <span>Saved</span>
         </button>
       </div>
 
       {view === 'saved' ? (
-        <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <section key="saved" className="cf-tab-panel rounded-2xl border border-slate-200 bg-white overflow-hidden">
           <div className="border-b border-slate-100 px-4 py-3 sm:px-5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => handleChangeSavedMonth(shiftMonthKey(savedMonth, -1))}
                 aria-label="Previous month"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                className="cf-press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
 
-              <div className="min-w-0 text-center">
+              <div key={savedMonth} className="cf-banner-in min-w-0 text-center">
                 <p className="truncate text-sm font-semibold text-slate-900">{savedMonthLabel}</p>
                 <p className="text-[11px] text-slate-500 tabular-nums">
                   {savedMonthSummary.bundles} {savedMonthSummary.bundles === 1 ? 'bundle' : 'bundles'}
@@ -894,7 +894,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 type="button"
                 onClick={() => handleChangeSavedMonth(shiftMonthKey(savedMonth, 1))}
                 aria-label="Next month"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                className="cf-press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -1025,7 +1025,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                     </button>
 
                     {expanded && (
-                      <div className="space-y-4 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-5">
+                      <div className="cf-banner-in space-y-4 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-5">
                         <div>
                           <p className="mb-1.5 text-xs font-medium text-slate-600 tabular-nums">
                             Doctors ({entry.doctors.length})
@@ -1117,7 +1117,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           )}
         </section>
       ) : (
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div key="builder" className="cf-tab-panel grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Selection Panel */}
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6 lg:self-start">
           {/* Date Picker */}
@@ -1126,7 +1126,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               type="button"
               onClick={() => setBundleDate((d) => shiftDateKey(d, -1))}
               aria-label="Previous day"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -1137,13 +1137,13 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               onChange={(e) => {
                 if (e.target.value) setBundleDate(e.target.value);
               }}
-              className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
             />
             <button
               type="button"
               onClick={() => setBundleDate((d) => shiftDateKey(d, 1))}
               aria-label="Next day"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -1151,7 +1151,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               <button
                 type="button"
                 onClick={() => setBundleDate(todayKey)}
-                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 whitespace-nowrap"
+                className="cf-press h-10 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100 whitespace-nowrap"
               >
                 Today
               </button>
@@ -1185,13 +1185,13 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                   ? `${offDayLabel} · Off day${isCurrentDateSavedOffDay ? ' (Saved)' : ''}`
                   : 'Holiday / Sunday'
               }
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+              className={`cf-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
                 isOffDay
-                  ? 'border-amber-300 bg-amber-50 text-amber-700'
+                  ? 'border-amber-300 bg-amber-50 text-amber-700 shadow-xs'
                   : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
-              <CalendarOff className="h-4 w-4" />
+              <CalendarOff className={`h-4 w-4 ${isOffDay ? 'cf-icon-pop' : ''}`} />
             </button>
           </div>
 

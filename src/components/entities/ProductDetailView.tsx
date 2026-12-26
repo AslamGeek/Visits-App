@@ -171,7 +171,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           onClick={onEdit}
           aria-label="Edit product"
           title="Edit product"
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-[background-color,border-color,color,transform] duration-150 hover:bg-slate-50 hover:text-slate-900 active:scale-95 whitespace-nowrap"
+          className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
         >
           <Edit3 className="h-3.5 w-3.5" />
           <span>Edit</span>
@@ -180,9 +180,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[36px] items-center gap-1.5 px-1 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 whitespace-nowrap"
+          className="cf-back-btn"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="cf-back-arrow h-4 w-4" />
           Back to Products
         </button>
       </div>
