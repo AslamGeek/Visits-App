@@ -429,20 +429,14 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
       {/* Active Filter Summary */}
       {(hasAnyFilter || filters.sort !== DEFAULT_PRODUCT_FILTERS.sort) && (
         <div className="cf-banner-in flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 sm:text-xs">
-          {hasAnyFilter && (
-            <span>
-              <strong className="font-semibold text-slate-900 tabular-nums">{items.length}</strong> matching product{items.length === 1 ? '' : 's'}
-            </span>
-          )}
-          {hasAnyFilter && filters.sort !== DEFAULT_PRODUCT_FILTERS.sort && (
-            <span aria-hidden="true">·</span>
-          )}
           {filters.sort !== DEFAULT_PRODUCT_FILTERS.sort && (
-            <span className="font-medium text-blue-700">
-              {PRODUCT_SORT_LABELS[filters.sort]}
-            </span>
+            <>
+              <span className="font-medium text-blue-700">
+                {PRODUCT_SORT_LABELS[filters.sort]}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
           )}
-          <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={clearFilters}

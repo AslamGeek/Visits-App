@@ -744,20 +744,14 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               <span aria-hidden="true">·</span>
             </>
           )}
-          {hasAnyFilter && (
-            <span>
-              <strong className="font-semibold text-slate-900 tabular-nums">{result?.total ?? 0}</strong> matching doctor{result?.total === 1 ? '' : 's'}
-            </span>
-          )}
-          {hasAnyFilter && filters.sort !== DEFAULT_FILTERS.sort && (
-            <span aria-hidden="true">·</span>
-          )}
           {filters.sort !== DEFAULT_FILTERS.sort && (
-            <span className="font-medium text-blue-700">
-              {DOCTOR_SORT_LABELS[filters.sort]}
-            </span>
+            <>
+              <span className="font-medium text-blue-700">
+                {DOCTOR_SORT_LABELS[filters.sort]}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
           )}
-          <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={clearFilters}

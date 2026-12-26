@@ -21,7 +21,6 @@ import {
   isSundayDateKey,
   loadOffDaysMap,
   loadReportWorkPlaceForDate,
-  reportDraftWorkPlaceStorageKey,
   reportEntriesStorageKey,
   saveOffDaysMap,
   shiftDateKey,
@@ -454,9 +453,8 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   useEffect(() => {
     const entriesKey = reportEntriesStorageKey(orgId);
-    const draftsKey = reportDraftWorkPlaceStorageKey(orgId);
     const handleStorage = (e: StorageEvent) => {
-      if (e.key !== null && e.key !== entriesKey && e.key !== draftsKey) return;
+      if (e.key !== null && e.key !== entriesKey) return;
       const reportCamp = loadReportWorkPlaceForDate(orgId, bundleDate);
       if (!reportCamp) return;
       if (reportCamp.trim().toLowerCase() !== bundleCamp.trim().toLowerCase()) {
@@ -846,19 +844,21 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               type="button"
               onClick={() => setBundleDate(todayKey)}
               aria-label={`Viewing ${isOffDay ? `${offDayLabel} off day` : bundleCamp} on ${formatReportDisplayDate(bundleDate)}. Tap to jump to today.`}
-              className="cf-press-sm mt-0.5 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md text-left text-xs font-medium text-blue-700 tabular-nums transition-colors hover:text-blue-800"
+              className="cf-press-sm mt-0.5 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md text-left text-xs font-medium text-blue-700 transition-colors hover:text-blue-800"
             >
               <span className="truncate">
-                {`${isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · ${formatReportDisplayDate(bundleDate)}`}
+                {isOffDay ? `${offDayLabel} · Off day` : bundleCamp}
               </span>
               <span aria-hidden="true">·</span>
               <span className="shrink-0 underline decoration-blue-300 underline-offset-2">Today</span>
             </button>
           ) : (
-            <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            <p className="mt-0.5 text-xs text-slate-500">
               {view === 'saved'
                 ? savedMonthLabel
-                : `${isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · ${formatReportDisplayDate(bundleDate)}`}
+                : isOffDay
+                  ? `${offDayLabel} · Off day`
+                  : bundleCamp}
             </p>
           )}
         </div>
@@ -1205,7 +1205,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           {isOffDay ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
               {isCurrentDateSavedOffDay
-                ? `${offDayLabel} off day is saved for ${formatReportDisplayDate(bundleDate)}.`
+                ? `${offDayLabel} off day is saved.`
                 : `${offDayLabel} selected. Tap Save to record this off day without doctor visits.`}
             </div>
           ) : (
@@ -1470,8 +1470,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 <CalendarX weight="duotone" className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900">{offDayLabel} — Off day</p>
-                  <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                    {formatReportDisplayDate(bundleDate)} ·{' '}
+                  <p className="mt-0.5 text-xs text-slate-500">
                     {isCurrentDateSavedOffDay ? 'Saved' : 'Ready to save'}
                   </p>
                 </div>

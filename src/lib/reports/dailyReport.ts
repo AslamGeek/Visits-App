@@ -728,18 +728,3 @@ export function resolveCampIdsByName(
   }
   return ids;
 }
-
-export function saveReportDraftWorkPlace(orgId: string, dateKey: string, workPlace: string): void {
-  if (typeof window === 'undefined' || !dateKey) return;
-  const trimmed = workPlace.trim();
-  if (!trimmed) return;
-  try {
-    const key = reportDraftWorkPlaceStorageKey(orgId);
-    const raw = window.localStorage.getItem(key);
-    const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-    const next = parsed && typeof parsed === 'object' ? { ...parsed, [dateKey]: trimmed } : { [dateKey]: trimmed };
-    window.localStorage.setItem(key, JSON.stringify(next));
-  } catch {
-    // Ignore storage quota or privacy-mode errors
-  }
-}
