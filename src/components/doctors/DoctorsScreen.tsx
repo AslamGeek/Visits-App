@@ -2,7 +2,10 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  ArrowDownAZ,
+  ArrowUpZA,
   Building2,
+  Clock,
   Pill,
   Plus,
   Search,
@@ -10,7 +13,7 @@ import {
   Store,
   X,
 } from 'lucide-react';
-import type { Camp, DoctorFilters } from '../../types/crm';
+import type { Camp, DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrentDate } from '../../hooks/useCurrentDate';
 import { useToast } from '../ui/Toast';
@@ -42,6 +45,26 @@ const DEFAULT_FILTERS: DoctorFilters = {
   page: 1,
   pageSize: 12,
 };
+
+const DOCTOR_SORT_ORDER: readonly DoctorSortOption[] = [
+  'rx_first',
+  'name_asc',
+  'name_desc',
+  'created_desc',
+];
+
+const DOCTOR_SORT_LABELS: Record<DoctorSortOption, string> = {
+  rx_first: 'Rx First',
+  name_asc: 'Name A–Z',
+  name_desc: 'Name Z–A',
+  created_desc: 'Newest',
+  updated_desc: 'Recently Updated',
+};
+
+function getNextDoctorSort(current: DoctorSortOption): DoctorSortOption {
+  const idx = DOCTOR_SORT_ORDER.indexOf(current);
+  return DOCTOR_SORT_ORDER[(idx + 1) % DOCTOR_SORT_ORDER.length];
+}
 
 interface DoctorsSessionFilterState {
   dayKey: string;
@@ -138,6 +161,45 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const [addEditOpen, setAddEditOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState(false);
   const [cleaningSpecialties, setCleaningSpecialties] = useState(false);
+  const [sortHint, setSortHint] = useState<DoctorSortOption | null>(null);
+  const sortHintTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (sortHintTimerRef.current !== null) {
+        window.clearTimeout(sortHintTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const handleCycleSort = () => {
+    const next = getNextDoctorSort(filters.sort);
+    updateSessionFilters((f) => ({ ...f, sort: next, page: 1 }));
+    setSortHint(next);
+    if (sortHintTimerRef.current !== null) {
+      window.clearTimeout(sortHintTimerRef.current);
+    }
+    sortHintTimerRef.current = window.setTimeout(() => {
+      setSortHint(null);
+      sortHintTimerRef.current = null;
+    }, 1500);
+  };
+
+  const renderSortIcon = (sort: DoctorSortOption) => {
+    const cls = 'cf-icon-pop h-[18px] w-[18px] shrink-0';
+    switch (sort) {
+      case 'name_asc':
+        return <ArrowDownAZ key={sort} className={cls} />;
+      case 'name_desc':
+        return <ArrowUpZA key={sort} className={cls} />;
+      case 'created_desc':
+        return <Clock key={sort} className={cls} />;
+      case 'rx_first':
+      default:
+        return <Pill key={sort} className={cls} />;
+    }
+  };
 
   const effectiveFilters = useMemo(
     () => ({ ...filters, search: searchInput }),
@@ -587,6 +649,32 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           )}
         </button>
 
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={handleCycleSort}
+            aria-label={`Sort: ${DOCTOR_SORT_LABELS[filters.sort]}. Tap to change.`}
+            title={`Sort: ${DOCTOR_SORT_LABELS[filters.sort]} (tap to switch)`}
+            className={`cf-press inline-flex h-11 w-11 items-center justify-center rounded-lg border ${
+              filters.sort !== DEFAULT_FILTERS.sort
+                ? 'border-blue-700 bg-blue-50 text-blue-800 shadow-xs'
+                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            {renderSortIcon(filters.sort)}
+          </button>
+          {sortHint && (
+            <span
+              key={sortHint}
+              role="status"
+              aria-live="polite"
+              className="cf-banner-in pointer-events-none absolute right-0 top-[calc(100%+6px)] z-20 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-lg"
+            >
+              {DOCTOR_SORT_LABELS[sortHint]}
+            </span>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={() => {
@@ -641,7 +729,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       </section>
 
       {/* Active Filter Summary */}
-      {hasAnyFilter && (
+      {(hasAnyFilter || filters.sort !== DEFAULT_FILTERS.sort) && (
         <div className="cf-banner-in flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 sm:text-xs">
           {activeCampNames.length > 0 && (
             <>
@@ -649,16 +737,26 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               <span aria-hidden="true">·</span>
             </>
           )}
-          <span>
-            <strong className="font-semibold text-slate-900 tabular-nums">{result?.total ?? 0}</strong> matching doctor{result?.total === 1 ? '' : 's'}
-          </span>
+          {hasAnyFilter && (
+            <span>
+              <strong className="font-semibold text-slate-900 tabular-nums">{result?.total ?? 0}</strong> matching doctor{result?.total === 1 ? '' : 's'}
+            </span>
+          )}
+          {hasAnyFilter && filters.sort !== DEFAULT_FILTERS.sort && (
+            <span aria-hidden="true">·</span>
+          )}
+          {filters.sort !== DEFAULT_FILTERS.sort && (
+            <span className="font-medium text-blue-700">
+              {DOCTOR_SORT_LABELS[filters.sort]}
+            </span>
+          )}
           <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={clearFilters}
             className="font-medium text-blue-700 hover:text-blue-800"
           >
-            Clear filters
+            {hasAnyFilter ? 'Clear filters' : 'Reset sort'}
           </button>
         </div>
       )}

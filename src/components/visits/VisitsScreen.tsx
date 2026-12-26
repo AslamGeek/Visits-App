@@ -841,11 +841,26 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">DCR</h1>
-          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-            {view === 'saved'
-              ? savedMonthLabel
-              : `${isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · ${formatReportDisplayDate(bundleDate)}`}
-          </p>
+          {view === 'builder' && bundleDate !== todayKey ? (
+            <button
+              type="button"
+              onClick={() => setBundleDate(todayKey)}
+              aria-label={`Viewing ${isOffDay ? `${offDayLabel} off day` : bundleCamp} on ${formatReportDisplayDate(bundleDate)}. Tap to jump to today.`}
+              className="cf-press-sm mt-0.5 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md text-left text-xs font-medium text-blue-700 tabular-nums transition-colors hover:text-blue-800"
+            >
+              <span className="truncate">
+                {`${isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · ${formatReportDisplayDate(bundleDate)}`}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="shrink-0 underline decoration-blue-300 underline-offset-2">Today</span>
+            </button>
+          ) : (
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              {view === 'saved'
+                ? savedMonthLabel
+                : `${isOffDay ? `${offDayLabel} · Off day` : bundleCamp} · ${formatReportDisplayDate(bundleDate)}`}
+            </p>
+          )}
         </div>
 
         <button
@@ -1147,15 +1162,6 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-            {bundleDate !== todayKey && (
-              <button
-                type="button"
-                onClick={() => setBundleDate(todayKey)}
-                className="cf-press h-10 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100 whitespace-nowrap"
-              >
-                Today
-              </button>
-            )}
           </div>
 
           {/* Camp Dropdown + Compact Holiday / Sunday Icon Toggle */}

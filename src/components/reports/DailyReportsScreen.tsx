@@ -644,9 +644,24 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       {/* Header */}
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Daily Reports</h1>
-        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-          {displayDate}{weekdayLabel ? ` · ${weekdayLabel}` : ''}
-        </p>
+        {selectedDate !== todayKey ? (
+          <button
+            type="button"
+            onClick={() => setSelectedDate(todayKey)}
+            aria-label={`Viewing ${displayDate}${weekdayLabel ? `, ${weekdayLabel}` : ''}. Tap to jump to today.`}
+            className="cf-press-sm mt-0.5 inline-flex items-center gap-1 rounded-md text-xs font-medium text-blue-700 tabular-nums transition-colors hover:text-blue-800"
+          >
+            <span>
+              {displayDate}{weekdayLabel ? ` · ${weekdayLabel}` : ''}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="underline decoration-blue-300 underline-offset-2">Today</span>
+          </button>
+        ) : (
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {displayDate}{weekdayLabel ? ` · ${weekdayLabel}` : ''}
+          </p>
+        )}
       </div>
 
       {/* Date Navigator + Tabs */}
@@ -681,64 +696,64 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           >
             <ChevronRight className="h-4 w-4" />
           </button>
-
-          {selectedDate !== todayKey && (
-            <button
-              type="button"
-              onClick={() => setSelectedDate(todayKey)}
-              className="cf-press h-10 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100 whitespace-nowrap"
-            >
-              Today
-            </button>
-          )}
         </div>
 
         <div
           role="tablist"
           aria-label="Report type"
-          className="inline-grid grid-cols-3 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-fit"
+          className="relative inline-grid grid-cols-3 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-fit"
         >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-lg bg-white shadow-xs transition-transform duration-200 ease-out motion-reduce:transition-none"
+            style={{
+              width: 'calc((100% - 8px) / 3)',
+              transform: `translateX(${
+                (activeTab === 'morning' ? 0 : activeTab === 'evening' ? 1 : 2) * 100
+              }%)`,
+            }}
+          />
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'morning'}
             onClick={() => setActiveTab('morning')}
-            className={`cf-chip-tap inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium sm:text-sm whitespace-nowrap ${
+            className={`relative z-10 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-150 sm:px-3.5 whitespace-nowrap ${
               activeTab === 'morning'
-                ? 'bg-white text-slate-900 shadow-xs'
+                ? 'text-slate-900'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sun className={`h-3.5 w-3.5 ${activeTab === 'morning' ? 'cf-icon-pop text-amber-600' : ''}`} />
-            Morning
+            <Sun className={`h-3.5 w-3.5 shrink-0 ${activeTab === 'morning' ? 'cf-icon-pop text-amber-600' : ''}`} />
+            <span>Morning</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'evening'}
             onClick={() => setActiveTab('evening')}
-            className={`cf-chip-tap inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium sm:text-sm whitespace-nowrap ${
+            className={`relative z-10 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-150 sm:px-3.5 whitespace-nowrap ${
               activeTab === 'evening'
-                ? 'bg-white text-slate-900 shadow-xs'
+                ? 'text-slate-900'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Moon className={`h-3.5 w-3.5 ${activeTab === 'evening' ? 'cf-icon-pop text-blue-700' : ''}`} />
-            Evening
+            <Moon className={`h-3.5 w-3.5 shrink-0 ${activeTab === 'evening' ? 'cf-icon-pop text-blue-700' : ''}`} />
+            <span>Evening</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`cf-chip-tap inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium sm:text-sm whitespace-nowrap ${
+            className={`relative z-10 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-150 sm:px-3.5 whitespace-nowrap ${
               activeTab === 'history'
-                ? 'bg-white text-slate-900 shadow-xs'
+                ? 'text-slate-900'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <History className={`h-3.5 w-3.5 ${activeTab === 'history' ? 'cf-icon-pop text-blue-700' : ''}`} />
-            History
+            <History className={`h-3.5 w-3.5 shrink-0 ${activeTab === 'history' ? 'cf-icon-pop text-blue-700' : ''}`} />
+            <span>History</span>
           </button>
         </div>
       </div>
