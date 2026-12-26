@@ -348,11 +348,14 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   );
   const activeFilterCount = countActiveProductFilters(filters);
   const hasAnyFilter = activeFilterCount > 0 || Boolean(filters.search.trim());
-  const clearFilters = () =>
-    setFilters((prev) => ({
-      ...DEFAULT_PRODUCT_FILTERS,
-      sort: prev.sort,
-    }));
+  const clearFilters = () => {
+    if (sortHintTimerRef.current !== null) {
+      window.clearTimeout(sortHintTimerRef.current);
+      sortHintTimerRef.current = null;
+    }
+    setSortHint(null);
+    setFilters({ ...DEFAULT_PRODUCT_FILTERS });
+  };
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['products', orgId] });
