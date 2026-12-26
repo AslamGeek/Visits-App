@@ -33,9 +33,40 @@ const DoctorFiltersSheet = lazy(() =>
 const DoctorFormModal = lazy(() =>
   import('./DoctorFormModal').then((m) => ({ default: m.DoctorFormModal }))
 );
-const DoctorDetailView = lazy(() =>
-  import('./DoctorDetailView').then((m) => ({ default: m.DoctorDetailView }))
-);
+let LoadedDoctorDetailView: React.ComponentType<
+  React.ComponentProps<typeof import('./DoctorDetailView').DoctorDetailView>
+> | null = null;
+let doctorDetailPromise: Promise<{
+  default: React.ComponentType<
+    React.ComponentProps<typeof import('./DoctorDetailView').DoctorDetailView>
+  >;
+}> | null = null;
+
+function preloadDoctorDetailView() {
+  if (!doctorDetailPromise) {
+    doctorDetailPromise = import('./DoctorDetailView')
+      .then((m) => {
+        LoadedDoctorDetailView = m.DoctorDetailView;
+        return { default: m.DoctorDetailView };
+      })
+      .catch((err) => {
+        doctorDetailPromise = null;
+        throw err;
+      });
+  }
+  return doctorDetailPromise;
+}
+
+const LazyDoctorDetailView = lazy(preloadDoctorDetailView);
+
+const DoctorDetailView: React.FC<
+  React.ComponentProps<typeof import('./DoctorDetailView').DoctorDetailView>
+> = (props) => {
+  if (LoadedDoctorDetailView) {
+    return <LoadedDoctorDetailView {...props} />;
+  }
+  return <LazyDoctorDetailView {...props} />;
+};
 
 const DEFAULT_FILTERS: DoctorFilters = {
   search: '',
@@ -384,6 +415,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   });
 
   const prefetchDoctor = (doctorId: string) => {
+    void preloadDoctorDetailView().catch(() => {});
     if (!orgId) return;
     void queryClient.prefetchQuery({
       queryKey: ['doctor-detail', orgId, doctorId],
@@ -843,7 +875,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             <p className="mt-1 text-xs text-slate-500">
               {hasAnyFilter
                 ? 'Try clearing a filter or broadening your search term.'
-                : 'Add your first doctor or import your existing spreadsheet from Import Data.'}
+                : 'Add your first doctor to start building your territory directory.'}
             </p>
             <div className="mt-4 flex items-center justify-center gap-2">
               {hasAnyFilter ? (
@@ -886,6 +918,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                   data-prescriber-status={isRx ? 'Rx' : effectiveStatus || 'unset'}
                   onMouseEnter={() => prefetchDoctor(doc.id)}
                   onPointerDown={() => prefetchDoctor(doc.id)}
+                  onTouchStart={() => prefetchDoctor(doc.id)}
                   onFocus={() => prefetchDoctor(doc.id)}
                   className={`group flex flex-col rounded-2xl border transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
                     isRx
