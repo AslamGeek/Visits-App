@@ -99,7 +99,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   useBackButtonHandler(Boolean(selectedProductId && !formOpen), () => {
     shouldRestoreScrollRef.current = true;
     onSelectProductId(null);
-  });
+  }, 2);
 
   useLayoutEffect(() => {
     if (!selectedProductId && shouldRestoreScrollRef.current) {

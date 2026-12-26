@@ -15,6 +15,8 @@ import { CampsScreen } from './components/entities/CampsScreen';
 import { VisitsScreen } from './components/visits/VisitsScreen';
 import { ArrowLeft } from 'lucide-react';
 import { DailyReportsScreen } from './components/reports/DailyReportsScreen';
+import { useBackButtonHandler, useExitGuard } from './lib/utils/backStack';
+import { SwipeBackIndicator } from './components/ui/SwipeBackIndicator';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,6 +35,21 @@ const WorkspaceApp: React.FC = () => {
   const [section, setSection] = useState<AppSection>('doctors');
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+
+  // Require a double swipe back on the root Doctors tab to exit (without logging out).
+  useExitGuard(Boolean(user && !needsWorkspaceSetup));
+
+  // Any secondary tab (Products, Reports, DCR, Pharmacies, Hospitals, Camps)
+  // swipes / presses back cleanly to the Doctors tab.
+  useBackButtonHandler(
+    Boolean(user && !needsWorkspaceSetup && section !== 'doctors'),
+    () => {
+      setSelectedDoctorId(null);
+      setSelectedProductId(null);
+      setSection('doctors');
+    },
+    1
+  );
 
   if (isLoading) {
     return (
@@ -141,6 +158,7 @@ const WorkspaceApp: React.FC = () => {
         {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
         {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
       </div>
+      <SwipeBackIndicator />
     </AppShell>
   );
 };

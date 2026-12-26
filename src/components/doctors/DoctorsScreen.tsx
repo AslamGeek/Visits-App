@@ -285,7 +285,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     }
   };
 
-  useBackButtonHandler(Boolean(selectedDoctorId), () => onSelectDoctorId(null));
+  useBackButtonHandler(Boolean(selectedDoctorId), () => onSelectDoctorId(null), 2);
 
   const openDoctorProfile = (doctorId: string) => {
     savedListScrollYRef.current = window.scrollY;

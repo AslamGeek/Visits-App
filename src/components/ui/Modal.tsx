@@ -69,7 +69,7 @@ export const Modal: React.FC<ModalProps> = ({
   const [closing, setClosing] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  useBackButtonHandler(open, () => onCloseRef.current());
+  useBackButtonHandler(open, () => onCloseRef.current(), 3);
 
   useEffect(() => {
     ensureResumeUnlockListener();
