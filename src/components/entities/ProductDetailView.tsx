@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   ArrowLeft,
   CaretRight,
   PencilSimple,
-  Users,
 } from '@phosphor-icons/react';
 import type { Doctor, Product } from '../../types/crm';
-import { Modal } from '../ui/Modal';
 import {
   computeEffectivePriceExGst,
   computeLandingRateInclGst,
@@ -33,7 +31,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onEdit,
   onOpenDoctor,
 }) => {
-  const [doctorsModalOpen, setDoctorsModalOpen] = useState(false);
   const meta = parseProductMeta(product.description);
   const margins = computeProductMargins(meta.mrp, meta.ptr, meta.pts);
   const effectivePrice = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
@@ -156,45 +153,24 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       emptyText: 'Not set',
       mono: true,
     },
-    {
-      label: 'Specialties',
-      value: meta.specialties.length > 0 ? meta.specialties.join(', ') : null,
-      emptyText: 'Not set',
-    },
   ];
 
   const hasHeroMeta = Boolean(subtitleLine || statusLabel || meta.scheme);
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Top action bar: Edit & Doctors on the left, Back to Products on the right */}
+      {/* Top action bar: Edit on the left, Back to Products on the right */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label="Edit product"
-            title="Edit product"
-            className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
-          >
-            <PencilSimple className="h-3.5 w-3.5" />
-            <span>Edit</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setDoctorsModalOpen(true)}
-            aria-label={`Associated doctors (${doctors.length})`}
-            title="View associated doctors"
-            className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
-          >
-            <Users weight="duotone" className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>Doctors</span>
-            <span className="font-mono text-[11px] tabular-nums text-slate-500">
-              {isLoadingDoctors ? '…' : doctors.length}
-            </span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label="Edit product"
+          title="Edit product"
+          className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
+        >
+          <PencilSimple className="h-3.5 w-3.5" />
+          <span>Edit</span>
+        </button>
 
         <button
           type="button"
@@ -289,6 +265,58 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 </dd>
               </div>
             ))}
+
+            {/* Specialties listed line by line */}
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2.5 dark:border-slate-800/80">
+              <dt className="shrink-0 pt-0.5 text-xs font-medium text-slate-500">
+                Specialties
+              </dt>
+              <dd className="min-w-0 text-right">
+                {meta.specialties.length > 0 ? (
+                  <ul className="flex flex-col items-end gap-1">
+                    {meta.specialties.map((spec) => (
+                      <li
+                        key={spec}
+                        className="text-sm font-semibold leading-snug text-slate-900"
+                      >
+                        {spec}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-sm text-slate-400">Not set</span>
+                )}
+              </dd>
+            </div>
+
+            {/* Associated Doctors listed line by line, tappable directly to profile */}
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2.5 dark:border-slate-800/80">
+              <dt className="shrink-0 pt-0.5 text-xs font-medium text-slate-500">
+                Associated Doctors
+              </dt>
+              <dd className="min-w-0 text-right">
+                {isLoadingDoctors ? (
+                  <span className="text-sm text-slate-400">…</span>
+                ) : doctors.length === 0 ? (
+                  <span className="text-sm text-slate-400">None</span>
+                ) : (
+                  <ul className="flex flex-col items-end gap-1">
+                    {doctors.map((d) => (
+                      <li key={d.id} className="max-w-full">
+                        <button
+                          type="button"
+                          onClick={() => onOpenDoctor(d.id)}
+                          className="inline-flex max-w-full items-center gap-1 text-right text-sm font-semibold leading-snug text-blue-700 transition-colors hover:text-blue-800 hover:underline active:opacity-75 dark:text-blue-400 dark:hover:text-blue-300"
+                        >
+                          <span className="truncate">{d.name}</span>
+                          <CaretRight weight="bold" className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+            </div>
           </dl>
 
           {meta.cleanDescription && (
@@ -303,55 +331,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           )}
         </section>
       </article>
-
-      {/* Associated Doctors Modal */}
-      <Modal
-        open={doctorsModalOpen}
-        onClose={() => setDoctorsModalOpen(false)}
-        title={`Associated Doctors (${isLoadingDoctors ? '…' : doctors.length})`}
-        subtitle={product.name}
-        size="sm"
-      >
-        {isLoadingDoctors ? (
-          <div className="space-y-3 py-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100" />
-            ))}
-          </div>
-        ) : doctors.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-400">
-            No doctors linked to this product yet.
-          </p>
-        ) : (
-          <ol className="divide-y divide-slate-100 dark:divide-slate-800/80">
-            {doctors.map((d, index) => (
-              <li key={d.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDoctorsModalOpen(false);
-                    onOpenDoctor(d.id);
-                  }}
-                  className="flex w-full items-center gap-3.5 rounded-lg px-1 py-3 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70"
-                >
-                  <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold leading-snug text-slate-900">
-                      {d.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">
-                      {[d.specialty || 'Doctor', d.area || d.city].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-slate-400" />
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Modal>
     </div>
   );
 };
