@@ -4,7 +4,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   MagnifyingGlass,
-  Package,
   SlidersHorizontal,
   SortAscending,
   SortDescending,
@@ -906,7 +905,6 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             const ptrFmt = formatInr(meta.ptr);
             const effectiveInfo = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
             const effectiveFmt = effectiveInfo ? formatInr(effectiveInfo.effectivePtr) : null;
-            const packLine = [meta.dosageForm, meta.packSize].filter(Boolean).join(' · ');
             const hasScheme = Boolean(meta.scheme && meta.scheme.toLowerCase() !== 'none');
             const hasPrices = Boolean(mrpFmt || ptrFmt || effectiveFmt);
             return (
@@ -979,17 +977,8 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                     </div>
                   )}
 
-                  {/* Footer meta row: Pack/Form + Linked Doctors */}
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-600 sm:mt-2.5">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {packLine && (
-                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium text-slate-700">
-                          <Package weight="duotone" className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                          <span className="truncate">{packLine}</span>
-                        </span>
-                      )}
-                    </div>
-
+                  {/* Footer meta row: Linked Doctors */}
+                  <div className="mt-2 flex items-center justify-end text-xs text-slate-600 sm:mt-2.5">
                     <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-500 tabular-nums">
                       <Users weight="duotone" className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                       {p.doctor_count ?? 0}
