@@ -15,12 +15,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { FloatingInput } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
+import { useCurrentDate } from '../../hooks/useCurrentDate';
 import {
   buildCampCycleStatus,
   CAMP_CYCLE_DAYS,
   computeDailyScriptTotals,
   DEFAULT_WORK_PLACE,
   EMPTY_SCRIPT_ENTRY,
+  ensureMonthlyRollover,
   formatEveningScript,
   formatMorningScript,
   formatReportDisplayDate,
@@ -34,7 +36,6 @@ import {
   saveReportDraftWorkPlace,
   shiftDateKey,
   shiftMonthKey,
-  toLocalDateKey,
   type CampCycleItem,
   type DailyScriptEntry,
   type OffDayKind,
@@ -271,12 +272,14 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const { showToast } = useToast();
   const orgId = activeOrg?.id ?? '';
 
-  const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
+  const { todayKey, currentMonthKey } = useCurrentDate();
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [historyMonth, setHistoryMonth] = useState(() => getMonthKey(todayKey));
   const [activeTab, setActiveTab] = useState<ReportTab>(() =>
     new Date().getHours() < 12 ? 'morning' : 'evening'
   );
+  const prevTodayKeyRef = useRef(todayKey);
+  const prevMonthKeyRef = useRef(currentMonthKey);
   const [copiedTab, setCopiedTab] = useState<ReportTab | null>(null);
   const subTabsRef = useRef<HTMLDivElement>(null);
 
@@ -342,6 +345,26 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     return () => window.removeEventListener('storage', handleStorage);
   }, [orgId]);
 
+  useEffect(() => {
+    const { rolledOver } = ensureMonthlyRollover(orgId, todayKey);
+    const monthChanged = rolledOver || prevMonthKeyRef.current !== currentMonthKey;
+    const dayChanged = prevTodayKeyRef.current !== todayKey;
+    const prevToday = prevTodayKeyRef.current;
+    prevTodayKeyRef.current = todayKey;
+    prevMonthKeyRef.current = currentMonthKey;
+
+    if (monthChanged) {
+      setSelectedDate(todayKey);
+      setHistoryMonth(currentMonthKey);
+      setActiveTab(new Date().getHours() < 12 ? 'morning' : 'evening');
+      setEntriesByDate(loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId)));
+      setSavedOffDays(loadOffDaysMap(orgId));
+      setDraftWorkPlace(loadReportWorkPlaceForDate(orgId, todayKey) || DEFAULT_WORK_PLACE);
+    } else if (dayChanged) {
+      setSelectedDate((cur) => (cur === prevToday ? todayKey : cur));
+    }
+  }, [orgId, todayKey, currentMonthKey]);
+
   const isSunday = useMemo(() => isSundayDateKey(selectedDate), [selectedDate]);
   const isHoliday = useMemo(
     () => !isSunday && Boolean(savedOffDays[selectedDate]),
@@ -365,6 +388,9 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const handleSelectWorkPlace = (camp: string) => {
     setDraftWorkPlace(camp);
     saveReportDraftWorkPlace(orgId, selectedDate, camp);
+    if (!isOffDay && Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate)) {
+      updateEntry({ workPlace: camp });
+    }
   };
 
   const handleNumberChange = (field: keyof NumberDrafts, raw: string) => {

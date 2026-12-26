@@ -123,7 +123,7 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
       subtitle={
         activeCount > 0
           ? `${matchingCount} matching product${matchingCount === 1 ? '' : 's'} · ${activeCount} filter${activeCount === 1 ? '' : 's'} selected`
-          : 'Filter by category, scheme, dosage form, GST, or doctor links'
+          : 'Filter by specialties, scheme, dosage form, GST, or doctor links'
       }
       size="lg"
       footer={
@@ -143,7 +143,6 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
             onClick={() => {
               onApply({
                 specialties: draft.specialties,
-                categories: draft.categories,
                 dosageForms: draft.dosageForms,
                 gstRates: draft.gstRates,
                 schemeFilter: draft.schemeFilter,
@@ -179,14 +178,6 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
             options.specialties,
             draft.specialties,
             (id) => setDraft((d) => ({ ...d, specialties: toggleInList(d.specialties, id) }))
-          )}
-
-        {options.categories.length > 0 &&
-          renderMultiGroup(
-            'Category / Therapy',
-            options.categories,
-            draft.categories,
-            (id) => setDraft((d) => ({ ...d, categories: toggleInList(d.categories, id) }))
           )}
 
         {options.dosageForms.length > 0 &&

@@ -7,13 +7,16 @@ import { useToast } from '../ui/Toast';
 import { FloatingSelect } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import { CALL_SCHEDULE_PRESETS, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
+import { useCurrentDate } from '../../hooks/useCurrentDate';
 import {
   buildDoctorVisitRecencyMap,
   CAMP_CYCLE_DAYS,
   DEFAULT_WORK_PLACE,
+  ensureMonthlyRollover,
   formatLastVisitLabel,
   formatReportDisplayDate,
   getDefaultCallScheduleForCampDate,
+  getDefaultCampNameForDate,
   getMonthKey,
   isSundayDateKey,
   loadOffDaysMap,
@@ -109,10 +112,12 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const queryClient = useQueryClient();
   const orgId = activeOrg?.id ?? '';
 
-  const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
+  const { todayKey, currentMonthKey } = useCurrentDate();
+  const prevTodayKeyRef = useRef(todayKey);
+  const prevMonthKeyRef = useRef(currentMonthKey);
 
   const initialCamp = useMemo(
-    () => loadReportWorkPlaceForDate(orgId, todayKey) || DEFAULT_WORK_PLACE,
+    () => getDefaultCampNameForDate(orgId, todayKey),
     // Compute initial camp once on mount for the initial org & todayKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -166,9 +171,8 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const lastSyncedDateOrgRef = useRef(`${orgId}__${todayKey}`);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
-  const currentMonthKey = useMemo(() => getMonthKey(todayKey), [todayKey]);
   const [view, setView] = useState<'builder' | 'saved'>('builder');
-  const [savedMonth, setSavedMonth] = useState<string>(() => getMonthKey(todayKey));
+  const [savedMonth, setSavedMonth] = useState<string>(() => currentMonthKey);
   const [savedCampFilter, setSavedCampFilter] = useState<string>('');
   const [expandedBundleKey, setExpandedBundleKey] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -463,6 +467,31 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     return () => window.removeEventListener('storage', handleStorage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, bundleDate, bundleCamp]);
+
+  useEffect(() => {
+    const { rolledOver } = ensureMonthlyRollover(orgId, todayKey);
+    const monthChanged = rolledOver || prevMonthKeyRef.current !== currentMonthKey;
+    const dayChanged = prevTodayKeyRef.current !== todayKey;
+    const prevToday = prevTodayKeyRef.current;
+    prevTodayKeyRef.current = todayKey;
+    prevMonthKeyRef.current = currentMonthKey;
+
+    if (monthChanged) {
+      setBundleDate(todayKey);
+      setSavedMonth(currentMonthKey);
+      setSavedCampFilter('');
+      setExpandedBundleKey(null);
+      setConfirmDeleteKey(null);
+      setSelectedDoctorIds([]);
+      setDoctorSearch('');
+      setSavedOffDays(loadOffDaysMap(orgId));
+      handleCampChange(getDefaultCampNameForDate(orgId, todayKey));
+    } else if (dayChanged) {
+      setBundleDate((cur) => (cur === prevToday ? todayKey : cur));
+    }
+    // Intentionally run rollover sync only when org or local date changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, todayKey, currentMonthKey]);
 
   const toggleDoctor = (doctorId: string) => {
     setSelectedDoctorIds((prev) =>

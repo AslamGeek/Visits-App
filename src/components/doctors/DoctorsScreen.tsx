@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -11,11 +11,19 @@ import {
   Store,
   X,
 } from 'lucide-react';
-import type { DoctorFilters, DoctorSortOption } from '../../types/crm';
+import type { Camp, DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
+import { useCurrentDate } from '../../hooks/useCurrentDate';
 import { useToast } from '../ui/Toast';
 import { getEffectivePrescriberStatus, parseDoctorMeta, parseSpecialties } from '../../lib/doctors/doctorMeta';
 import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctors/doctorFilter';
+import {
+  ensureMonthlyRollover,
+  getDefaultCampNameForDate,
+  reportDraftWorkPlaceStorageKey,
+  reportEntriesStorageKey,
+  resolveCampIdsByName,
+} from '../../lib/reports/dailyReport';
 import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
 import { normalizeText, stripDoctorTitle } from '../../lib/utils/format';
 import { useBackButtonHandler } from '../../lib/utils/backStack';
@@ -55,7 +63,17 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
-  const [filters, setFilters] = useState<DoctorFilters>(DEFAULT_FILTERS);
+  const orgId = activeOrg?.id ?? '';
+  const { todayKey } = useCurrentDate();
+
+  const [filters, setFilters] = useState<DoctorFilters>(() => {
+    const cachedCamps = orgId ? queryClient.getQueryData<Camp[]>(['camps', orgId]) : undefined;
+    if (!cachedCamps || cachedCamps.length === 0) return DEFAULT_FILTERS;
+    const defaultCampName = getDefaultCampNameForDate(orgId, todayKey);
+    const campIds = resolveCampIdsByName(defaultCampName, cachedCamps);
+    return campIds.length > 0 ? { ...DEFAULT_FILTERS, campIds } : DEFAULT_FILTERS;
+  });
+  const lastAppliedReportCampKeyRef = useRef<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const savedListScrollYRef = useRef<number | null>(null);
   const shouldRestoreScrollRef = useRef(false);
@@ -68,8 +86,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const [addEditOpen, setAddEditOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState(false);
   const [cleaningSpecialties, setCleaningSpecialties] = useState(false);
-
-  const orgId = activeOrg?.id ?? '';
 
   const effectiveFilters = useMemo(
     () => ({ ...filters, search: searchInput }),
@@ -97,6 +113,39 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     queryFn: () => repository.listCamps(orgId),
     enabled: Boolean(orgId),
   });
+
+  // Sync default camp filter to the camp selected in Daily Reports for the given day
+  useEffect(() => {
+    if (!orgId) return;
+    ensureMonthlyRollover(orgId, todayKey);
+    const camps = campsQuery.data;
+    if (!camps) return;
+
+    const applyForToday = (force = false) => {
+      const reportCampName = getDefaultCampNameForDate(orgId, todayKey);
+      const syncKey = `${orgId}__${todayKey}__${reportCampName.trim().toLowerCase()}`;
+      if (!force && lastAppliedReportCampKeyRef.current === syncKey) return;
+      lastAppliedReportCampKeyRef.current = syncKey;
+      const matchedIds = resolveCampIdsByName(reportCampName, camps);
+      setFilters((prev) => {
+        const same =
+          prev.campIds.length === matchedIds.length &&
+          prev.campIds.every((id, idx) => id === matchedIds[idx]);
+        return same ? prev : { ...prev, campIds: matchedIds, page: 1 };
+      });
+    };
+
+    applyForToday();
+
+    const entriesKey = reportEntriesStorageKey(orgId);
+    const draftsKey = reportDraftWorkPlaceStorageKey(orgId);
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== entriesKey && e.key !== draftsKey) return;
+      applyForToday(true);
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [orgId, todayKey, campsQuery.data]);
 
   // Full org doctor directory cached once for 0ms client-side search, filter, sort, and paging
   const directoryQuery = useQuery({
@@ -238,6 +287,13 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     filters.specialties.length +
     filters.productIds.length +
     (filters.callSchedules?.length ?? 0);
+
+  const activeCampNames = useMemo(() => {
+    if (filters.campIds.length === 0) return [];
+    const camps = campsQuery.data ?? [];
+    const nameById = new Map(camps.map((c) => [c.id, c.name]));
+    return filters.campIds.map((id) => nameById.get(id)).filter((n): n is string => Boolean(n));
+  }, [filters.campIds, campsQuery.data]);
 
   const clearFilters = () => {
     setSearchInput('');
@@ -546,6 +602,12 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       {/* Active Filter Summary */}
       {hasAnyFilter && (
         <div className="cf-banner-in flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 sm:text-xs">
+          {activeCampNames.length > 0 && (
+            <>
+              <span className="font-medium text-blue-700">{activeCampNames.join(', ')}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
           <span>
             <strong className="font-semibold text-slate-900 tabular-nums">{result?.total ?? 0}</strong> matching doctor{result?.total === 1 ? '' : 's'}
           </span>

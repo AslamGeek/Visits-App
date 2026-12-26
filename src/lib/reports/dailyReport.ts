@@ -625,12 +625,71 @@ export function saveOffDaysMap(orgId: string, data: Record<string, OffDayKind>):
   }
 }
 
+export function activeMonthStorageKey(orgId: string): string {
+  return `curafield_active_month_${orgId || 'default'}`;
+}
+
 export function reportEntriesStorageKey(orgId: string): string {
   return `curafield_report_entries_${orgId || 'default'}`;
 }
 
 export function reportDraftWorkPlaceStorageKey(orgId: string): string {
   return `curafield_report_workplace_drafts_${orgId || 'default'}`;
+}
+
+/**
+ * Drops date-keyed records strictly before the first day of `monthKey` (YYYY-MM).
+ */
+export function pruneEntriesBeforeMonth<T>(
+  map: Record<string, T>,
+  monthKey: string
+): Record<string, T> {
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) return { ...map };
+  const cutoff = `${monthKey}-01`;
+  const next: Record<string, T> = {};
+  for (const [key, value] of Object.entries(map)) {
+    if (key >= cutoff) {
+      next[key] = value;
+    }
+  }
+  return next;
+}
+
+/**
+ * Detects when the calendar month has changed for an org and clears stale
+ * prior-month workplace drafts while preserving master data and historical records.
+ */
+export function ensureMonthlyRollover(
+  orgId: string,
+  todayKey: string
+): { rolledOver: boolean; previousMonth: string | null; currentMonth: string } {
+  const currentMonth = getMonthKey(todayKey);
+  if (typeof window === 'undefined' || !/^\d{4}-\d{2}$/.test(currentMonth)) {
+    return { rolledOver: false, previousMonth: null, currentMonth };
+  }
+
+  try {
+    const markerKey = activeMonthStorageKey(orgId);
+    const previousMonth = window.localStorage.getItem(markerKey);
+    const rolledOver = previousMonth !== null && previousMonth !== currentMonth;
+
+    if (previousMonth !== currentMonth) {
+      const draftsKey = reportDraftWorkPlaceStorageKey(orgId);
+      const rawDrafts = window.localStorage.getItem(draftsKey);
+      if (rawDrafts) {
+        const parsed = JSON.parse(rawDrafts);
+        if (parsed && typeof parsed === 'object') {
+          const pruned = pruneEntriesBeforeMonth(parsed as Record<string, unknown>, currentMonth);
+          window.localStorage.setItem(draftsKey, JSON.stringify(pruned));
+        }
+      }
+      window.localStorage.setItem(markerKey, currentMonth);
+    }
+
+    return { rolledOver, previousMonth, currentMonth };
+  } catch {
+    return { rolledOver: false, previousMonth: null, currentMonth };
+  }
 }
 
 export function loadReportWorkPlaceForDate(orgId: string, dateKey: string): string | null {
@@ -656,6 +715,26 @@ export function loadReportWorkPlaceForDate(orgId: string, dateKey: string): stri
     // Ignore malformed storage or privacy-mode errors
   }
   return null;
+}
+
+export function getDefaultCampNameForDate(orgId: string, dateKey: string): string {
+  return loadReportWorkPlaceForDate(orgId, dateKey) || DEFAULT_WORK_PLACE;
+}
+
+export function resolveCampIdsByName(
+  campName: string | null | undefined,
+  camps: readonly { id: string; name: string; archived_at?: string | null }[]
+): string[] {
+  const target = (campName ?? '').trim().toLowerCase();
+  if (!target) return [];
+  const ids: string[] = [];
+  for (const camp of camps) {
+    if (camp.archived_at) continue;
+    if (camp.name.trim().toLowerCase() === target) {
+      ids.push(camp.id);
+    }
+  }
+  return ids;
 }
 
 export function saveReportDraftWorkPlace(orgId: string, dateKey: string, workPlace: string): void {

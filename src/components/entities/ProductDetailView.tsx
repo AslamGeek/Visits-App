@@ -39,7 +39,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     : null;
   const isActive = product.is_active && !product.archived_at;
 
-  const subtitleLine = [product.brand_name, product.category, meta.dosageForm, meta.packSize]
+  const subtitleLine = [product.brand_name, meta.dosageForm, meta.packSize]
     .filter(Boolean)
     .join(' · ');
 

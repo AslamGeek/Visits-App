@@ -12,7 +12,6 @@ export type ProductSortOption =
 export interface ProductFilters {
   search: string;
   specialties: string[];
-  categories: string[];
   dosageForms: string[];
   gstRates: string[];
   schemeFilter: 'all' | 'with_scheme' | 'no_scheme';
@@ -24,7 +23,6 @@ export interface ProductFilters {
 export const DEFAULT_PRODUCT_FILTERS: ProductFilters = {
   search: '',
   specialties: [],
-  categories: [],
   dosageForms: [],
   gstRates: [],
   schemeFilter: 'all',
@@ -77,7 +75,6 @@ export function sanitizeProductFilters(raw: unknown): ProductFilters {
   return {
     search: typeof obj.search === 'string' ? obj.search : '',
     specialties: asStringArray(obj.specialties),
-    categories: asStringArray(obj.categories),
     dosageForms: asStringArray(obj.dosageForms),
     gstRates: asStringArray(obj.gstRates),
     schemeFilter,
@@ -116,7 +113,6 @@ export interface ProductFacetOption {
 export function countActiveProductFilters(filters: ProductFilters): number {
   return (
     filters.specialties.length +
-    filters.categories.length +
     filters.dosageForms.length +
     filters.gstRates.length +
     (filters.schemeFilter !== 'all' ? 1 : 0) +
@@ -154,11 +150,6 @@ export function filterAndSortProducts(products: Product[], filters: ProductFilte
       if (!hasMatch) return false;
     }
 
-    if (filters.categories.length > 0) {
-      const cat = (p.category ?? '').trim();
-      if (!cat || !filters.categories.includes(cat)) return false;
-    }
-
     if (filters.dosageForms.length > 0) {
       const form = meta.dosageForm.trim();
       if (!form || !filters.dosageForms.includes(form)) return false;
@@ -172,7 +163,6 @@ export function filterAndSortProducts(products: Product[], filters: ProductFilte
       const hay = [
         p.name,
         p.brand_name,
-        p.category,
         meta.mrp,
         meta.ptr,
         meta.pts,
@@ -234,20 +224,15 @@ export function filterAndSortProducts(products: Product[], filters: ProductFilte
 
 export function computeProductFilterOptions(products: Product[]): {
   specialties: ProductFacetOption[];
-  categories: ProductFacetOption[];
   dosageForms: ProductFacetOption[];
   gstRates: ProductFacetOption[];
 } {
   const specCounts = new Map<string, number>();
   const specLabels = new Map<string, string>();
-  const catCounts = new Map<string, number>();
   const formCounts = new Map<string, number>();
   const gstCounts = new Map<string, number>();
 
   for (const p of products) {
-    const cat = (p.category ?? '').trim();
-    if (cat) catCounts.set(cat, (catCounts.get(cat) ?? 0) + 1);
-
     const meta = parseProductMeta(p.description);
     for (const spec of meta.specialties) {
       const key = spec.trim().toLowerCase();
@@ -277,7 +262,6 @@ export function computeProductFilterOptions(products: Product[]): {
 
   return {
     specialties,
-    categories: toSorted(catCounts),
     dosageForms: toSorted(formCounts),
     gstRates: toSorted(gstCounts),
   };

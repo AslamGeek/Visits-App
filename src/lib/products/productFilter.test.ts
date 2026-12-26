@@ -73,14 +73,10 @@ test('filterAndSortProducts sorts by name, MRP, doctors, and scheme first', () =
   );
 });
 
-test('filterAndSortProducts filters by scheme, category, GST default, doctors, and status', () => {
+test('filterAndSortProducts filters by scheme, specialties, GST default, doctors, and status', () => {
   assert.deepEqual(
     filterAndSortProducts(SAMPLE, { ...DEFAULT_PRODUCT_FILTERS, schemeFilter: 'with_scheme' }).map((p) => p.id),
     ['1']
-  );
-  assert.deepEqual(
-    filterAndSortProducts(SAMPLE, { ...DEFAULT_PRODUCT_FILTERS, categories: ['Cardiology'] }).map((p) => p.id),
-    ['1', '3']
   );
   assert.deepEqual(
     filterAndSortProducts(SAMPLE, { ...DEFAULT_PRODUCT_FILTERS, gstRates: ['5%'] }).map((p) => p.id),
@@ -102,10 +98,6 @@ test('filterAndSortProducts filters by scheme, category, GST default, doctors, a
 
 test('computeProductFilterOptions aggregates counts and defaults GST to 5%', () => {
   const opts = computeProductFilterOptions(SAMPLE);
-  assert.deepEqual(opts.categories, [
-    { id: 'Cardiology', label: 'Cardiology', count: 2 },
-    { id: 'Diabetology', label: 'Diabetology', count: 1 },
-  ]);
   assert.deepEqual(opts.gstRates, [
     { id: '5%', label: '5%', count: 2 },
     { id: '12%', label: '12%', count: 1 },
@@ -121,7 +113,6 @@ test('sanitizeProductFilters restores valid saved state and falls back safely', 
     sanitizeProductFilters({
       search: 'telma',
       specialties: ['Cardiology', 42],
-      categories: ['Cardiology'],
       dosageForms: ['Tablet'],
       gstRates: ['5%'],
       schemeFilter: 'with_scheme',
@@ -132,7 +123,6 @@ test('sanitizeProductFilters restores valid saved state and falls back safely', 
     {
       search: 'telma',
       specialties: ['Cardiology'],
-      categories: ['Cardiology'],
       dosageForms: ['Tablet'],
       gstRates: ['5%'],
       schemeFilter: 'with_scheme',

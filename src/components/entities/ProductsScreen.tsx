@@ -68,9 +68,39 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const savedListScrollYRef = useRef<number | null>(null);
   const shouldRestoreScrollRef = useRef(false);
+  const lastScrolledProductIdRef = useRef<string | null>(null);
   const lastOpenedProductIdRef = useRef<string | null>(null);
   const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
   const orgId = activeOrg?.id ?? '';
+  const scrollStorageKey = orgId ? `cf-product-scroll:${orgId}` : '';
+
+  const saveScrollSnapshot = (y: number, productId: string | null = lastOpenedProductIdRef.current) => {
+    if (!scrollStorageKey || typeof window === 'undefined') return;
+    try {
+      window.sessionStorage.setItem(
+        scrollStorageKey,
+        JSON.stringify({ y: Math.max(0, Math.round(y)), productId })
+      );
+    } catch {
+      // sessionStorage may be unavailable
+    }
+  };
+
+  const loadScrollSnapshot = (): { y: number; productId: string | null } | null => {
+    if (!scrollStorageKey || typeof window === 'undefined') return null;
+    try {
+      const raw = window.sessionStorage.getItem(scrollStorageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { y?: unknown; productId?: unknown };
+      const y = typeof parsed.y === 'number' && Number.isFinite(parsed.y) ? parsed.y : 0;
+      const productId = typeof parsed.productId === 'string' ? parsed.productId : null;
+      return { y, productId };
+    } catch {
+      return null;
+    }
+  };
+
+  const restoredOnMountRef = useRef(false);
 
   const [filters, setFilters] = useState<ProductFilters>(() => loadProductFilters(orgId));
   const hydratedOrgRef = useRef(orgId);
@@ -123,16 +153,92 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
     onSelectProductId(null);
   }, 2);
 
+  // Track list scroll position so switching tabs or returning from a profile restores cleanly
+  useEffect(() => {
+    if (selectedProductId || !scrollStorageKey || typeof window === 'undefined') return;
+    let frame: number | null = null;
+    const handleScroll = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        if (!selectedProductId) {
+          saveScrollSnapshot(window.scrollY);
+        }
+      });
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [selectedProductId, scrollStorageKey]);
+
+  // Restore saved scroll position after returning from another tab once catalog data is ready
   useLayoutEffect(() => {
-    if (!selectedProductId && shouldRestoreScrollRef.current) {
+    if (selectedProductId || restoredOnMountRef.current || listQuery.isLoading) return;
+    restoredOnMountRef.current = true;
+    const saved = loadScrollSnapshot();
+    if (!saved || saved.y <= 0) return;
+    window.scrollTo({ top: saved.y, behavior: 'auto' });
+    const raf = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: saved.y, behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [selectedProductId, listQuery.isLoading, scrollStorageKey]);
+
+  // Auto-scroll past the mobile header when opening a profile; restore exact list position & highlight card on return
+  useLayoutEffect(() => {
+    if (selectedProductId) {
+      if (lastScrolledProductIdRef.current === selectedProductId) return;
+      lastScrolledProductIdRef.current = selectedProductId;
+
+      const scrollToProfileTop = () => {
+        if (window.innerWidth < 768) {
+          const mobileHeader = document.querySelector('header');
+          const headerHeight = mobileHeader ? mobileHeader.offsetHeight : 52;
+          window.scrollTo({ top: headerHeight, behavior: 'auto' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      };
+
+      scrollToProfileTop();
+      const raf = window.requestAnimationFrame(scrollToProfileTop);
+      return () => window.cancelAnimationFrame(raf);
+    }
+
+    lastScrolledProductIdRef.current = null;
+    if (shouldRestoreScrollRef.current) {
       shouldRestoreScrollRef.current = false;
-      const y = savedListScrollYRef.current ?? 0;
-      window.scrollTo({ top: y, behavior: 'auto' });
-      const returnedId = lastOpenedProductIdRef.current;
-      if (returnedId) {
-        setHighlightedProductId(returnedId);
-        const timer = window.setTimeout(() => setHighlightedProductId(null), 900);
-        return () => window.clearTimeout(timer);
+      const saved = loadScrollSnapshot();
+      const targetY = savedListScrollYRef.current ?? saved?.y ?? null;
+      savedListScrollYRef.current = null;
+      const returningId = lastOpenedProductIdRef.current ?? saved?.productId ?? null;
+      if (returningId) {
+        setHighlightedProductId(returningId);
+      }
+      if (targetY !== null) {
+        window.scrollTo({ top: targetY, behavior: 'auto' });
+        const raf = window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: 'auto' });
+        });
+        const highlightTimer = returningId
+          ? window.setTimeout(
+              () => setHighlightedProductId((cur) => (cur === returningId ? null : cur)),
+              1100
+            )
+          : null;
+        return () => {
+          window.cancelAnimationFrame(raf);
+          if (highlightTimer !== null) window.clearTimeout(highlightTimer);
+        };
+      }
+      if (returningId) {
+        const highlightTimer = window.setTimeout(
+          () => setHighlightedProductId((cur) => (cur === returningId ? null : cur)),
+          1100
+        );
+        return () => window.clearTimeout(highlightTimer);
       }
     }
   }, [selectedProductId]);
@@ -215,10 +321,13 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   };
 
   const openProfile = (p: Product) => {
-    savedListScrollYRef.current = window.scrollY;
+    const y = window.scrollY;
+    savedListScrollYRef.current = y;
     lastOpenedProductIdRef.current = p.id;
+    shouldRestoreScrollRef.current = true;
+    saveScrollSnapshot(y, p.id);
+    setHighlightedProductId(null);
     onSelectProductId(p.id);
-    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const closeProfile = () => {
@@ -273,7 +382,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
       const payload: ProductInput = {
         name: parsed.name,
         brand_name: parsed.brand_name,
-        category: parsed.category,
+        category: editing?.category ?? null,
         description: composedDescription,
         is_active: parsed.is_active,
         doctor_ids: parsed.doctor_ids,
@@ -460,20 +569,12 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FloatingInput
-            id="prod-brand"
-            type="text"
-            label="Brand / Composition"
-            {...register('brand_name')}
-          />
-          <FloatingInput
-            id="prod-category"
-            type="text"
-            label="Category / Therapy"
-            {...register('category')}
-          />
-        </div>
+        <FloatingInput
+          id="prod-brand"
+          type="text"
+          label="Brand / Composition"
+          {...register('brand_name')}
+        />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.2fr]">
           <div>
             <FloatingInput
@@ -759,15 +860,17 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                   aria-label={`Open ${p.name} profile`}
                   className="flex w-full flex-col p-3 text-left sm:p-4"
                 >
-                  {/* Top row: Product name + brand/category on left, Scheme on right */}
+                  {/* Top row: Product name + brand on left, Scheme on right */}
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold leading-snug text-slate-900">
                         {p.name}
                       </p>
-                      <p className="mt-0.5 truncate text-xs font-medium text-slate-600">
-                        {[p.brand_name, p.category].filter(Boolean).join(' · ') || 'General'}
-                      </p>
+                      {p.brand_name && (
+                        <p className="mt-0.5 truncate text-xs font-medium text-slate-600">
+                          {p.brand_name}
+                        </p>
+                      )}
                     </div>
 
                     {hasScheme ? (

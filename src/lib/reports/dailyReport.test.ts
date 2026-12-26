@@ -16,6 +16,8 @@ import {
   getDefaultCallScheduleForCampDate,
   isSundayDateKey,
   listMonthRecords,
+  pruneEntriesBeforeMonth,
+  resolveCampIdsByName,
   shiftDateKey,
   shiftMonthKey,
   sortDoctorsByOldestVisit,
@@ -367,5 +369,76 @@ test('getDefaultCallScheduleForCampDate picks Tue & Fri or Everyday for Proddatu
   assert.equal(getDefaultCallScheduleForCampDate('Jammalamadugu', '2026-12-25'), '');
   assert.equal(getDefaultCallScheduleForCampDate('Mydukuru/GV Satram', '2026-12-24'), '');
 });
+
+test('1st of month resets cumulative totals and prunes prior-month drafts across Dec -> Jan', () => {
+  const entries = {
+    '2026-12-30': {
+      workPlace: 'Jammalamadugu',
+      doctorsVisited: 14,
+      chemistsVisited: 12,
+      weekNewConversions: 4,
+      todayPob: 5000,
+    },
+    '2026-12-31': {
+      workPlace: 'Proddatur',
+      doctorsVisited: 11,
+      chemistsVisited: 9,
+      weekNewConversions: 2,
+      todayPob: 2500,
+    },
+  };
+
+  // On Jan 1, prior December numbers do NOT carry over into cumulative totals
+  const jan1Unrecorded = computeDailyScriptTotals('2027-01-01', entries);
+  assert.equal(jan1Unrecorded.cumDoctors, jan1Unrecorded.doctorsVisited);
+  assert.equal(jan1Unrecorded.cumChemists, jan1Unrecorded.chemistsVisited);
+  assert.equal(jan1Unrecorded.weekCumNewConversions, 0);
+  assert.equal(jan1Unrecorded.totalNewConversions, 0);
+  assert.equal(jan1Unrecorded.cumPob, 0);
+  assert.equal(listMonthRecords('2027-01', entries).length, 0);
+
+  // On Jan 1 with explicit zero entry, everything is strictly 0
+  const jan1Zero = computeDailyScriptTotals('2027-01-01', {
+    ...entries,
+    '2027-01-01': {
+      workPlace: 'Proddatur',
+      doctorsVisited: 0,
+      chemistsVisited: 0,
+      weekNewConversions: 0,
+      todayPob: 0,
+    },
+  });
+  assert.equal(jan1Zero.cumDoctors, 0);
+  assert.equal(jan1Zero.cumChemists, 0);
+  assert.equal(jan1Zero.weekCumNewConversions, 0);
+  assert.equal(jan1Zero.totalNewConversions, 0);
+  assert.equal(jan1Zero.cumPob, 0);
+
+  // Draft pruning drops prior-month entries while preserving current-month entries
+  const drafts = {
+    '2026-11-30': 'Mydukuru/GV Satram',
+    '2026-12-31': 'Jammalamadugu',
+    '2027-01-01': 'Proddatur',
+    '2027-01-02': 'Jammalamadugu',
+  };
+  assert.deepEqual(pruneEntriesBeforeMonth(drafts, '2027-01'), {
+    '2027-01-01': 'Proddatur',
+    '2027-01-02': 'Jammalamadugu',
+  });
+});
+
+test('resolveCampIdsByName matches active camps case-insensitively and ignores archived camps', () => {
+  const camps = [
+    { id: 'c1', name: 'Proddatur', archived_at: null },
+    { id: 'c2', name: 'Jammalamadugu', archived_at: null },
+    { id: 'c3', name: 'jammalamadugu', archived_at: '2026-11-01T00:00:00Z' },
+    { id: 'c4', name: ' Mydukuru/GV Satram ', archived_at: null },
+  ];
+  assert.deepEqual(resolveCampIdsByName('jammalamadugu', camps), ['c2']);
+  assert.deepEqual(resolveCampIdsByName('  MYDUKURU/GV SATRAM ', camps), ['c4']);
+  assert.deepEqual(resolveCampIdsByName('Unknown Camp', camps), []);
+  assert.deepEqual(resolveCampIdsByName('', camps), []);
+});
+
 
 
