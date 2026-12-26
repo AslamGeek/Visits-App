@@ -46,13 +46,25 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [topBarVisible, setTopBarVisible] = useState(false);
+  const topBarVisibleRef = useRef(false);
   const lastScrollYRef = useRef(0);
   const suppressRevealUntilRef = useRef(0);
 
+  const setTopBarVisibleGuarded = (next: boolean) => {
+    if (topBarVisibleRef.current === next) return;
+    topBarVisibleRef.current = next;
+    setTopBarVisible(next);
+    suppressRevealUntilRef.current = performance.now() + 260;
+    if (typeof window !== 'undefined') {
+      lastScrollYRef.current = Math.max(0, window.scrollY);
+    }
+  };
+
   // Always start with the mobile top bar hidden whenever switching tabs or opening/closing profiles
   useEffect(() => {
+    topBarVisibleRef.current = false;
     setTopBarVisible(false);
-    suppressRevealUntilRef.current = performance.now() + 250;
+    suppressRevealUntilRef.current = performance.now() + 260;
     lastScrollYRef.current = typeof window !== 'undefined' ? Math.max(0, window.scrollY) : 0;
   }, [activeSection, hideMobileBottomNav]);
 
@@ -73,11 +85,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         lastScrollYRef.current = y;
         return;
       }
-      if (Math.abs(delta) < 6) return;
+      if (Math.abs(delta) < 8) return;
       if (delta < 0) {
-        setTopBarVisible(true);
+        setTopBarVisibleGuarded(true);
       } else {
-        setTopBarVisible(false);
+        setTopBarVisibleGuarded(false);
       }
       lastScrollYRef.current = y;
     };
@@ -100,10 +112,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       const dy = e.touches[0].clientY - touchStartY;
       if (Math.abs(dy) < 16 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
       if (dy > 32 && window.scrollY <= 4) {
-        setTopBarVisible(true);
+        setTopBarVisibleGuarded(true);
         trackingTouch = false;
       } else if (dy < -24) {
-        setTopBarVisible(false);
+        setTopBarVisibleGuarded(false);
         trackingTouch = false;
       }
     };
@@ -117,9 +129,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       const target = e.target as HTMLElement | null;
       if (target?.closest('[role="dialog"]')) return;
       if (e.deltaY < -12 && window.scrollY <= 4) {
-        setTopBarVisible(true);
+        setTopBarVisibleGuarded(true);
       } else if (e.deltaY > 12) {
-        setTopBarVisible(false);
+        setTopBarVisibleGuarded(false);
       }
     };
 
@@ -233,47 +245,55 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main viewport column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Compact Mobile Top Bar (52px) — hidden by default everywhere, reveals on scroll up */}
-        <header
-          aria-hidden={!topBarVisible}
-          className={`fixed inset-x-0 top-0 z-30 flex h-[52px] items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 shadow-xs backdrop-blur-md transition-[transform,visibility] duration-200 ease-out md:hidden print:hidden ${
-            topBarVisible
-              ? 'visible translate-y-0 pointer-events-auto'
-              : 'invisible -translate-y-full pointer-events-none'
+        {/* Compact Mobile Top Bar (52px) — collapses to 0px by default, expands in-flow on scroll up so it never covers the first row */}
+        <div
+          className={`sticky top-0 z-30 grid [overflow-anchor:none] transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none md:hidden print:hidden ${
+            topBarVisible ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
           }`}
         >
-          <button
-            type="button"
-            onClick={() => {
-              setTopBarVisible(false);
-              onNavigate('doctors');
-            }}
-            className="flex items-center gap-2 whitespace-nowrap shrink-0"
-          >
-            <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
-            <span className="font-display text-base font-semibold tracking-tight text-slate-900">
-              CuraField
-            </span>
-          </button>
-
-          <div className="flex items-center gap-1 shrink-0">
-            <ThemeToggle variant="icon" />
-            {activeSection === 'products' && (
+          <div className="min-h-0 overflow-hidden">
+            <header
+              aria-hidden={!topBarVisible}
+              className={`flex h-[52px] items-center justify-between gap-4 border-b bg-white/95 px-4 backdrop-blur-md transition-[opacity,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${
+                topBarVisible
+                  ? 'border-slate-200 opacity-100 shadow-xs pointer-events-auto'
+                  : 'border-transparent opacity-0 shadow-none pointer-events-none'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => {
-                  setTopBarVisible(false);
-                  setLogoutOpen(true);
+                  setTopBarVisibleGuarded(false);
+                  onNavigate('doctors');
                 }}
-                aria-label="Log out"
-                title="Log out"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"
+                className="flex items-center gap-2 whitespace-nowrap shrink-0"
               >
-                <LogOut className="h-4 w-4" />
+                <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
+                <span className="font-display text-base font-semibold tracking-tight text-slate-900">
+                  CuraField
+                </span>
               </button>
-            )}
+
+              <div className="flex items-center gap-1 shrink-0">
+                <ThemeToggle variant="icon" />
+                {activeSection === 'products' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTopBarVisibleGuarded(false);
+                      setLogoutOpen(true);
+                    }}
+                    aria-label="Log out"
+                    title="Log out"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </header>
           </div>
-        </header>
+        </div>
 
         <OfflineBanner />
 
