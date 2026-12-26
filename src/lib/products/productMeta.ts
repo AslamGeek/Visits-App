@@ -7,44 +7,102 @@ export const DOSAGE_FORMS = [
   'Suspension',
   'Injection',
   'Drops',
-  'Cream',
+  'Eye Drops',
+  'Ear Drops',
+  'Nasal Spray',
   'Ointment',
+  'Cream',
   'Gel',
+  'Lotion',
   'Sachet',
   'Powder',
   'Inhaler',
+  'Respules',
   'Spray',
   'Solution',
+  'Mouthwash',
   'IV Fluid',
+  'Suppository',
 ] as const;
 
+export const PACK_UNIT_GROUPS = [
+  { label: 'Solids', units: ['Tabs', 'Caps', 'Strips', 'Sachets', 'Suppositories'] },
+  { label: 'Volume / Liquids', units: ['ML', 'L', 'Vial', 'Amp', 'PFS', 'Respules', 'Bottle'] },
+  { label: 'Weight / Topicals', units: ['g', 'mg', 'kg', 'Tube', 'Jar'] },
+  { label: 'Inhalers / Sprays', units: ['Doses', 'Puffs'] },
+  { label: 'Other', units: ['Unit', 'Box', 'Pack'] },
+] as const;
+
+export const ALL_PACK_UNITS: readonly string[] = PACK_UNIT_GROUPS.flatMap((g) => g.units);
+
+const DEFAULT_UNIT_BY_FORM: Record<string, string> = {
+  Tablet: 'Tabs',
+  Capsule: 'Caps',
+  Syrup: 'ML',
+  Suspension: 'ML',
+  Injection: 'ML',
+  Drops: 'ML',
+  'Eye Drops': 'ML',
+  'Ear Drops': 'ML',
+  'Nasal Spray': 'ML',
+  Ointment: 'g',
+  Cream: 'g',
+  Gel: 'g',
+  Lotion: 'ML',
+  Sachet: 'Sachets',
+  Powder: 'g',
+  Inhaler: 'Doses',
+  Respules: 'Respules',
+  Spray: 'ML',
+  Solution: 'ML',
+  Mouthwash: 'ML',
+  'IV Fluid': 'ML',
+  Suppository: 'Suppositories',
+};
+
+export function getDefaultUnitForForm(dosageForm: string | null | undefined): string {
+  const raw = (dosageForm ?? '').trim().toLowerCase();
+  if (!raw) return '';
+  const entry = Object.entries(DEFAULT_UNIT_BY_FORM).find(
+    ([form]) => form.toLowerCase() === raw
+  );
+  return entry ? entry[1] : '';
+}
+
 export const PACK_SIZE_PRESETS_BY_FORM: Record<string, readonly string[]> = {
-  Injection: ['1 ML', '2 ML', '5 ML', '10 ML', '1 Vial', '5 Amp'],
+  Tablet: ['10x10 Tabs', '10x15 Tabs', '1x10 Tabs', '1x15 Tabs'],
+  Capsule: ['10x10 Caps', '10x15 Caps', '1x10 Caps'],
   Syrup: ['60 ML', '100 ML', '150 ML', '200 ML'],
   Suspension: ['30 ML', '60 ML', '100 ML'],
+  Injection: ['1 ML', '2 ML', '5 ML', '10 ML', '1 Vial', '5 Amp'],
   Drops: ['5 ML', '10 ML', '15 ML', '30 ML'],
-  'IV Fluid': ['100 ML', '500 ML', '1000 ML'],
-  Solution: ['10 ML', '30 ML', '60 ML', '100 ML', '500 ML'],
-  Spray: ['10 ML', '15 ML', '30 ML', '100 Doses'],
-  Inhaler: ['100 Doses', '120 Doses', '200 Doses'],
+  'Eye Drops': ['5 ML', '10 ML', '15 ML'],
+  'Ear Drops': ['5 ML', '10 ML', '15 ML'],
+  'Nasal Spray': ['10 ML', '15 ML', '20 ML'],
+  Ointment: ['10 g', '15 g', '20 g', '30 g', '50 g'],
   Cream: ['10 g', '15 g', '20 g', '30 g', '50 g'],
-  Ointment: ['10 g', '15 g', '20 g', '30 g'],
   Gel: ['15 g', '20 g', '30 g', '50 g'],
-  Tablet: ['10x10 Tabs', '10x15 Tabs', '10x1 Tabs', '1x10 Tabs'],
-  Capsule: ['10x10 Caps', '10x15 Caps', '1x10 Caps'],
+  Lotion: ['50 ML', '100 ML', '200 ML'],
   Sachet: ['1 g', '5 g', '10 g', '10 Sachets'],
-  Powder: ['30 g', '50 g', '100 g', '200 g'],
+  Powder: ['30 g', '50 g', '100 g', '200 g', '400 g'],
+  Inhaler: ['100 Doses', '120 Doses', '200 Doses'],
+  Respules: ['2 ML', '5 Respules', '10 Respules', '20 Respules'],
+  Spray: ['10 ML', '15 ML', '30 ML', '100 Doses'],
+  Solution: ['10 ML', '30 ML', '60 ML', '100 ML', '500 ML'],
+  Mouthwash: ['100 ML', '150 ML', '200 ML', '500 ML'],
+  'IV Fluid': ['100 ML', '500 ML', '1000 ML'],
+  Suppository: ['5 Suppositories', '10 Suppositories'],
 };
 
 export const DEFAULT_PACK_SIZE_PRESETS = [
   '10x10 Tabs',
-  '10x15 Tabs',
   '10x10 Caps',
   '5 ML',
-  '10 ML',
-  '60 ML',
   '100 ML',
-  '200 ML',
+  '15 g',
+  '30 g',
+  '1 Vial',
+  '100 Doses',
 ] as const;
 
 export function getPackSizePresetsForForm(
@@ -56,6 +114,94 @@ export function getPackSizePresetsForForm(
     ([form]) => form.toLowerCase() === raw
   );
   return entry ? entry[1] : DEFAULT_PACK_SIZE_PRESETS;
+}
+
+const CANONICAL_PACK_UNIT_MAP = new Map<string, string>(
+  ALL_PACK_UNITS.map((unit) => [unit.toLowerCase(), unit])
+);
+
+const PACK_UNIT_ALIASES: Record<string, string> = {
+  tab: 'Tabs',
+  tabs: 'Tabs',
+  tablet: 'Tabs',
+  tablets: 'Tabs',
+  cap: 'Caps',
+  caps: 'Caps',
+  capsule: 'Caps',
+  capsules: 'Caps',
+  strip: 'Strips',
+  strips: 'Strips',
+  sachet: 'Sachets',
+  sachets: 'Sachets',
+  ml: 'ML',
+  l: 'L',
+  ltr: 'L',
+  vial: 'Vial',
+  vials: 'Vial',
+  amp: 'Amp',
+  amps: 'Amp',
+  ampoule: 'Amp',
+  ampoules: 'Amp',
+  pfs: 'PFS',
+  respule: 'Respules',
+  respules: 'Respules',
+  bottle: 'Bottle',
+  btl: 'Bottle',
+  g: 'g',
+  gm: 'g',
+  gms: 'g',
+  gram: 'g',
+  grams: 'g',
+  mg: 'mg',
+  kg: 'kg',
+  tube: 'Tube',
+  jar: 'Jar',
+  dose: 'Doses',
+  doses: 'Doses',
+  puff: 'Puffs',
+  puffs: 'Puffs',
+  unit: 'Unit',
+  units: 'Unit',
+  box: 'Box',
+  pack: 'Pack',
+  suppository: 'Suppositories',
+  suppositories: 'Suppositories',
+};
+
+function canonicalizePackUnit(rawUnit: string): string {
+  const key = rawUnit.trim().toLowerCase();
+  return CANONICAL_PACK_UNIT_MAP.get(key) ?? PACK_UNIT_ALIASES[key] ?? '';
+}
+
+export interface PackSizeParts {
+  qty: string;
+  unit: string;
+}
+
+export function parsePackSizeParts(raw: string | null | undefined): PackSizeParts {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return { qty: '', unit: '' };
+
+  const match = trimmed.match(/^(.+?)\s*([a-zA-Z]+)$/);
+  if (match) {
+    const qty = match[1].trim();
+    const unit = canonicalizePackUnit(match[2]);
+    if (qty && unit) {
+      return { qty, unit };
+    }
+  }
+
+  return { qty: trimmed, unit: '' };
+}
+
+export function formatPackSizeParts(
+  qtyRaw: string | null | undefined,
+  unitRaw: string | null | undefined
+): string {
+  const qty = (qtyRaw ?? '').trim();
+  const unit = (unitRaw ?? '').trim();
+  if (!qty) return '';
+  return unit ? `${qty} ${unit}` : qty;
 }
 
 export const GST_OPTIONS = ['5%', '12%', '18%', '28%', '0%'] as const;

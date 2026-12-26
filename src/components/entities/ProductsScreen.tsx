@@ -17,14 +17,18 @@ import {
   DEFAULT_GST,
   DOSAGE_FORMS,
   GST_OPTIONS,
+  PACK_UNIT_GROUPS,
   SCHEME_PRESETS,
   composeProductMeta,
   computeEffectivePriceExGst,
   computeProductMargins,
   formatInr,
+  formatPackSizeParts,
   formatSchemeParts,
+  getDefaultUnitForForm,
   getEffectiveGst,
   getPackSizePresetsForForm,
+  parsePackSizeParts,
   parseProductMeta,
   parseSchemeParts,
 } from '../../lib/products/productMeta';
@@ -142,8 +146,11 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const watchedSchemePaid = watch('scheme_paid');
   const watchedSchemeOffer = watch('scheme_offer');
   const watchedDosageForm = watch('dosage_form');
-  const watchedPackSize = watch('pack_size');
+  const watchedPackQty = watch('pack_qty');
+  const watchedPackUnit = watch('pack_unit');
   const packSizePresets = getPackSizePresetsForForm(watchedDosageForm);
+  const watchedPackSize = formatPackSizeParts(watchedPackQty, watchedPackUnit);
+  const prevFormDefaultUnitRef = useRef<string>('');
   const watchedScheme = formatSchemeParts(watchedSchemePaid, watchedSchemeOffer);
   const liveMargins = computeProductMargins(watchedMrp, watchedPtr, watchedPts);
 
@@ -223,6 +230,8 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
     setEditing(p);
     const linked = await repository.getProductDoctors(orgId, p.id);
     const meta = parseProductMeta(p.description);
+    const packParts = parsePackSizeParts(meta.packSize);
+    prevFormDefaultUnitRef.current = getDefaultUnitForForm(meta.dosageForm);
     reset({
       name: p.name,
       brand_name: p.brand_name ?? '',
@@ -232,7 +241,8 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
       pts: meta.pts,
       scheme_paid: meta.schemePaid,
       scheme_offer: meta.schemeOffer,
-      pack_size: meta.packSize,
+      pack_qty: packParts.qty,
+      pack_unit: packParts.unit,
       dosage_form: meta.dosageForm,
       gst: getEffectiveGst(meta.gst),
       hsn_code: meta.hsnCode,
@@ -253,7 +263,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
         ptr: parsed.ptr,
         pts: parsed.pts,
         scheme: formatSchemeParts(parsed.scheme_paid, parsed.scheme_offer),
-        packSize: parsed.pack_size,
+        packSize: formatPackSizeParts(parsed.pack_qty, parsed.pack_unit),
         dosageForm: parsed.dosage_form,
         gst: parsed.gst,
         hsnCode: parsed.hsn_code,
@@ -464,43 +474,66 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             {...register('category')}
           />
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.2fr]">
           <div>
             <FloatingInput
               id="prod-form"
               type="text"
               list="prod-dosage-forms"
               label="Dosage Form"
-              {...register('dosage_form')}
+              {...register('dosage_form', {
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                  const nextDefaultUnit = getDefaultUnitForForm(e.target.value);
+                  if (!nextDefaultUnit) return;
+                  const currentUnit = (watchedPackUnit ?? '').trim();
+                  if (!currentUnit || currentUnit === prevFormDefaultUnitRef.current) {
+                    setValue('pack_unit', nextDefaultUnit, { shouldDirty: true });
+                  }
+                  prevFormDefaultUnitRef.current = nextDefaultUnit;
+                },
+              })}
             />
             <datalist id="prod-dosage-forms">
               {DOSAGE_FORMS.map((f) => <option key={f} value={f} />)}
             </datalist>
           </div>
-          <div>
-            <FloatingInput
-              id="prod-pack"
-              type="text"
-              list="prod-pack-sizes"
-              label="Pack Size / Volume"
-              {...register('pack_size')}
-            />
-            <datalist id="prod-pack-sizes">
-              {packSizePresets.map((preset) => <option key={preset} value={preset} />)}
-            </datalist>
-            <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1">
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-[1fr_118px] gap-2">
+              <FloatingInput
+                id="prod-pack-qty"
+                type="text"
+                label="Pack / Qty"
+                {...register('pack_qty')}
+              />
+              <FloatingSelect id="prod-pack-unit" label="Unit" {...register('pack_unit')}>
+                <option value="">Unit</option>
+                {PACK_UNIT_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.units.map((unit) => (
+                      <option key={unit} value={unit}>{unit}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </FloatingSelect>
+            </div>
+            <div className="flex flex-wrap gap-x-2.5 gap-y-1">
               {packSizePresets.map((preset) => {
-                const active = (watchedPackSize ?? '').trim().toLowerCase() === preset.toLowerCase();
+                const active = watchedPackSize.trim().toLowerCase() === preset.toLowerCase();
+                const parts = parsePackSizeParts(preset);
                 return (
                   <button
                     key={preset}
                     type="button"
-                    onClick={() =>
-                      setValue('pack_size', active ? '' : preset, {
+                    onClick={() => {
+                      setValue('pack_qty', active ? '' : parts.qty, {
                         shouldDirty: true,
                         shouldValidate: true,
-                      })
-                    }
+                      });
+                      setValue('pack_unit', active ? '' : parts.unit, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
                     className={`text-[11px] font-medium transition-colors ${
                       active
                         ? 'text-blue-700 underline underline-offset-2'

@@ -125,7 +125,8 @@ export const productSchema = z
     pts: optionalPrice,
     scheme_paid: optionalQty,
     scheme_offer: optionalQty,
-    pack_size: optionalText,
+    pack_qty: optionalText,
+    pack_unit: optionalText,
     dosage_form: optionalText,
     gst: z
       .string()

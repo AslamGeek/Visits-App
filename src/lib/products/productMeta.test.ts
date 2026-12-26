@@ -7,9 +7,12 @@ import {
   computeLandingRateInclGst,
   computeProductMargins,
   formatInr,
+  formatPackSizeParts,
   formatSchemeParts,
+  getDefaultUnitForForm,
   getEffectiveGst,
   getPackSizePresetsForForm,
+  parsePackSizeParts,
   parseProductMeta,
   parseSchemeParts,
 } from './productMeta';
@@ -151,6 +154,25 @@ test('getPackSizePresetsForForm includes volume options like 5 ML for Injection'
   assert.ok(getPackSizePresetsForForm('Injection').includes('5 ML'));
   assert.ok(getPackSizePresetsForForm('injection').includes('1 ML'));
   assert.ok(getPackSizePresetsForForm('Syrup').includes('100 ML'));
+  assert.ok(getPackSizePresetsForForm('Ointment').includes('15 g'));
   assert.ok(getPackSizePresetsForForm('Tablet').includes('10x10 Tabs'));
+  assert.ok(getPackSizePresetsForForm('Inhaler').includes('120 Doses'));
   assert.ok(getPackSizePresetsForForm('').includes('5 ML'));
+  assert.ok(getPackSizePresetsForForm('').includes('15 g'));
+});
+
+test('parsePackSizeParts, formatPackSizeParts, and getDefaultUnitForForm cover all forms', () => {
+  assert.deepEqual(parsePackSizeParts('10x10 Tabs'), { qty: '10x10', unit: 'Tabs' });
+  assert.deepEqual(parsePackSizeParts('5ml'), { qty: '5', unit: 'ML' });
+  assert.deepEqual(parsePackSizeParts('15 gm'), { qty: '15', unit: 'g' });
+  assert.deepEqual(parsePackSizeParts('1 Vial'), { qty: '1', unit: 'Vial' });
+  assert.deepEqual(parsePackSizeParts('Strip of 10'), { qty: 'Strip of 10', unit: '' });
+  assert.equal(formatPackSizeParts('5', 'ML'), '5 ML');
+  assert.equal(formatPackSizeParts('15', 'g'), '15 g');
+  assert.equal(formatPackSizeParts('', 'ML'), '');
+  assert.equal(getDefaultUnitForForm('Tablet'), 'Tabs');
+  assert.equal(getDefaultUnitForForm('Syrup'), 'ML');
+  assert.equal(getDefaultUnitForForm('Ointment'), 'g');
+  assert.equal(getDefaultUnitForForm('Injection'), 'ML');
+  assert.equal(getDefaultUnitForForm('Inhaler'), 'Doses');
 });
