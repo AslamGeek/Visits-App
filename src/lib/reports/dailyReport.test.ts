@@ -209,12 +209,20 @@ test('Morning and Evening scripts match exact required format and cumulative tot
       '4th Week Cum New Conversions : 3',
       'Total New Conversions : 6',
       "Today's POB : ₹ 500",
-      'Cum POB : ₹ 3500',
+      'Cum POB : ₹ 3,500',
       '',
       'THANK YOU',
       'GOOD NIGHT SIR',
     ].join('\n')
   );
+
+  const largeEvening = formatEveningScript('2026-12-25', 'Proddatur', {
+    ...totals,
+    todayPob: 12300,
+    cumPob: 124500,
+  });
+  assert.match(largeEvening, /Today's POB : ₹ 12,300/);
+  assert.match(largeEvening, /Cum POB : ₹ 1,24,500/);
 });
 
 test('14-day camp cycle tracker computes cross-month elapsed days and statuses', () => {

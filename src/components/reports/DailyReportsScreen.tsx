@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarBlank,
   CalendarDot,
   CalendarX,
   CaretLeft,
@@ -706,15 +707,27 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             <CaretLeft weight="bold" className="h-4 w-4" />
           </button>
 
-          <input
-            type="date"
-            aria-label="Select report date"
-            value={selectedDate}
-            onChange={(e) => {
-              if (e.target.value) setSelectedDate(e.target.value);
-            }}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 sm:w-[168px] sm:flex-none"
-          />
+          <div className="relative flex h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 transition-colors focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15 sm:w-[168px] sm:flex-none">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none truncate font-mono text-sm text-slate-900 tabular-nums"
+            >
+              {formatReportDisplayDate(selectedDate)}
+            </span>
+            <CalendarBlank
+              aria-hidden="true"
+              className="pointer-events-none h-4 w-4 shrink-0 text-slate-500"
+            />
+            <input
+              type="date"
+              aria-label="Select report date"
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(e.target.value);
+              }}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+            />
+          </div>
 
           <button
             type="button"
