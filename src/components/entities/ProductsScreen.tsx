@@ -259,41 +259,6 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
           error={errors.name?.message}
           {...register('name')}
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FloatingInput
-            id="prod-brand"
-            type="text"
-            label="Brand / Composition"
-            {...register('brand_name')}
-          />
-          <FloatingInput
-            id="prod-category"
-            type="text"
-            label="Category / Therapy"
-            {...register('category')}
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <FloatingInput
-              id="prod-form"
-              type="text"
-              list="prod-dosage-forms"
-              label="Dosage Form"
-              {...register('dosage_form')}
-            />
-            <datalist id="prod-dosage-forms">
-              {DOSAGE_FORMS.map((f) => <option key={f} value={f} />)}
-            </datalist>
-          </div>
-          <FloatingInput
-            id="prod-pack"
-            type="text"
-            label="Pack Size (e.g. 10x10 Tabs)"
-            {...register('pack_size')}
-          />
-        </div>
-
         <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">
           <p className="text-xs font-semibold tracking-wide text-slate-600">Pricing &amp; Trade Terms</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -425,6 +390,41 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
           </div>
         </div>
 
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FloatingInput
+            id="prod-brand"
+            type="text"
+            label="Brand / Composition"
+            {...register('brand_name')}
+          />
+          <FloatingInput
+            id="prod-category"
+            type="text"
+            label="Category / Therapy"
+            {...register('category')}
+          />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <FloatingInput
+              id="prod-form"
+              type="text"
+              list="prod-dosage-forms"
+              label="Dosage Form"
+              {...register('dosage_form')}
+            />
+            <datalist id="prod-dosage-forms">
+              {DOSAGE_FORMS.map((f) => <option key={f} value={f} />)}
+            </datalist>
+          </div>
+          <FloatingInput
+            id="prod-pack"
+            type="text"
+            label="Pack Size (e.g. 10x10 Tabs)"
+            {...register('pack_size')}
+          />
+        </div>
+
         <FloatingTextarea
           id="prod-desc"
           label="Notes / Description"
@@ -448,10 +448,6 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             />
           )}
         />
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" {...register('is_active')} className="h-4 w-4 rounded border-slate-300 text-blue-700" />
-          Active product
-        </label>
       </form>
     </Modal>
   );
@@ -605,10 +601,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             const meta = parseProductMeta(p.description);
             const mrpFmt = formatInr(meta.mrp);
             const ptrFmt = formatInr(meta.ptr);
-            const ptsFmt = formatInr(meta.pts);
             const packLine = [meta.dosageForm, meta.packSize].filter(Boolean).join(' · ');
             const hasScheme = Boolean(meta.scheme && meta.scheme.toLowerCase() !== 'none');
-            const hasPrices = Boolean(mrpFmt || ptrFmt || ptsFmt);
+            const hasPrices = Boolean(mrpFmt || ptrFmt);
             return (
               <li
                 key={p.id}
@@ -647,9 +642,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                     ) : null}
                   </div>
 
-                  {/* Core Pricing Strip: MRP | PTR | PTS */}
+                  {/* Core Pricing Strip: MRP | PTR */}
                   {hasPrices && (
-                    <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-2.5 py-2 tabular-nums sm:mt-3 sm:px-3">
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-2.5 py-2 tabular-nums sm:mt-3 sm:px-3">
                       <div className="min-w-0">
                         <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">MRP</p>
                         <p className="mt-0.5 truncate text-xs font-bold text-slate-900 sm:text-[13px]">
@@ -662,16 +657,10 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                           {ptrFmt ?? '—'}
                         </p>
                       </div>
-                      <div className="min-w-0 border-l border-slate-200 pl-2">
-                        <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">PTS</p>
-                        <p className="mt-0.5 truncate text-xs font-semibold text-slate-800 sm:text-[13px]">
-                          {ptsFmt ?? '—'}
-                        </p>
-                      </div>
                     </div>
                   )}
 
-                  {/* Footer meta row: Pack/Form + GST + Linked Doctors */}
+                  {/* Footer meta row: Pack/Form + Linked Doctors */}
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-600 sm:mt-2.5">
                     <div className="flex min-w-0 items-center gap-2">
                       {packLine && (
@@ -680,10 +669,6 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                           <span className="truncate">{packLine}</span>
                         </span>
                       )}
-                      {packLine && <span className="text-slate-300" aria-hidden="true">·</span>}
-                      <span className="shrink-0 font-medium text-slate-500 tabular-nums">
-                        GST {getEffectiveGst(meta.gst)}
-                      </span>
                     </div>
 
                     <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-500 tabular-nums">

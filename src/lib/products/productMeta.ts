@@ -25,7 +25,7 @@ export function getEffectiveGst(raw: string | null | undefined): string {
   return trimmed.endsWith('%') ? trimmed : `${trimmed}%`;
 }
 
-export const SCHEME_PRESETS = ['10+1', '10+2', '5+1', '20+3', '1+1'] as const;
+export const SCHEME_PRESETS = ['10+2', '10+5'] as const;
 
 export interface SchemeParts {
   paid: string;
