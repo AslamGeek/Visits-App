@@ -8,7 +8,7 @@ import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
-import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
+import { PRESET_CAMP_NAMES } from '../../lib/data/constants';
 import { clearFormDraft, loadFormDraft, saveFormDraft } from '../../lib/offline/db';
 import { joinLocation } from '../../lib/utils/format';
 import {

@@ -169,7 +169,6 @@ html.dark {
   html.dark .bg-blue-50 {
     background-color: var(--cf-blue-soft);
   }
-  html.dark .bg-blue-50\/50,
   html.dark .bg-blue-50\/55 {
     background-color: var(--cf-blue-soft-subtle);
   }
@@ -187,9 +186,6 @@ html.dark {
   html.dark .bg-amber-50\/80 {
     background-color: var(--cf-amber-soft);
   }
-  html.dark .bg-amber-50\/40 {
-    background-color: rgba(245, 158, 11, 0.09);
-  }
   html.dark .bg-rose-50 {
     background-color: var(--cf-rose-soft);
   }
@@ -201,8 +197,7 @@ html.dark {
   html.dark .border-slate-100 {
     border-color: var(--cf-border-subtle);
   }
-  html.dark .border-slate-200,
-  html.dark .border-slate-200\/80 {
+  html.dark .border-slate-200 {
     border-color: var(--cf-border);
   }
   html.dark .border-slate-300 {
@@ -214,21 +209,18 @@ html.dark {
   html.dark .divide-slate-100 > :not(:last-child) {
     border-color: var(--cf-border-subtle);
   }
-  html.dark .border-blue-200,
-  html.dark .border-blue-200\/80 {
+  html.dark .border-blue-200 {
     border-color: var(--cf-blue-border);
   }
   html.dark .border-blue-300,
   html.dark .border-blue-700 {
     border-color: var(--cf-blue-border-strong);
   }
-  html.dark .border-emerald-200,
-  html.dark .border-emerald-700 {
+  html.dark .border-emerald-200 {
     border-color: var(--cf-emerald-border);
   }
   html.dark .border-amber-200,
-  html.dark .border-amber-300,
-  html.dark .border-amber-400 {
+  html.dark .border-amber-300 {
     border-color: var(--cf-amber-border);
   }
   html.dark .border-rose-200,
@@ -300,7 +292,6 @@ html.dark {
   /* Hover states */
   html.dark .hover\:bg-slate-50:hover,
   html.dark .hover\:bg-slate-50\/60:hover,
-  html.dark .hover\:bg-slate-50\/70:hover,
   html.dark .hover\:bg-slate-50\/80:hover {
     background-color: var(--cf-surface-hover);
   }
@@ -315,10 +306,6 @@ html.dark {
   html.dark .hover\:bg-blue-800:hover {
     background-color: var(--cf-blue-btn-hover);
   }
-  html.dark .hover\:bg-emerald-50:hover {
-    background-color: rgba(16, 185, 129, 0.22);
-  }
-  html.dark .hover\:bg-amber-50:hover,
   html.dark .hover\:bg-amber-100:hover {
     background-color: var(--cf-amber-soft-hover);
   }
@@ -352,11 +339,7 @@ html.dark {
   html.dark .hover\:text-blue-800:hover {
     color: var(--cf-blue-text-bright);
   }
-  html.dark .hover\:text-amber-700:hover {
-    color: var(--cf-amber-text-bright);
-  }
-  html.dark .hover\:text-rose-700:hover,
-  html.dark .hover\:text-rose-800:hover {
+  html.dark .hover\:text-rose-700:hover {
     color: var(--cf-rose-text-bright);
   }
 
@@ -649,18 +632,6 @@ html.dark .cf-card-return-highlight {
   }
 }
 
-@keyframes cf-refresh-slide {
-  0% {
-    transform: translate3d(-110%, 0, 0);
-  }
-  100% {
-    transform: translate3d(260%, 0, 0);
-  }
-}
-
-.cf-refresh-bar {
-  animation: cf-refresh-slide 1150ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
 
 @keyframes cf-tab-in {
   from {
@@ -694,7 +665,9 @@ html.dark .cf-card-return-highlight {
 }
 
 /* Tactile spring press for buttons, icon actions, and chips */
-.cf-press {
+.cf-press,
+.cf-press-sm,
+.cf-chip-tap {
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
     border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
@@ -703,18 +676,12 @@ html.dark .cf-card-return-highlight {
   transform: scale(0.94);
 }
 
-.cf-press-sm {
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
-    border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
-}
-
 .cf-press-sm:not(:disabled):active {
   transform: scale(0.982);
 }
 
 .cf-chip-tap {
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
-    border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  transition-duration: 140ms, 150ms, 150ms, 150ms, 150ms;
 }
 
 .cf-chip-tap:not(:disabled):active {
@@ -796,7 +763,6 @@ html.dark .cf-back-btn:active {
   .cf-tab-panel,
   .cf-num-pop,
   .cf-card-return-highlight,
-  .cf-refresh-bar,
   .cf-stagger > * {
     animation: none !important;
   }

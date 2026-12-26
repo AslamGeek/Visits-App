@@ -5,7 +5,7 @@ import type { DoctorFilters, DoctorListItem } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { FloatingSelect } from '../ui/FloatingField';
-import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
+import { PRESET_CAMP_NAMES } from '../../lib/data/constants';
 import { CALL_SCHEDULE_PRESETS, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
 import { useCurrentDate } from '../../hooks/useCurrentDate';
 import {

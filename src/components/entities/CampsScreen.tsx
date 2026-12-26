@@ -5,7 +5,7 @@ import type { Camp, Doctor } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
-import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
+import { PRESET_CAMP_NAMES } from '../../lib/data/constants';
 import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { formatShortDate, joinLocation } from '../../lib/utils/format';

@@ -4,7 +4,8 @@ import type { Organization, UserProfile } from '../types/crm';
 import { isSupabaseConfigured, loadSupabaseClient } from '../lib/supabase/client';
 import type { CrmRepository } from '../lib/data/repository';
 import { SupabaseRepository } from '../lib/data/supabaseRepository';
-import { PREVIEW_ORG_ID, PreviewIndexedDbRepository } from '../lib/data/previewRepository';
+import { PREVIEW_ORG_ID } from '../lib/data/constants';
+import { LazyPreviewRepository, preloadPreviewRepository } from '../lib/data/lazyPreviewRepository';
 import { listSyncQueue } from '../lib/offline/db';
 import { clearPersistedQueryCache } from '../lib/offline/queryCache';
 import {
@@ -84,7 +85,7 @@ function shouldStartPreviewImmediately(): boolean {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
   const supabaseRepo = useMemo(() => new SupabaseRepository(), []);
-  const previewRepo = useMemo(() => new PreviewIndexedDbRepository(), []);
+  const previewRepo = useMemo(() => new LazyPreviewRepository(), []);
 
   const initialPreview = useMemo(() => shouldStartPreviewImmediately(), []);
   const initialHasSession = useMemo(
@@ -131,6 +132,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const mode: 'supabase' | 'preview' = isSupabaseConfigured && !previewActive ? 'supabase' : 'preview';
   const repository: CrmRepository = mode === 'supabase' ? supabaseRepo : previewRepo;
+
+  // Warm the preview repository chunk immediately when running in preview mode.
+  useEffect(() => {
+    if (mode === 'preview' && user) {
+      void preloadPreviewRepository().catch(() => {});
+    }
+  }, [mode, user]);
 
   // Keep the synchronous boot auth snapshot aligned with the current signed-in user & active org.
   useEffect(() => {

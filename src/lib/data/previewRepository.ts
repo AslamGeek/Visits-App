@@ -25,14 +25,8 @@ import {
 } from '../doctors/doctorMeta';
 import type { CrmRepository } from './repository';
 
-export const PREVIEW_ORG_ID = '00000000-0000-4000-8000-000000000001';
-export const PRESET_CAMP_NAMES = [
-  'Proddatur',
-  'Jammalamadugu',
-  'Mydukuru/GV Satram',
-  'Yerraguntla/Kamalapuram',
-  'Porumamilla/Kalasapadu',
-] as const;
+import { PRESET_CAMP_NAMES, PREVIEW_ORG_ID } from './constants';
+export { PRESET_CAMP_NAMES, PREVIEW_ORG_ID };
 const SEED_FLAG_KEY = 'preview_seeded_v1';
 const PRESET_CAMPS_FLAG_KEY = 'preset_camps_v1';
 const PRODUCT_META_SEED_FLAG_KEY = 'product_meta_seeded_v1';

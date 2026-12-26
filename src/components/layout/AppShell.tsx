@@ -210,7 +210,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </nav>
 
         <div className="space-y-2 border-t border-slate-100 p-3">
-          <ThemeToggle variant="row" />
+          {activeSection === 'products' && <ThemeToggle variant="row" />}
 
           {organizations.length > 1 ? (
             <div className="relative">
@@ -288,21 +288,23 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
 
               <div className="flex items-center gap-1 shrink-0">
-                <ThemeToggle variant="icon" tabIndex={topBarVisible ? 0 : -1} />
                 {activeSection === 'products' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTopBarVisibleGuarded(false);
-                      setLogoutOpen(true);
-                    }}
-                    tabIndex={topBarVisible ? 0 : -1}
-                    aria-label="Log out"
-                    title="Log out"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-rose-700"
-                  >
-                    <SignOut weight="regular" className="h-[18px] w-[18px]" />
-                  </button>
+                  <>
+                    <ThemeToggle variant="icon" tabIndex={topBarVisible ? 0 : -1} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTopBarVisibleGuarded(false);
+                        setLogoutOpen(true);
+                      }}
+                      tabIndex={topBarVisible ? 0 : -1}
+                      aria-label="Log out"
+                      title="Log out"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-rose-700"
+                    >
+                      <SignOut weight="regular" className="h-[18px] w-[18px]" />
+                    </button>
+                  </>
                 )}
               </div>
             </header>

@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { FloatingInput } from '../ui/FloatingField';
-import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
+import { PRESET_CAMP_NAMES } from '../../lib/data/constants';
 import { useCurrentDate } from '../../hooks/useCurrentDate';
 import {
   buildCampCycleStatus,
