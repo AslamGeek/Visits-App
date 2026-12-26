@@ -597,3 +597,30 @@ export function formatLastVisitLabel(recency?: DoctorVisitRecency): string {
   }
   return `${recency.daysAgo} days ago · ${dateLabel}`;
 }
+
+export type OffDayKind = 'sunday' | 'holiday';
+
+export function offDaysStorageKey(orgId: string): string {
+  return `curafield_dcr_off_days_${orgId || 'default'}`;
+}
+
+export function loadOffDaysMap(orgId: string): Record<string, OffDayKind> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(offDaysStorageKey(orgId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, OffDayKind>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveOffDaysMap(orgId: string, data: Record<string, OffDayKind>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(offDaysStorageKey(orgId), JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}

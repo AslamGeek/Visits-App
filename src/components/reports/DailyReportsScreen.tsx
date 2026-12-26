@@ -27,11 +27,14 @@ import {
   getMonthKey,
   isSundayDateKey,
   listMonthRecords,
+  loadOffDaysMap,
+  offDaysStorageKey,
   shiftDateKey,
   shiftMonthKey,
   toLocalDateKey,
   type CampCycleItem,
   type DailyScriptEntry,
+  type OffDayKind,
 } from '../../lib/reports/dailyReport';
 
 interface DailyReportsScreenProps {
@@ -283,6 +286,9 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyScriptEntry>>(() =>
     loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId))
   );
+  const [savedOffDays, setSavedOffDays] = useState<Record<string, OffDayKind>>(() =>
+    loadOffDaysMap(orgId)
+  );
   const loadedOrgIdRef = useRef(orgId);
 
   const currentEntry: DailyScriptEntry = normalizeEntry(entriesByDate[selectedDate]);
@@ -300,6 +306,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       loadedOrgIdRef.current = orgId;
       sourceEntries = loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId));
       setEntriesByDate(sourceEntries);
+      setSavedOffDays(loadOffDaysMap(orgId));
     }
     const entry = normalizeEntry(sourceEntries[selectedDate]);
     setDrafts(draftsFromEntry(entry));
@@ -309,10 +316,26 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate, orgId]);
 
+  useEffect(() => {
+    const key = offDaysStorageKey(orgId);
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === key) {
+        setSavedOffDays(loadOffDaysMap(orgId));
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [orgId]);
+
   const isSunday = useMemo(() => isSundayDateKey(selectedDate), [selectedDate]);
+  const isHoliday = useMemo(
+    () => !isSunday && Boolean(savedOffDays[selectedDate]),
+    [isSunday, savedOffDays, selectedDate]
+  );
+  const isOffDay = isSunday || isHoliday;
 
   const updateEntry = (patch: Partial<DailyScriptEntry>) => {
-    if (isSunday) return;
+    if (isOffDay) return;
     setEntriesByDate((prev) => {
       const existing = normalizeEntry(prev[selectedDate]);
       const next: Record<string, DailyScriptEntry> = {
@@ -455,7 +478,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   };
 
   const handleCopy = async (tab: 'morning' | 'evening') => {
-    if (isSunday) return;
+    if (isOffDay) return;
     const text = tab === 'morning' ? morningScript : eveningScript;
     const ok = await copyTextToClipboard(text);
     if (ok) {
@@ -484,14 +507,18 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
   const historyMonthLabel = useMemo(() => formatMonthLabel(historyMonth), [historyMonth]);
 
-  const sundayNotice = (
+  const offDayNotice = (
     <section className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center sm:py-12">
       <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
         <CalendarOff className="h-5 w-5" />
       </div>
-      <h2 className="mt-3 text-base font-semibold text-slate-900">Sunday — Off Day</h2>
+      <h2 className="mt-3 text-base font-semibold text-slate-900">
+        {isSunday ? 'Sunday — Off Day' : 'Holiday — Off Day'}
+      </h2>
       <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
-        Work messages are not generated for Sundays. Select another day to prepare your report.
+        {isSunday
+          ? 'Work messages are not generated for Sundays. Select another day to prepare your report.'
+          : 'This date is marked as a holiday in DCR. Work messages are not generated for off days.'}
       </p>
       <div className="mt-5 flex items-center justify-center gap-2">
         <button
@@ -500,14 +527,14 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
-          Saturday
+          {isSunday ? 'Saturday' : 'Previous'}
         </button>
         <button
           type="button"
           onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
           className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
         >
-          Monday
+          {isSunday ? 'Monday' : 'Next'}
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -688,8 +715,8 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
       {/* Morning Tab */}
       {activeTab === 'morning' &&
-        (isSunday ? (
-          sundayNotice
+        (isOffDay ? (
+          offDayNotice
         ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-5">
@@ -750,8 +777,8 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
       {/* Evening Tab */}
       {activeTab === 'evening' &&
-        (isSunday ? (
-          sundayNotice
+        (isOffDay ? (
+          offDayNotice
         ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
           <section className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-3.5 pt-4 sm:p-5 lg:col-span-6 lg:self-start">
