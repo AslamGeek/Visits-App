@@ -344,7 +344,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
     <div className="space-y-4 md:space-y-5">
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Products</h1>
-        <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Brand catalog with MRP, PTR, PTS, scheme, pack size, and linked doctors.</p>
+        <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Brand catalog with MRP, PTR, PTS, scheme, and pack size.</p>
       </div>
 
       {/* Search + Filters + Sort toolbar matching DoctorsScreen */}
@@ -564,14 +564,6 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                       </div>
                     </div>
                   )}
-
-                  {/* Footer meta row: Linked Doctors */}
-                  <div className="mt-2 flex items-center justify-end text-xs text-slate-600 sm:mt-2.5">
-                    <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-500 tabular-nums">
-                      <Users weight="duotone" className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                      {p.doctor_count ?? 0}
-                    </span>
-                  </div>
                 </button>
               </li>
             );

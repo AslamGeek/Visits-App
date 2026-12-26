@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   CaretRight,
   PencilSimple,
+  Users,
 } from '@phosphor-icons/react';
 import type { Doctor, Product } from '../../types/crm';
+import { Modal } from '../ui/Modal';
 import {
   computeEffectivePriceExGst,
   computeLandingRateInclGst,
@@ -31,6 +33,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onEdit,
   onOpenDoctor,
 }) => {
+  const [doctorsModalOpen, setDoctorsModalOpen] = useState(false);
   const meta = parseProductMeta(product.description);
   const margins = computeProductMargins(meta.mrp, meta.ptr, meta.pts);
   const effectivePrice = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
@@ -164,18 +167,34 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Top action bar: Edit on the left, Back to Products on the right */}
+      {/* Top action bar: Edit & Doctors on the left, Back to Products on the right */}
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label="Edit product"
-          title="Edit product"
-          className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
-        >
-          <PencilSimple className="h-3.5 w-3.5" />
-          <span>Edit</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label="Edit product"
+            title="Edit product"
+            className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
+          >
+            <PencilSimple className="h-3.5 w-3.5" />
+            <span>Edit</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDoctorsModalOpen(true)}
+            aria-label={`Associated doctors (${doctors.length})`}
+            title="View associated doctors"
+            className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
+          >
+            <Users weight="duotone" className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+            <span>Doctors</span>
+            <span className="font-mono text-[11px] tabular-nums text-slate-500">
+              {isLoadingDoctors ? '…' : doctors.length}
+            </span>
+          </button>
+        </div>
 
         <button
           type="button"
@@ -238,107 +257,101 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           </div>
         </header>
 
-        {/* Two-Column Editorial Body */}
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Pricing & Trade Terms Ledger */}
-          <section
-            aria-label="Pricing and trade terms"
-            className="border-b border-slate-200 px-5 py-5 sm:px-8 sm:py-6 lg:col-span-5 lg:border-b-0 lg:border-r dark:border-slate-800"
-          >
-            <h2 className="mb-3 font-display text-xs font-semibold tracking-wide text-slate-500">
-              Pricing &amp; Trade Terms
-            </h2>
-            <dl className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {pricingRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
-                >
-                  <dt className="shrink-0 text-xs font-medium text-slate-500">
-                    {row.label}
-                  </dt>
-                  <dd className="min-w-0 text-right">
-                    {row.value ? (
-                      <span
-                        className={`text-sm font-semibold leading-snug ${
-                          row.mono ? 'tabular-nums ' : ''
-                        }${row.accentClass ?? 'text-slate-900'}`}
-                      >
-                        {row.value}
-                      </span>
-                    ) : (
-                      <span className="text-sm text-slate-400">{row.emptyText}</span>
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-
-            {meta.cleanDescription && (
-              <div className="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800/80">
-                <h2 className="font-display text-xs font-semibold tracking-wide text-slate-500">
-                  Notes
-                </h2>
-                <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                  {meta.cleanDescription}
-                </p>
-              </div>
-            )}
-          </section>
-
-          {/* Associated Doctors */}
-          <section
-            aria-label="Associated doctors"
-            className="px-5 py-5 sm:px-8 sm:py-6 lg:col-span-7"
-          >
-            <div className="flex items-baseline gap-2.5">
-              <h2 className="font-display text-xs font-semibold tracking-wide text-slate-500">
-                Associated Doctors
-              </h2>
-              <span className="font-mono text-xs tabular-nums text-slate-400">
-                {doctors.length}
-              </span>
-            </div>
-
-            {isLoadingDoctors ? (
-              <div className="mt-3 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800/80">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100" />
-                ))}
-              </div>
-            ) : doctors.length === 0 ? (
-              <p className="mt-4 border-t border-slate-100 py-8 text-sm text-slate-400 dark:border-slate-800/80">
-                No doctors linked to this product yet.
-              </p>
-            ) : (
-              <ol className="mt-3 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800/80 dark:border-slate-800/80">
-                {doctors.map((d, index) => (
-                  <li key={d.id}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenDoctor(d.id)}
-                      className="flex w-full items-center gap-3.5 rounded-lg py-3.5 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70"
+        {/* Pricing & Trade Terms Ledger */}
+        <section
+          aria-label="Pricing and trade terms"
+          className="px-5 py-5 sm:px-8 sm:py-6"
+        >
+          <h2 className="mb-3 font-display text-xs font-semibold tracking-wide text-slate-500">
+            Pricing &amp; Trade Terms
+          </h2>
+          <dl className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
+            {pricingRows.map((row) => (
+              <div
+                key={row.label}
+                className="flex items-baseline justify-between gap-4 border-b border-slate-100 py-2.5 dark:border-slate-800/80"
+              >
+                <dt className="shrink-0 text-xs font-medium text-slate-500">
+                  {row.label}
+                </dt>
+                <dd className="min-w-0 text-right">
+                  {row.value ? (
+                    <span
+                      className={`text-sm font-semibold leading-snug ${
+                        row.mono ? 'tabular-nums ' : ''
+                      }${row.accentClass ?? 'text-slate-900'}`}
                     >
-                      <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-semibold leading-snug text-slate-900">
-                          {d.name}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-slate-500">
-                          {[d.specialty || 'Doctor', d.area || d.city].filter(Boolean).join(' · ')}
-                        </p>
-                      </div>
-                      <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-slate-400" />
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </div>
+                      {row.value}
+                    </span>
+                  ) : (
+                    <span className="text-sm text-slate-400">{row.emptyText}</span>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          {meta.cleanDescription && (
+            <div className="mt-6 pt-1">
+              <h2 className="font-display text-xs font-semibold tracking-wide text-slate-500">
+                Notes
+              </h2>
+              <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                {meta.cleanDescription}
+              </p>
+            </div>
+          )}
+        </section>
       </article>
+
+      {/* Associated Doctors Modal */}
+      <Modal
+        open={doctorsModalOpen}
+        onClose={() => setDoctorsModalOpen(false)}
+        title={`Associated Doctors (${isLoadingDoctors ? '…' : doctors.length})`}
+        subtitle={product.name}
+        size="sm"
+      >
+        {isLoadingDoctors ? (
+          <div className="space-y-3 py-2">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100" />
+            ))}
+          </div>
+        ) : doctors.length === 0 ? (
+          <p className="py-8 text-center text-sm text-slate-400">
+            No doctors linked to this product yet.
+          </p>
+        ) : (
+          <ol className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            {doctors.map((d, index) => (
+              <li key={d.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDoctorsModalOpen(false);
+                    onOpenDoctor(d.id);
+                  }}
+                  className="flex w-full items-center gap-3.5 rounded-lg px-1 py-3 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70"
+                >
+                  <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold leading-snug text-slate-900">
+                      {d.name}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      {[d.specialty || 'Doctor', d.area || d.city].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-slate-400" />
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Modal>
     </div>
   );
 };
