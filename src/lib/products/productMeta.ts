@@ -306,6 +306,29 @@ export function computeEffectivePriceExGst(
   };
 }
 
+export function parseGstRatePct(raw: string | null | undefined): number {
+  const effective = getEffectiveGst(raw).replace('%', '').trim();
+  const parsed = Number(effective);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 5;
+}
+
+/**
+ * Calculates the GST-inclusive landing rate per unit from the effective ex-GST price.
+ * Defaults to 5% GST when no GST rate is stored. Example: ₹100 at 5% -> ₹105.00.
+ */
+export function computeLandingRateInclGst(
+  effectivePriceExGst: number,
+  gstRaw: string | null | undefined
+): { landingRate: number; gstRatePct: number; gstLabel: string } {
+  const gstLabel = getEffectiveGst(gstRaw);
+  const gstRatePct = parseGstRatePct(gstRaw);
+  return {
+    landingRate: Math.round(effectivePriceExGst * (1 + gstRatePct / 100) * 100) / 100,
+    gstRatePct,
+    gstLabel,
+  };
+}
+
 export function hasAnyProductMeta(meta: ParsedProductMeta): boolean {
   return Boolean(
     meta.mrp ||

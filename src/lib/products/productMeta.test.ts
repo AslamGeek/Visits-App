@@ -4,6 +4,7 @@ import {
   DEFAULT_GST,
   composeProductMeta,
   computeEffectivePriceExGst,
+  computeLandingRateInclGst,
   computeProductMargins,
   formatInr,
   formatSchemeParts,
@@ -125,4 +126,22 @@ test('computeEffectivePriceExGst applies paid+offer scheme to PTR', () => {
   });
 
   assert.equal(computeEffectivePriceExGst('', '10', '2'), null);
+});
+
+test('computeLandingRateInclGst adds effective GST defaulting to 5%', () => {
+  assert.deepEqual(computeLandingRateInclGst(100, ''), {
+    landingRate: 105,
+    gstRatePct: 5,
+    gstLabel: '5%',
+  });
+  assert.deepEqual(computeLandingRateInclGst(100, '12%'), {
+    landingRate: 112,
+    gstRatePct: 12,
+    gstLabel: '12%',
+  });
+  assert.deepEqual(computeLandingRateInclGst(100, '0%'), {
+    landingRate: 100,
+    gstRatePct: 0,
+    gstLabel: '0%',
+  });
 });

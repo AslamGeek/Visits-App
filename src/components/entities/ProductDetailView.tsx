@@ -7,6 +7,7 @@ import {
 import type { Doctor, Product } from '../../types/crm';
 import {
   computeEffectivePriceExGst,
+  computeLandingRateInclGst,
   computeProductMargins,
   formatInr,
   getEffectiveGst,
@@ -33,6 +34,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const meta = parseProductMeta(product.description);
   const margins = computeProductMargins(meta.mrp, meta.ptr, meta.pts);
   const effectivePrice = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
+  const landingRate = effectivePrice
+    ? computeLandingRateInclGst(effectivePrice.effectivePtr, meta.gst)
+    : null;
   const isActive = product.is_active && !product.archived_at;
 
   const subtitleLine = [product.brand_name, product.category, meta.dosageForm, meta.packSize]
@@ -90,6 +94,17 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             accentClass: effectivePrice.hasSchemeDiscount ? 'text-emerald-700' : undefined,
             mono: true,
           },
+          ...(landingRate !== null
+            ? [
+                {
+                  label: `Landing Rate (incl. ${landingRate.gstLabel} GST)`,
+                  value: formatInr(landingRate.landingRate),
+                  emptyText: 'Not set',
+                  accentClass: 'text-blue-700',
+                  mono: true,
+                },
+              ]
+            : []),
         ]
       : []),
     ...(margins.retailerMarginPct !== null
