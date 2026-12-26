@@ -31,10 +31,8 @@ import {
   isSundayDateKey,
   listMonthRecords,
   loadOffDaysMap,
-  loadReportWorkPlaceForDate,
   offDaysStorageKey,
   reportEntriesStorageKey,
-  saveReportDraftWorkPlace,
   shiftDateKey,
   shiftMonthKey,
   type CampCycleItem,
@@ -294,11 +292,10 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const currentEntry: DailyScriptEntry = normalizeEntry(entriesByDate[selectedDate]);
 
   const [drafts, setDrafts] = useState<NumberDrafts>(() => draftsFromEntry(currentEntry));
-  const [draftWorkPlace, setDraftWorkPlace] = useState<string>(
-    () =>
-      (Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate)
-        ? currentEntry.workPlace
-        : loadReportWorkPlaceForDate(orgId, selectedDate)) || DEFAULT_WORK_PLACE
+  const [draftWorkPlace, setDraftWorkPlace] = useState<string>(() =>
+    Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate)
+      ? currentEntry.workPlace
+      : DEFAULT_WORK_PLACE
   );
 
   // Sync workspace reload and selected-date drafts atomically to avoid stale reads
@@ -313,10 +310,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     const hasSaved = Object.prototype.hasOwnProperty.call(sourceEntries, selectedDate);
     const entry = normalizeEntry(sourceEntries[selectedDate]);
     setDrafts(draftsFromEntry(entry));
-    setDraftWorkPlace(
-      (hasSaved ? entry.workPlace : loadReportWorkPlaceForDate(orgId, selectedDate)) ||
-        DEFAULT_WORK_PLACE
-    );
+    setDraftWorkPlace(hasSaved ? entry.workPlace : DEFAULT_WORK_PLACE);
     setHistoryMonth(getMonthKey(selectedDate));
     // Intentionally sync drafts only when switching date or workspace
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -345,9 +339,14 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       setSelectedDate(todayKey);
       setHistoryMonth(currentMonthKey);
       setActiveTab(new Date().getHours() < 12 ? 'morning' : 'evening');
-      setEntriesByDate(loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId)));
+      const nextEntries = loadJsonMap<DailyScriptEntry>(entriesStorageKey(orgId));
+      setEntriesByDate(nextEntries);
       setSavedOffDays(loadOffDaysMap(orgId));
-      setDraftWorkPlace(loadReportWorkPlaceForDate(orgId, todayKey) || DEFAULT_WORK_PLACE);
+      setDraftWorkPlace(
+        Object.prototype.hasOwnProperty.call(nextEntries, todayKey)
+          ? normalizeEntry(nextEntries[todayKey]).workPlace
+          : DEFAULT_WORK_PLACE
+      );
     } else if (dayChanged) {
       setSelectedDate((cur) => (cur === prevToday ? todayKey : cur));
     }
@@ -375,10 +374,6 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
 
   const handleSelectWorkPlace = (camp: string) => {
     setDraftWorkPlace(camp);
-    saveReportDraftWorkPlace(orgId, selectedDate, camp);
-    if (!isOffDay && Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate)) {
-      updateEntry({ workPlace: camp });
-    }
   };
 
   const handleNumberChange = (field: keyof NumberDrafts, raw: string) => {
@@ -1072,7 +1067,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
               <div className="px-6 py-12 text-center">
                 <p className="text-sm font-semibold text-slate-900">No daily records in {historyMonthLabel}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Select a work place in Morning or enter counts in Evening to track days here.
+                  Send or copy a Morning report or enter counts in Evening to track days here.
                 </p>
               </div>
             ) : (

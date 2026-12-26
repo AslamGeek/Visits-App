@@ -703,14 +703,6 @@ export function loadReportWorkPlaceForDate(orgId: string, dateKey: string): stri
         return entryWorkPlace.trim();
       }
     }
-    const rawDrafts = window.localStorage.getItem(reportDraftWorkPlaceStorageKey(orgId));
-    if (rawDrafts) {
-      const drafts = JSON.parse(rawDrafts) as Record<string, unknown>;
-      const draftWorkPlace = drafts?.[dateKey];
-      if (typeof draftWorkPlace === 'string' && draftWorkPlace.trim()) {
-        return draftWorkPlace.trim();
-      }
-    }
   } catch {
     // Ignore malformed storage or privacy-mode errors
   }
