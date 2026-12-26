@@ -12,20 +12,6 @@
     <meta name="theme-color" content="#1D4ED8" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-      onload="this.onload=null;this.rel='stylesheet'"
-    />
-    <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-        rel="stylesheet"
-      />
-    </noscript>
     <script>
       (function () {
         try {
@@ -39,15 +25,58 @@
         } catch (e) {}
       })();
     </script>
+    <style>
+      .cf-boot-shell{display:flex;min-height:100vh;background:#f7f9fc;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+      .cf-boot-aside{display:none;width:15rem;flex-shrink:0;border-right:1px solid #e2e8f0;background:#fff;padding:1rem .75rem}
+      .cf-boot-main{flex:1;min-width:0;max-width:72rem;margin:0 auto;padding:.625rem .75rem 4.75rem}
+      .cf-boot-bar{height:2.75rem;border-radius:.5rem;border:1px solid #e2e8f0;background:#fff}
+      .cf-boot-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.625rem}
+      .cf-boot-grid{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.625rem}
+      .cf-boot-card{height:6.5rem;border-radius:1rem;border:1px solid #e2e8f0;background:#fff}
+      .cf-boot-line{height:.75rem;border-radius:.375rem;background:#e2e8f0;opacity:.6}
+      .cf-boot-nav{height:2.25rem;border-radius:.5rem;background:#f1f5f9;margin-bottom:.375rem}
+      .cf-boot-head{display:none;height:2.5rem;align-items:center;justify-content:space-between;margin-bottom:.875rem}
+      .cf-boot-title{height:1.25rem;width:5.5rem;border-radius:.375rem;background:#e2e8f0;opacity:.7}
+      .cf-boot-fab{height:2.5rem;width:2.5rem;border-radius:.5rem;background:#dbeafe}
+      @media(min-width:640px){.cf-boot-head{display:flex}.cf-boot-stats{gap:.75rem;margin-top:.875rem}.cf-boot-grid{gap:.75rem;margin-top:.875rem}}
+      @media(min-width:768px){.cf-boot-aside{display:block}.cf-boot-main{padding:1.25rem 2rem 2rem}}
+      @media(min-width:1024px){.cf-boot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      html.dark .cf-boot-shell{background:#090d16}
+      html.dark .cf-boot-aside,html.dark .cf-boot-bar,html.dark .cf-boot-card{background:#111827;border-color:#243044}
+      html.dark .cf-boot-nav{background:#1b2538}
+      html.dark .cf-boot-line,html.dark .cf-boot-title{background:#243044}
+      html.dark .cf-boot-fab{background:rgba(37,99,235,.22)}
+    </style>
   </head>
   <body class="bg-[#F7F9FC] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
     <div id="root">
-      <main class="flex min-h-screen items-center justify-center bg-[#F7F9FC] px-4">
-        <div role="status" aria-live="polite" class="flex items-center gap-3 text-sm font-medium text-slate-700">
-          <img src="/icon.svg" alt="" width="28" height="28" class="h-7 w-7 rounded-lg" />
-          <span>Loading CuraField...</span>
+      <div class="cf-boot-shell" aria-hidden="true">
+        <aside class="cf-boot-aside">
+          <div class="cf-boot-line" style="width:6.5rem;height:1rem;margin:.25rem .5rem 1.5rem"></div>
+          <div class="cf-boot-nav"></div>
+          <div class="cf-boot-nav" style="opacity:.65"></div>
+          <div class="cf-boot-nav" style="opacity:.5"></div>
+          <div class="cf-boot-nav" style="opacity:.4"></div>
+        </aside>
+        <div class="cf-boot-main">
+          <div class="cf-boot-head">
+            <div class="cf-boot-title"></div>
+            <div class="cf-boot-fab"></div>
+          </div>
+          <div class="cf-boot-bar"></div>
+          <div class="cf-boot-stats">
+            <div class="cf-boot-bar"></div>
+            <div class="cf-boot-bar"></div>
+            <div class="cf-boot-bar"></div>
+          </div>
+          <div class="cf-boot-grid">
+            <div class="cf-boot-card"></div>
+            <div class="cf-boot-card"></div>
+            <div class="cf-boot-card"></div>
+            <div class="cf-boot-card"></div>
+          </div>
         </div>
-      </main>
+      </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

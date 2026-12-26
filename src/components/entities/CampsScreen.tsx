@@ -1,19 +1,18 @@
-import React, { useRef, useState } from 'react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { CaretRight, MagnifyingGlass, PencilSimple, Plus, Trash, Users, X } from '@phosphor-icons/react';
-import type { Camp, CampInput, Doctor } from '../../types/crm';
-import { campSchema, type CampFormValues } from '../../lib/validation';
+import type { Camp, Doctor } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { PRESET_CAMP_NAMES } from '../../lib/data/previewRepository';
 import { Modal } from '../ui/Modal';
-import { FloatingInput, FloatingSelect, FloatingTextarea } from '../ui/FloatingField';
-import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { formatShortDate, joinLocation } from '../../lib/utils/format';
+
+const CampFormModal = lazy(() =>
+  import('./CampFormModal').then((m) => ({ default: m.CampFormModal }))
+);
 
 export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
   onOpenDoctor,
@@ -53,9 +52,6 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
     enabled: Boolean(orgId),
   });
 
-  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } =
-    useForm<CampFormValues>({ resolver: zodResolver(campSchema) });
-
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['camps', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
@@ -64,48 +60,17 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
 
   const openCreate = () => {
     setEditing(null);
-    reset({
-      name: '', camp_date: '', venue: '', area: '', city: '',
-      description: '', status: 'planned', doctor_ids: [],
-    });
     setFormOpen(true);
   };
 
-  const openEdit = async (c: Camp) => {
+  const openEdit = (c: Camp) => {
     setEditing(c);
-    const linked = await repository.getCampDoctors(orgId, c.id);
-    reset({
-      name: c.name, camp_date: c.camp_date ?? '', venue: c.venue ?? '',
-      area: c.area ?? '', city: c.city ?? '', description: c.description ?? '',
-      status: c.status, doctor_ids: linked.map((d) => d.id),
-    });
     setFormOpen(true);
   };
 
   const openDetail = async (c: Camp) => {
     setViewing(c);
     setViewingDoctors(await repository.getCampDoctors(orgId, c.id));
-  };
-
-  const onSubmit = async (raw: CampFormValues) => {
-    if (!orgId) return;
-    try {
-      const parsed = campSchema.parse(raw) as CampInput;
-      if (editing) {
-        await repository.updateCamp(orgId, editing.id, parsed);
-        showToast('Camp updated', { description: parsed.name });
-      } else {
-        await repository.createCamp(orgId, parsed);
-        showToast('Camp created', { description: parsed.name });
-      }
-      refreshAll();
-      setFormOpen(false);
-    } catch (err) {
-      showToast('Could not save camp', {
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'error',
-      });
-    }
   };
 
   const handleDelete = async () => {
@@ -273,7 +238,7 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
                   </p>
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
-                  <button type="button" onClick={() => void openEdit(c)} aria-label={`Edit ${c.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">
+                  <button type="button" onClick={() => openEdit(c)} aria-label={`Edit ${c.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">
                     <PencilSimple className="h-4 w-4" />
                   </button>
                   <button type="button" onClick={() => setDeleting(c)} aria-label={`Delete ${c.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700">
@@ -286,92 +251,17 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
         )}
       </section>
 
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit camp' : 'New camp'}
-        size="md"
-        footer={
-          <>
-            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
-            <button type="submit" form="camp-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap disabled:opacity-60">
-              {isSubmitting ? 'Saving...' : 'Save camp'}
-            </button>
-          </>
-        }
-      >
-        <form id="camp-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
-          <FloatingInput
-            id="camp-name"
-            type="text"
-            label="Camp Name *"
-            error={errors.name?.message}
-            {...register('name')}
+      {formOpen && (
+        <Suspense fallback={null}>
+          <CampFormModal
+            open={formOpen}
+            onClose={() => setFormOpen(false)}
+            editing={editing}
+            doctors={doctorsQuery.data ?? []}
+            onSaved={refreshAll}
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FloatingInput
-              id="camp-date"
-              type="date"
-              alwaysFloat
-              label="Date"
-              {...register('camp_date')}
-            />
-            <FloatingSelect
-              id="camp-status"
-              label="Status"
-              {...register('status')}
-            >
-              <option value="planned">Planned</option>
-              <option value="ongoing">Ongoing</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </FloatingSelect>
-          </div>
-          <FloatingInput
-            id="camp-venue"
-            type="text"
-            label="Venue"
-            {...register('venue')}
-          />
-          <div className="grid grid-cols-2 gap-4">
-            <FloatingInput
-              id="camp-area"
-              type="text"
-              label="Area"
-              {...register('area')}
-            />
-            <FloatingInput
-              id="camp-city"
-              type="text"
-              label="City"
-              {...register('city')}
-            />
-          </div>
-          <FloatingTextarea
-            id="camp-desc"
-            label="Description"
-            rows={2}
-            {...register('description')}
-          />
-          <Controller
-            control={control}
-            name="doctor_ids"
-            render={({ field }) => (
-              <MultiSelectSearch
-                label="Associated Doctors"
-                floatingLabel
-                selectedIds={field.value ?? []}
-                onChange={field.onChange}
-                options={(doctorsQuery.data ?? []).map((d) => ({
-                  id: d.id,
-                  label: d.name,
-                  sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
-                }))}
-              />
-            )}
-          />
-        </form>
-      </Modal>
+        </Suspense>
+      )}
 
       <Modal
         open={Boolean(viewing)}

@@ -1,12 +1,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Organization, UserProfile } from '../types/crm';
-import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
+import { isSupabaseConfigured, loadSupabaseClient } from '../lib/supabase/client';
 import type { CrmRepository } from '../lib/data/repository';
 import { SupabaseRepository } from '../lib/data/supabaseRepository';
 import { PREVIEW_ORG_ID, PreviewIndexedDbRepository } from '../lib/data/previewRepository';
 import { listSyncQueue } from '../lib/offline/db';
 import { clearPersistedQueryCache } from '../lib/offline/queryCache';
+import {
+  clearBootAuthSnapshot,
+  clearBootDirectorySnapshot,
+  loadBootAuthSnapshot,
+  saveBootAuthSnapshot,
+} from '../lib/offline/bootSnapshot';
 import { replaySyncQueue } from '../lib/data/syncEngine';
 
 interface AuthContextValue {
@@ -85,20 +91,58 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     () => isSupabaseConfigured && hasPersistedSupabaseSession(),
     []
   );
+  const initialBootAuth = useMemo(() => {
+    if (isSupabaseConfigured) {
+      return initialHasSession ? loadBootAuthSnapshot('supabase') : null;
+    }
+    return initialPreview ? loadBootAuthSnapshot('preview') : null;
+  }, [initialHasSession, initialPreview]);
 
-  const [isLoading, setIsLoading] = useState(initialHasSession);
-  const [user, setUser] = useState<UserProfile | null>(initialPreview ? PREVIEW_USER : null);
-  const [organizations, setOrganizations] = useState<Organization[]>(
-    initialPreview ? [PREVIEW_ORG] : []
+  const initialUser = isSupabaseConfigured
+    ? initialBootAuth?.user ?? null
+    : initialPreview
+      ? initialBootAuth?.user ?? PREVIEW_USER
+      : null;
+  const initialOrgs = isSupabaseConfigured
+    ? initialBootAuth?.organizations ?? []
+    : initialPreview
+      ? initialBootAuth?.organizations.length
+        ? initialBootAuth.organizations
+        : [PREVIEW_ORG]
+      : [];
+  const initialOrgId = isSupabaseConfigured
+    ? initialBootAuth?.activeOrgId ?? initialOrgs[0]?.id ?? null
+    : initialPreview
+      ? initialBootAuth?.activeOrgId ?? PREVIEW_ORG.id
+      : null;
+
+  const hasHydratedSupabaseAuth = Boolean(
+    isSupabaseConfigured && initialBootAuth?.user && initialBootAuth.organizations.length > 0
   );
-  const [activeOrgId, setActiveOrgId] = useState<string | null>(
-    initialPreview ? PREVIEW_ORG.id : null
+
+  const [isLoading, setIsLoading] = useState(
+    initialHasSession && !hasHydratedSupabaseAuth
   );
+  const [user, setUser] = useState<UserProfile | null>(initialUser);
+  const [organizations, setOrganizations] = useState<Organization[]>(initialOrgs);
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(initialOrgId);
   const [previewActive, setPreviewActive] = useState(initialPreview);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
 
   const mode: 'supabase' | 'preview' = isSupabaseConfigured && !previewActive ? 'supabase' : 'preview';
   const repository: CrmRepository = mode === 'supabase' ? supabaseRepo : previewRepo;
+
+  // Keep the synchronous boot auth snapshot aligned with the current signed-in user & active org.
+  useEffect(() => {
+    if (!user) return;
+    if (mode === 'supabase' && organizations.length === 0) return;
+    saveBootAuthSnapshot({
+      mode,
+      user,
+      organizations,
+      activeOrgId,
+    });
+  }, [mode, user, organizations, activeOrgId]);
 
   const refreshPendingSync = useCallback(async () => {
     try {
@@ -110,7 +154,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const loadSupabaseOrgs = useCallback(async () => {
-    if (!supabase) return;
+    const client = await loadSupabaseClient();
+    if (!client) return;
     const orgs = await supabaseRepo.listOrganizations();
     setOrganizations(orgs);
     setActiveOrgId((prev) => {
@@ -121,39 +166,59 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let mounted = true;
+    let unsubscribeAuth: (() => void) | null = null;
 
     async function init() {
       // Never block initial auth/UI render on IndexedDB queue inspection.
       void refreshPendingSync();
 
-      if (!isSupabaseConfigured || !supabase) {
+      if (!isSupabaseConfigured) {
         if (mounted) setIsLoading(false);
         return;
       }
 
-      const { data: sessionData } = await supabase.auth.getSession();
+      const client = await loadSupabaseClient();
+      if (!client || !mounted) {
+        if (mounted) setIsLoading(false);
+        return;
+      }
+
+      const { data: sessionData } = await client.auth.getSession();
       const sessionUser = sessionData.session?.user;
       if (sessionUser && mounted) {
-        setUser({
+        const nextUser: UserProfile = {
           id: sessionUser.id,
           email: sessionUser.email ?? '',
           full_name: (sessionUser.user_metadata?.full_name as string | undefined) ?? null,
           phone: null,
           default_organization_id: null,
-        });
+        };
+        setUser((prev) =>
+          prev &&
+          prev.id === nextUser.id &&
+          prev.email === nextUser.email &&
+          prev.full_name === nextUser.full_name
+            ? prev
+            : nextUser
+        );
         try {
           await loadSupabaseOrgs();
         } catch {
-          if (mounted) setOrganizations([]);
+          // Preserve cached organizations when offline or temporarily unreachable
+          if (mounted) {
+            setOrganizations((prev) => prev);
+          }
         }
+      } else if (mounted) {
+        clearBootAuthSnapshot();
+        clearBootDirectorySnapshot();
+        setUser(null);
+        setOrganizations([]);
+        setActiveOrgId(null);
       }
       if (mounted) setIsLoading(false);
-    }
 
-    void init();
-
-    if (isSupabaseConfigured && supabase) {
-      const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      const { data: listener } = client.auth.onAuthStateChange((event, session) => {
         if (!mounted) return;
         if (session?.user) {
           const nextUser: UserProfile = {
@@ -173,25 +238,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           );
           if (event !== 'TOKEN_REFRESHED') {
             void loadSupabaseOrgs().catch(() => {
-              if (mounted) {
-                setOrganizations((prev) => (prev.length > 0 ? prev : []));
-              }
+              // Preserve cached organizations when offline or temporarily unreachable
             });
           }
         } else {
+          clearBootAuthSnapshot();
+          clearBootDirectorySnapshot();
           setUser(null);
           setOrganizations([]);
           setActiveOrgId(null);
         }
       });
-      return () => {
-        mounted = false;
-        listener.subscription.unsubscribe();
-      };
+      unsubscribeAuth = () => listener.subscription.unsubscribe();
     }
+
+    void init();
 
     return () => {
       mounted = false;
+      unsubscribeAuth?.();
     };
   }, [loadSupabaseOrgs, refreshPendingSync]);
 
@@ -213,15 +278,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [mode, user, runManualSync]);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    if (!supabase) throw new Error('Supabase environment variables are not configured.');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const client = await loadSupabaseClient();
+    if (!client) throw new Error('Supabase environment variables are not configured.');
+    const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
     await loadSupabaseOrgs();
   }, [loadSupabaseOrgs]);
 
   const signUp = useCallback(async (email: string, password: string, fullName: string) => {
-    if (!supabase) throw new Error('Supabase environment variables are not configured.');
-    const { data, error } = await supabase.auth.signUp({
+    const client = await loadSupabaseClient();
+    if (!client) throw new Error('Supabase environment variables are not configured.');
+    const { data, error } = await client.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName.trim() } },
@@ -241,10 +308,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signOut = useCallback(async () => {
-    if (isSupabaseConfigured && supabase && !previewActive) {
-      await supabase.auth.signOut();
+    if (isSupabaseConfigured && !previewActive) {
+      const client = await loadSupabaseClient();
+      if (client) await client.auth.signOut();
     }
     window.sessionStorage.removeItem('curafield_preview_session');
+    clearBootAuthSnapshot();
+    clearBootDirectorySnapshot();
     queryClient.clear();
     await clearPersistedQueryCache();
     setPreviewActive(false);

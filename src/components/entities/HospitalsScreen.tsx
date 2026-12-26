@@ -1,20 +1,17 @@
-import React, { useRef, useState } from 'react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { CaretRight, MagnifyingGlass, PencilSimple, Plus, Trash, Users, X } from '@phosphor-icons/react';
-import type { Doctor, Hospital, HospitalInput } from '../../types/crm';
-import { hospitalSchema, type HospitalFormValues } from '../../lib/validation';
+import type { Doctor, Hospital } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
-import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
-import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { joinLocation } from '../../lib/utils/format';
-import { composeHospitalMeta, parseHospitalMeta } from '../../lib/hospitals/hospitalMeta';
-import { extractExternalId } from '../../lib/import/sheetMeta';
+import { parseHospitalMeta } from '../../lib/hospitals/hospitalMeta';
+
+const HospitalFormModal = lazy(() =>
+  import('./HospitalFormModal').then((m) => ({ default: m.HospitalFormModal }))
+);
 
 export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
   onOpenDoctor,
@@ -32,7 +29,6 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
   const [viewing, setViewing] = useState<Hospital | null>(null);
   const [viewingDoctors, setViewingDoctors] = useState<Doctor[]>([]);
   const [deleting, setDeleting] = useState<Hospital | null>(null);
-  const [selectedPharmacyIds, setSelectedPharmacyIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const listQuery = useQuery({
@@ -53,9 +49,6 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
     enabled: Boolean(orgId),
   });
 
-  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } =
-    useForm<HospitalFormValues>({ resolver: zodResolver(hospitalSchema) });
-
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['hospitals', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
@@ -64,66 +57,17 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
 
   const openCreate = () => {
     setEditing(null);
-    setSelectedPharmacyIds([]);
-    reset({
-      name: '', phone: '', alternate_phone: '', email: '',
-      area: '', city: '', district: '', state: '', pin_code: '', notes: '',
-      is_active: true, doctor_ids: [],
-    });
     setFormOpen(true);
   };
 
-  const openEdit = async (h: Hospital) => {
+  const openEdit = (h: Hospital) => {
     setEditing(h);
-    const meta = parseHospitalMeta(h.notes);
-    setSelectedPharmacyIds(meta.linkedPharmacyId ? [meta.linkedPharmacyId] : []);
-    const linked = await repository.getHospitalDoctors(orgId, h.id);
-    reset({
-      name: h.name, phone: h.phone ?? '', alternate_phone: h.alternate_phone ?? '',
-      email: h.email ?? '', area: h.area ?? '',
-      city: h.city ?? '', district: h.district ?? '', state: h.state ?? '',
-      pin_code: h.pin_code ?? '', notes: meta.cleanNotes, is_active: h.is_active,
-      doctor_ids: linked.map((d) => d.id),
-    });
     setFormOpen(true);
   };
 
   const openDetail = async (h: Hospital) => {
     setViewing(h);
     setViewingDoctors(await repository.getHospitalDoctors(orgId, h.id));
-  };
-
-  const onSubmit = async (raw: HospitalFormValues) => {
-    if (!orgId) return;
-    try {
-      const pharmacyId = selectedPharmacyIds[0] ?? null;
-      const pharmacy = pharmacyId
-        ? (pharmaciesQuery.data ?? []).find((p) => p.id === pharmacyId)
-        : null;
-      const composedNotes = composeHospitalMeta({
-        linkedPharmacyId: pharmacy?.id ?? null,
-        linkedPharmacyName: pharmacy?.name ?? null,
-        notes: raw.notes,
-      });
-      const parsed = hospitalSchema.parse({
-        ...raw,
-        notes: composedNotes,
-      }) as HospitalInput;
-      if (editing) {
-        await repository.updateHospital(orgId, editing.id, parsed);
-        showToast('Hospital updated', { description: parsed.name });
-      } else {
-        await repository.createHospital(orgId, parsed);
-        showToast('Hospital added', { description: parsed.name });
-      }
-      refreshAll();
-      setFormOpen(false);
-    } catch (err) {
-      showToast('Could not save hospital', {
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'error',
-      });
-    }
   };
 
   const handleDelete = async () => {
@@ -217,7 +161,7 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
                     </p>
                   </button>
                   <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" onClick={() => void openEdit(h)} aria-label={`Edit ${h.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                    <button type="button" onClick={() => openEdit(h)} aria-label={`Edit ${h.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
                       <PencilSimple className="h-4 w-4" />
                     </button>
                     <button type="button" onClick={() => setDeleting(h)} aria-label={`Delete ${h.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700">
@@ -231,77 +175,18 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
         )}
       </section>
 
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit hospital' : 'Add hospital'}
-        size="md"
-        footer={
-          <>
-            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
-            <button type="submit" form="hospital-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap disabled:opacity-60">
-              {isSubmitting ? 'Saving...' : 'Save hospital'}
-            </button>
-          </>
-        }
-      >
-        <form id="hospital-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
-          <FloatingInput
-            id="h-name"
-            type="text"
-            label="Hospital Name *"
-            error={errors.name?.message}
-            {...register('name')}
+      {formOpen && (
+        <Suspense fallback={null}>
+          <HospitalFormModal
+            open={formOpen}
+            onClose={() => setFormOpen(false)}
+            editing={editing}
+            doctors={doctorsQuery.data ?? []}
+            pharmacies={pharmaciesQuery.data ?? []}
+            onSaved={refreshAll}
           />
-          <FloatingInput
-            id="h-area"
-            type="text"
-            label="Area"
-            {...register('area')}
-          />
-
-          <MultiSelectSearch
-            label="Linked Pharmacy"
-            floatingLabel
-            single
-            selectedIds={selectedPharmacyIds}
-            onChange={(ids) => setSelectedPharmacyIds(ids.slice(0, 1))}
-            options={(pharmaciesQuery.data ?? []).map((p) => {
-              const extId = extractExternalId(p.notes, 'pharmacy');
-              return {
-                id: p.id,
-                label: p.name,
-                sublabel: [extId, joinLocation(p.area, p.city)].filter(Boolean).join(' · ') || undefined,
-              };
-            })}
-          />
-
-          <Controller
-            control={control}
-            name="doctor_ids"
-            render={({ field }) => (
-              <MultiSelectSearch
-                label="Associated Doctors"
-                floatingLabel
-                selectedIds={field.value ?? []}
-                onChange={field.onChange}
-                options={(doctorsQuery.data ?? []).map((d) => ({
-                  id: d.id,
-                  label: d.name,
-                  sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
-                }))}
-              />
-            )}
-          />
-
-          <FloatingTextarea
-            id="h-notes"
-            label="Notes"
-            rows={2}
-            {...register('notes')}
-          />
-        </form>
-      </Modal>
+        </Suspense>
+      )}
 
       <Modal
         open={Boolean(viewing)}

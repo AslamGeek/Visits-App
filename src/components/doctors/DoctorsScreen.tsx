@@ -224,7 +224,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     enabled: Boolean(orgId),
   });
   const productsQuery = useQuery({
-    queryKey: ['products', orgId],
+    queryKey: ['products', orgId, 'active-catalog'],
     queryFn: () => repository.listProducts(orgId, undefined, false),
     enabled: Boolean(orgId),
   });

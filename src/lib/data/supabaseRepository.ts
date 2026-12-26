@@ -18,7 +18,7 @@ import type {
   VisitInput,
   VisitItem,
 } from '../../types/crm';
-import { getSupabaseClient } from '../supabase/client';
+import { getSupabaseClientAsync } from '../supabase/client';
 import { createUuid, enqueueSyncMutation, getOfflineDb } from '../offline/db';
 import { parseDoctorMeta, sanitizeDoctorNotesForProducts } from '../doctors/doctorMeta';
 import type { CrmRepository } from './repository';
@@ -59,7 +59,7 @@ export class SupabaseRepository implements CrmRepository {
   readonly mode = 'supabase' as const;
 
   async listOrganizations(): Promise<Organization[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('organizations')
       .select('id, name, territory, created_at')
@@ -69,7 +69,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async createOrganization(name: string, territory?: string): Promise<Organization> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data: orgId, error } = await client.rpc('create_workspace_for_user', {
       workspace_name: name,
       territory_name: territory ?? null,
@@ -85,7 +85,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   private async resolveMatchingDoctorIds(orgId: string, filters: DoctorFilters): Promise<string[] | null> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const tasks: Promise<string[]>[] = [];
 
     if (filters.pharmacyIds.length > 0) {
@@ -159,7 +159,7 @@ export class SupabaseRepository implements CrmRepository {
     orgId: string,
     extra?: { archivedNull?: boolean; orderNameAsc?: boolean }
   ): Promise<T[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const PAGE = 1000;
     const all: T[] = [];
     for (let offset = 0; ; offset += PAGE) {
@@ -176,7 +176,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async listDoctors(orgId: string, filters: DoctorFilters): Promise<PaginatedResult<DoctorListItem>> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
 
     // Fast directory mode: fetch all org doctors + joins in ONE parallel burst
     // with zero .in('doctor_id', ...) URI bloat and zero visits scan.
@@ -535,7 +535,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async listAllDoctorsSlim(orgId: string) {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('doctors')
       .select('id, name, specialty, city, area, phone, registration_number, clinic_name, is_active, notes')
@@ -550,7 +550,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async getDoctorDetail(orgId: string, doctorId: string): Promise<DoctorDetail | null> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     // Run ALL 6 queries in a single parallel round trip instead of a sequential waterfall
     const [docRes, hospRes, pharmRes, prodRes, campRes, visitRes] = await Promise.all([
       client
@@ -652,7 +652,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   private async syncDoctorJoins(orgId: string, doctorId: string, input: DoctorInput) {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const ops: Promise<unknown>[] = [];
 
     if (input.pharmacy_ids !== undefined) {
@@ -743,7 +743,7 @@ export class SupabaseRepository implements CrmRepository {
   async createDoctor(orgId: string, input: DoctorInput): Promise<Doctor> {
     const mutationId = input.client_mutation_id ?? createUuid();
     try {
-      const client = getSupabaseClient();
+      const client = await getSupabaseClientAsync();
       const { data, error } = await client
         .from('doctors')
         .upsert(
@@ -796,7 +796,7 @@ export class SupabaseRepository implements CrmRepository {
 
   async updateDoctor(orgId: string, doctorId: string, input: DoctorInput): Promise<Doctor> {
     try {
-      const client = getSupabaseClient();
+      const client = await getSupabaseClientAsync();
       let nextNotes = input.notes ?? null;
       if (input.product_ids !== undefined) {
         nextNotes = sanitizeDoctorNotesForProducts(nextNotes, new Set(input.product_ids).size);
@@ -847,7 +847,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async deleteDoctor(orgId: string, doctorId: string): Promise<void> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { error } = await client
       .from('doctors')
       .delete()
@@ -858,7 +858,7 @@ export class SupabaseRepository implements CrmRepository {
 
   // ---- Pharmacies ----
   async listPharmacies(orgId: string, search?: string): Promise<Pharmacy[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     let query = client
       .from('pharmacies')
       .select('*, doctor_pharmacies(count)')
@@ -884,7 +884,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async getPharmacyDoctors(orgId: string, pharmacyId: string): Promise<Doctor[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('doctor_pharmacies')
       .select('doctors(*)')
@@ -897,7 +897,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async createPharmacy(orgId: string, input: PharmacyInput): Promise<Pharmacy> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('pharmacies')
       .insert({
@@ -933,7 +933,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async updatePharmacy(orgId: string, pharmacyId: string, input: PharmacyInput): Promise<Pharmacy> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('pharmacies')
       .update({
@@ -972,7 +972,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async deletePharmacy(orgId: string, pharmacyId: string): Promise<void> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { error } = await client
       .from('pharmacies')
       .update({ archived_at: new Date().toISOString(), is_active: false })
@@ -983,7 +983,7 @@ export class SupabaseRepository implements CrmRepository {
 
   // ---- Hospitals ----
   async listHospitals(orgId: string, search?: string): Promise<Hospital[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     let query = client
       .from('hospitals')
       .select('*, doctor_hospitals(count)')
@@ -1006,7 +1006,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async getHospitalDoctors(orgId: string, hospitalId: string): Promise<Doctor[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('doctor_hospitals')
       .select('doctors(*)')
@@ -1019,7 +1019,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async createHospital(orgId: string, input: HospitalInput): Promise<Hospital> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('hospitals')
       .insert({
@@ -1054,7 +1054,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async updateHospital(orgId: string, hospitalId: string, input: HospitalInput): Promise<Hospital> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('hospitals')
       .update({
@@ -1092,7 +1092,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async deleteHospital(orgId: string, hospitalId: string): Promise<void> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { error } = await client
       .from('hospitals')
       .update({ archived_at: new Date().toISOString(), is_active: false })
@@ -1103,7 +1103,7 @@ export class SupabaseRepository implements CrmRepository {
 
   // ---- Products ----
   async listProducts(orgId: string, search?: string, includeArchived = true): Promise<Product[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     let query = client
       .from('products')
       .select('*, doctor_products(count)')
@@ -1126,7 +1126,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async getProductDoctors(orgId: string, productId: string): Promise<Doctor[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('doctor_products')
       .select('doctors(*)')
@@ -1139,7 +1139,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async createProduct(orgId: string, input: ProductInput): Promise<Product> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('products')
       .insert({
@@ -1170,7 +1170,7 @@ export class SupabaseRepository implements CrmRepository {
     const uniqueDocIds = Array.from(new Set(doctorIds.filter(Boolean)));
     if (uniqueDocIds.length === 0) return;
 
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const [{ data: activeJoins }, { data: docs }] = await Promise.all([
       client
         .from('doctor_products')
@@ -1210,7 +1210,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async updateProduct(orgId: string, productId: string, input: ProductInput): Promise<Product> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     let affectedDoctorIds: string[] = [];
     if (input.doctor_ids !== undefined) {
       const { data: prevJoins } = await client
@@ -1252,7 +1252,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async archiveProduct(orgId: string, productId: string, archived: boolean): Promise<Product> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('products')
       .update({
@@ -1280,7 +1280,7 @@ export class SupabaseRepository implements CrmRepository {
     const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
     if (uniqueIds.length === 0) return;
 
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const affectedDoctorIds: string[] = [];
     const CHUNK_SIZE = 100;
 
@@ -1311,7 +1311,7 @@ export class SupabaseRepository implements CrmRepository {
 
   // ---- Camps ----
   async listCamps(orgId: string, search?: string, status?: string): Promise<Camp[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     let query = client
       .from('camps')
       .select('*, doctor_camps(count)')
@@ -1335,7 +1335,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async getCampDoctors(orgId: string, campId: string): Promise<Doctor[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('doctor_camps')
       .select('doctors(*)')
@@ -1348,7 +1348,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async createCamp(orgId: string, input: CampInput): Promise<Camp> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('camps')
       .insert({
@@ -1378,7 +1378,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async updateCamp(orgId: string, campId: string, input: CampInput): Promise<Camp> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('camps')
       .update({
@@ -1411,7 +1411,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async deleteCamp(orgId: string, campId: string): Promise<void> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { error } = await client
       .from('camps')
       .update({ archived_at: new Date().toISOString() })
@@ -1425,7 +1425,7 @@ export class SupabaseRepository implements CrmRepository {
     orgId: string,
     opts?: { search?: string; followUpStatus?: string; doctorId?: string }
   ): Promise<VisitItem[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     let query = client
       .from('visits')
       .select('*, doctors(name, specialty), visit_products(product_id, products(name))')
@@ -1478,7 +1478,7 @@ export class SupabaseRepository implements CrmRepository {
   async createVisit(orgId: string, input: VisitInput): Promise<VisitItem> {
     const mutationId = input.client_mutation_id ?? createUuid();
     try {
-      const client = getSupabaseClient();
+      const client = await getSupabaseClientAsync();
       const { data, error } = await client
         .from('visits')
         .upsert(
@@ -1538,7 +1538,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async updateVisitFollowUp(orgId: string, visitId: string, status: VisitItem['follow_up_status']): Promise<void> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { error } = await client
       .from('visits')
       .update({ follow_up_status: status })
@@ -1548,7 +1548,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async deleteVisit(orgId: string, visitId: string): Promise<void> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { error } = await client.from('visits').delete().eq('organization_id', orgId).eq('id', visitId);
     if (error) throw error;
   }
@@ -1557,7 +1557,7 @@ export class SupabaseRepository implements CrmRepository {
     orgId: string,
     batch: Omit<ImportBatchSummary, 'id' | 'created_at'>
   ): Promise<ImportBatchSummary> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('import_batches')
       .insert({
@@ -1571,7 +1571,7 @@ export class SupabaseRepository implements CrmRepository {
   }
 
   async listImportBatches(orgId: string): Promise<ImportBatchSummary[]> {
-    const client = getSupabaseClient();
+    const client = await getSupabaseClientAsync();
     const { data, error } = await client
       .from('import_batches')
       .select('*')

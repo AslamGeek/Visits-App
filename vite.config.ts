@@ -75,6 +75,19 @@ export default defineConfig(({ mode }) => {
       target: 'es2020',
       minify: 'esbuild',
       cssCodeSplit: true,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'icons',
+                test: /node_modules[\\/]@phosphor-icons[\\/]/,
+                priority: 20,
+              },
+            ],
+          },
+        },
+      },
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

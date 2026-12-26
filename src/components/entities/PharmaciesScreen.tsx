@@ -1,17 +1,16 @@
-import React, { useRef, useState } from 'react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { CaretRight, MagnifyingGlass, PencilSimple, Plus, Trash, Users, X } from '@phosphor-icons/react';
-import type { Doctor, Pharmacy, PharmacyInput } from '../../types/crm';
-import { pharmacySchema, type PharmacyFormValues } from '../../lib/validation';
+import type { Doctor, Pharmacy } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
-import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
-import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+
+const PharmacyFormModal = lazy(() =>
+  import('./PharmacyFormModal').then((m) => ({ default: m.PharmacyFormModal }))
+);
 
 export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }> = ({
   onOpenDoctor,
@@ -43,9 +42,6 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
     enabled: Boolean(orgId),
   });
 
-  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } =
-    useForm<PharmacyFormValues>({ resolver: zodResolver(pharmacySchema) });
-
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['pharmacies', orgId] });
     void queryClient.invalidateQueries({ queryKey: ['doctors-directory', orgId] });
@@ -54,24 +50,11 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
 
   const openCreate = () => {
     setEditing(null);
-    reset({
-      name: '', contact_person: '', phone: '', alternate_phone: '', email: '',
-      area: '', city: '', district: '', state: '', pin_code: '',
-      notes: '', is_active: true, doctor_ids: [],
-    });
     setFormOpen(true);
   };
 
-  const openEdit = async (ph: Pharmacy) => {
+  const openEdit = (ph: Pharmacy) => {
     setEditing(ph);
-    const linked = await repository.getPharmacyDoctors(orgId, ph.id);
-    reset({
-      name: ph.name, contact_person: ph.contact_person ?? '', phone: ph.phone ?? '',
-      alternate_phone: ph.alternate_phone ?? '', email: ph.email ?? '',
-      area: ph.area ?? '', city: ph.city ?? '',
-      district: ph.district ?? '', state: ph.state ?? '', pin_code: ph.pin_code ?? '',
-      notes: ph.notes ?? '', is_active: ph.is_active, doctor_ids: linked.map((d) => d.id),
-    });
     setFormOpen(true);
   };
 
@@ -79,27 +62,6 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
     setViewing(ph);
     const docs = await repository.getPharmacyDoctors(orgId, ph.id);
     setViewingDoctors(docs);
-  };
-
-  const onSubmit = async (raw: PharmacyFormValues) => {
-    if (!orgId) return;
-    try {
-      const parsed = pharmacySchema.parse(raw) as PharmacyInput;
-      if (editing) {
-        await repository.updatePharmacy(orgId, editing.id, parsed);
-        showToast('Pharmacy updated', { description: parsed.name });
-      } else {
-        await repository.createPharmacy(orgId, parsed);
-        showToast('Pharmacy added', { description: parsed.name });
-      }
-      refreshAll();
-      setFormOpen(false);
-    } catch (err) {
-      showToast('Could not save pharmacy', {
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'error',
-      });
-    }
   };
 
   const handleDelete = async () => {
@@ -188,7 +150,7 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
                     </p>
                   </button>
                   <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" onClick={() => void openEdit(ph)} aria-label={`Edit ${ph.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                    <button type="button" onClick={() => openEdit(ph)} aria-label={`Edit ${ph.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
                       <PencilSimple className="h-4 w-4" />
                     </button>
                     <button type="button" onClick={() => setDeleting(ph)} aria-label={`Delete ${ph.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700">
@@ -203,61 +165,17 @@ export const PharmaciesScreen: React.FC<{ onOpenDoctor: (doctorId: string) => vo
       </section>
 
       {/* Form Modal */}
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit pharmacy' : 'Add pharmacy'}
-        size="md"
-        footer={
-          <>
-            <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
-            <button type="submit" form="pharmacy-form" disabled={isSubmitting} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap disabled:opacity-60">
-              {isSubmitting ? 'Saving...' : 'Save pharmacy'}
-            </button>
-          </>
-        }
-      >
-        <form id="pharmacy-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4 pt-1.5">
-          <FloatingInput
-            id="ph-name"
-            type="text"
-            label="Pharmacy Name *"
-            error={errors.name?.message}
-            {...register('name')}
+      {formOpen && (
+        <Suspense fallback={null}>
+          <PharmacyFormModal
+            open={formOpen}
+            onClose={() => setFormOpen(false)}
+            editing={editing}
+            doctors={doctorsQuery.data ?? []}
+            onSaved={refreshAll}
           />
-          <FloatingInput
-            id="ph-area"
-            type="text"
-            label="Area"
-            {...register('area')}
-          />
-
-          <Controller
-            control={control}
-            name="doctor_ids"
-            render={({ field }) => (
-              <MultiSelectSearch
-                label="Linked Doctors"
-                floatingLabel
-                selectedIds={field.value ?? []}
-                onChange={field.onChange}
-                options={(doctorsQuery.data ?? []).map((d) => ({
-                  id: d.id,
-                  label: d.name,
-                  sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
-                }))}
-              />
-            )}
-          />
-
-          <FloatingTextarea
-            id="ph-notes"
-            label="Notes"
-            rows={2}
-            {...register('notes')}
-          />
-        </form>
-      </Modal>
+        </Suspense>
+      )}
 
       {/* Associated Doctors Modal */}
       <Modal

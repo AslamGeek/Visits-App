@@ -1,15 +1,23 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { hydrateQueryCache, startQueryCachePersistence } from './lib/offline/queryCache';
+import {
+  hydrateQueryClientFromBootSnapshot,
+  startBootSnapshotPersistence,
+} from './lib/offline/bootSnapshot';
+import { isSupabaseConfigured } from './lib/supabase/client';
 import type { AppSection } from './types/crm';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { AppShell } from './components/layout/AppShell';
-import { AuthScreen } from './components/auth/AuthScreen';
 import { ArrowLeft, IconContext } from '@phosphor-icons/react';
 import { useBackButtonHandler, useExitGuard } from './lib/utils/backStack';
 import { SwipeBackIndicator } from './components/ui/SwipeBackIndicator';
+
+const AuthScreen = lazy(() =>
+  import('./components/auth/AuthScreen').then((m) => ({ default: m.AuthScreen }))
+);
 
 const DoctorsScreen = lazy(() =>
   import('./components/doctors/DoctorsScreen').then((m) => ({ default: m.DoctorsScreen }))
@@ -42,15 +50,6 @@ const ScreenFallback: React.FC = () => (
   </div>
 );
 
-const BootSplash: React.FC = () => (
-  <main className="flex min-h-screen items-center justify-center bg-[#F7F9FC] px-4">
-    <div role="status" aria-live="polite" className="flex items-center gap-3 text-sm font-medium text-slate-700">
-      <img src="/icon.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
-      <span>Loading CuraField...</span>
-    </div>
-  </main>
-);
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -62,6 +61,24 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Synchronously hydrate cached doctors/hospitals/pharmacies/products/camps before React's first render.
+hydrateQueryClientFromBootSnapshot(queryClient, isSupabaseConfigured ? 'supabase' : 'preview');
+
+const BootSnapshotSync: React.FC = () => {
+  const { mode, activeOrg } = useAuth();
+  const contextRef = useRef<{ mode: 'supabase' | 'preview'; orgId: string | null }>({
+    mode,
+    orgId: activeOrg?.id ?? null,
+  });
+  contextRef.current = { mode, orgId: activeOrg?.id ?? null };
+
+  useEffect(() => {
+    return startBootSnapshotPersistence(queryClient, () => contextRef.current);
+  }, []);
+
+  return null;
+};
 
 const WorkspaceApp: React.FC = () => {
   const { user, isLoading, needsWorkspaceSetup } = useAuth();
@@ -85,26 +102,39 @@ const WorkspaceApp: React.FC = () => {
   );
 
   if (isLoading) {
-    return <BootSplash />;
+    return null;
   }
 
   if (!user || needsWorkspaceSetup) {
-    return <AuthScreen />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F7F9FC]" />}>
+        <AuthScreen />
+      </Suspense>
+    );
   }
 
+  const enableAnimations = () => {
+    if (typeof document !== 'undefined' && document.documentElement.dataset.cfAnimated !== '1') {
+      document.documentElement.dataset.cfAnimated = '1';
+    }
+  };
+
   const handleOpenDoctor = (doctorId: string) => {
+    enableAnimations();
     setSelectedProductId(null);
     setSelectedDoctorId(doctorId);
     setSection('doctors');
   };
 
   const handleOpenProduct = (productId: string) => {
+    enableAnimations();
     setSelectedDoctorId(null);
     setSelectedProductId(productId);
     setSection('products');
   };
 
   const handleNavigate = (next: AppSection) => {
+    enableAnimations();
     if (next === section) {
       if (next === 'doctors' && selectedDoctorId) {
         setSelectedDoctorId(null);
@@ -213,6 +243,7 @@ export default function App() {
         <QueryClientProvider client={queryClient}>
           <ToastProvider>
             <AuthProvider>
+              <BootSnapshotSync />
               <WorkspaceApp />
             </AuthProvider>
           </ToastProvider>
