@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshCw, WifiOff } from 'lucide-react';
+import { ArrowsClockwise, WifiSlash } from '@phosphor-icons/react';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from './Toast';
@@ -31,7 +31,7 @@ export const OfflineBanner: React.FC = () => {
       className="cf-banner-in flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 md:px-6"
     >
       <div className="flex items-center gap-2 font-medium">
-        <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+        <WifiSlash weight="duotone" className="h-4 w-4 shrink-0 text-amber-700" />
         {!isOnline ? (
           <span>
             Offline mode — showing cached records
@@ -48,7 +48,7 @@ export const OfflineBanner: React.FC = () => {
           disabled={syncing}
           className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 whitespace-nowrap"
         >
-          <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} />
+          <ArrowsClockwise weight="bold" className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} />
           {syncing ? 'Syncing...' : 'Sync now'}
         </button>
       )}

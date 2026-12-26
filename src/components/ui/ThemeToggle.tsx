@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from '@phosphor-icons/react';
 import { useTheme } from '../../context/ThemeContext';
 
 interface ThemeToggleProps {
@@ -23,9 +23,9 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
       >
         <span className="flex items-center gap-2.5">
           {isDark ? (
-            <Moon className="h-4 w-4 text-blue-500" aria-hidden="true" />
+            <Moon weight="duotone" className="h-4 w-4 text-blue-500" aria-hidden="true" />
           ) : (
-            <Sun className="h-4 w-4 text-amber-700" aria-hidden="true" />
+            <Sun weight="duotone" className="h-4 w-4 text-amber-700" aria-hidden="true" />
           )}
           <span>{isDark ? 'Dark mode' : 'Light mode'}</span>
         </span>
@@ -56,9 +56,9 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 active:scale-90 ${className}`}
     >
       {isDark ? (
-        <Sun key="sun" className="cf-icon-pop h-4 w-4 text-amber-400" aria-hidden="true" />
+        <Sun key="sun" weight="duotone" className="cf-icon-pop h-[18px] w-[18px] text-amber-400" aria-hidden="true" />
       ) : (
-        <Moon key="moon" className="cf-icon-pop h-4 w-4 text-slate-600" aria-hidden="true" />
+        <Moon key="moon" weight="duotone" className="cf-icon-pop h-[18px] w-[18px] text-slate-600" aria-hidden="true" />
       )}
     </button>
   );

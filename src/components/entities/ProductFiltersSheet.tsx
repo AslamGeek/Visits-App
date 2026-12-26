@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '@phosphor-icons/react';
 import type { Product } from '../../types/crm';
 import {
   computeProductFilterOptions,
@@ -71,7 +71,7 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                {active && <Check className="cf-icon-pop h-3.5 w-3.5 shrink-0 text-blue-700" />}
+                {active && <Check weight="bold" className="cf-icon-pop h-3.5 w-3.5 shrink-0 text-blue-700" />}
                 <span className="max-w-[200px] truncate">{item.label}</span>
                 <span className={`tabular-nums text-[10px] ${active ? 'text-blue-700/80' : 'text-slate-400'}`}>
                   {item.count}
@@ -106,7 +106,7 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
-              {active && <Check className="cf-icon-pop h-3.5 w-3.5 shrink-0 text-blue-700" />}
+              {active && <Check weight="bold" className="cf-icon-pop h-3.5 w-3.5 shrink-0 text-blue-700" />}
               <span>{item.label}</span>
             </button>
           );

@@ -3,17 +3,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  ArrowDownAZ,
-  ArrowDownWideNarrow,
-  ArrowUpNarrowWide,
-  ArrowUpZA,
+  MagnifyingGlass,
   Package,
-  Search,
   SlidersHorizontal,
+  SortAscending,
+  SortDescending,
   Tag,
+  TrendDown,
+  TrendUp,
   Users,
   X,
-} from 'lucide-react';
+} from '@phosphor-icons/react';
 import type { Product, ProductInput } from '../../types/crm';
 import { productSchema, type ProductFormValues } from '../../lib/validation';
 import {
@@ -151,18 +151,18 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
     const cls = 'cf-icon-pop h-[18px] w-[18px] shrink-0';
     switch (sort) {
       case 'name_asc':
-        return <ArrowDownAZ key={sort} className={cls} />;
+        return <SortAscending key={sort} weight="bold" className={cls} />;
       case 'name_desc':
-        return <ArrowUpZA key={sort} className={cls} />;
+        return <SortDescending key={sort} weight="bold" className={cls} />;
       case 'scheme_first':
-        return <Tag key={sort} className={cls} />;
+        return <Tag key={sort} weight="duotone" className={cls} />;
       case 'mrp_asc':
-        return <ArrowUpNarrowWide key={sort} className={cls} />;
+        return <TrendUp key={sort} weight="bold" className={cls} />;
       case 'mrp_desc':
-        return <ArrowDownWideNarrow key={sort} className={cls} />;
+        return <TrendDown key={sort} weight="bold" className={cls} />;
       case 'doctors_desc':
       default:
-        return <Users key={sort} className={cls} />;
+        return <Users key={sort} weight="duotone" className={cls} />;
     }
   };
 
@@ -764,7 +764,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
       {/* Search + Filters + Sort toolbar matching DoctorsScreen */}
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             ref={searchInputRef}
             type="search"
@@ -800,7 +800,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
               : 'w-11 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto'
           }`}
         >
-          <SlidersHorizontal className="h-[18px] w-[18px] shrink-0" />
+          <SlidersHorizontal weight={activeFilterCount > 0 ? 'duotone' : 'regular'} className="h-[18px] w-[18px] shrink-0" />
           <span className="hidden sm:inline">Filters</span>
           {activeFilterCount > 0 && (
             <span className="tabular-nums text-xs font-semibold">{activeFilterCount}</span>
@@ -939,7 +939,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
 
                     {hasScheme ? (
                       <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pt-0.5 text-xs font-bold tracking-wide text-emerald-700">
-                        <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <Tag weight="duotone" className="h-3 w-3 shrink-0" aria-hidden="true" />
                         {meta.scheme}
                       </span>
                     ) : !p.is_active ? (
@@ -984,14 +984,14 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                     <div className="flex min-w-0 items-center gap-2">
                       {packLine && (
                         <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium text-slate-700">
-                          <Package className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                          <Package weight="duotone" className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                           <span className="truncate">{packLine}</span>
                         </span>
                       )}
                     </div>
 
                     <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-500 tabular-nums">
-                      <Users className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                      <Users weight="duotone" className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                       {p.doctor_count ?? 0}
                     </span>
                   </div>

@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarOff,
+  CalendarX,
+  CaretLeft,
+  CaretRight,
   Check,
-  ChevronLeft,
-  ChevronRight,
+  ClockCounterClockwise,
   Copy,
-  History,
   Minus,
   Moon,
   Plus,
   Sun,
-} from 'lucide-react';
+} from '@phosphor-icons/react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { FloatingInput } from '../ui/FloatingField';
@@ -183,7 +183,7 @@ const StepperNumberField: React.FC<StepperNumberFieldProps> = ({
         aria-label={decreaseLabel}
         className="cf-press flex w-10 shrink-0 items-center justify-center border-r border-slate-200 text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
       >
-        <Minus className="h-4 w-4" />
+        <Minus weight="bold" className="h-4 w-4" />
       </button>
       <input
         id={id}
@@ -202,7 +202,7 @@ const StepperNumberField: React.FC<StepperNumberFieldProps> = ({
         aria-label={increaseLabel}
         className="cf-press flex w-10 shrink-0 items-center justify-center border-l border-slate-200 text-slate-600 hover:bg-slate-50 active:bg-slate-100"
       >
-        <Plus className="h-4 w-4" />
+        <Plus weight="bold" className="h-4 w-4" />
       </button>
     </div>
   </div>
@@ -541,7 +541,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const offDayNotice = (
     <section className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center sm:py-12">
       <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-        <CalendarOff className="h-5 w-5" />
+        <CalendarX weight="duotone" className="h-5 w-5" />
       </div>
       <h2 className="mt-3 text-base font-semibold text-slate-900">
         {isSunday ? 'Sunday — Off Day' : 'Holiday — Off Day'}
@@ -557,7 +557,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
           className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <CaretLeft weight="bold" className="h-3.5 w-3.5" />
           {isSunday ? 'Saturday' : 'Previous'}
         </button>
         <button
@@ -566,7 +566,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
         >
           {isSunday ? 'Monday' : 'Next'}
-          <ChevronRight className="h-3.5 w-3.5" />
+          <CaretRight weight="bold" className="h-3.5 w-3.5" />
         </button>
       </div>
     </section>
@@ -675,7 +675,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             aria-label="Previous day"
             className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <CaretLeft weight="bold" className="h-4 w-4" />
           </button>
 
           <input
@@ -694,7 +694,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             aria-label="Next day"
             className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
           >
-            <ChevronRight className="h-4 w-4" />
+            <CaretRight weight="bold" className="h-4 w-4" />
           </button>
         </div>
 
@@ -724,7 +724,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sun className={`h-3.5 w-3.5 shrink-0 ${activeTab === 'morning' ? 'cf-icon-pop text-amber-600' : ''}`} />
+            <Sun weight={activeTab === 'morning' ? 'duotone' : 'regular'} className={`h-4 w-4 shrink-0 ${activeTab === 'morning' ? 'cf-icon-pop text-amber-600' : ''}`} />
             <span>Morning</span>
           </button>
           <button
@@ -738,7 +738,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Moon className={`h-3.5 w-3.5 shrink-0 ${activeTab === 'evening' ? 'cf-icon-pop text-blue-700' : ''}`} />
+            <Moon weight={activeTab === 'evening' ? 'duotone' : 'regular'} className={`h-4 w-4 shrink-0 ${activeTab === 'evening' ? 'cf-icon-pop text-blue-700' : ''}`} />
             <span>Evening</span>
           </button>
           <button
@@ -752,7 +752,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <History className={`h-3.5 w-3.5 shrink-0 ${activeTab === 'history' ? 'cf-icon-pop text-blue-700' : ''}`} />
+            <ClockCounterClockwise weight={activeTab === 'history' ? 'duotone' : 'regular'} className={`h-4 w-4 shrink-0 ${activeTab === 'history' ? 'cf-icon-pop text-blue-700' : ''}`} />
             <span>History</span>
           </button>
         </div>
@@ -815,7 +815,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                   }`}
                 >
                   {copiedTab === 'morning' ? (
-                    <Check key="check" className="cf-icon-pop h-3.5 w-3.5" />
+                    <Check key="check" weight="bold" className="cf-icon-pop h-3.5 w-3.5" />
                   ) : (
                     <Copy key="copy" className="h-3.5 w-3.5" />
                   )}
@@ -920,7 +920,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                   }`}
                 >
                   {copiedTab === 'evening' ? (
-                    <Check key="check" className="cf-icon-pop h-3.5 w-3.5" />
+                    <Check key="check" weight="bold" className="cf-icon-pop h-3.5 w-3.5" />
                   ) : (
                     <Copy key="copy" className="h-3.5 w-3.5" />
                   )}
@@ -1022,7 +1022,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                   aria-label="Previous month"
                   className="cf-press flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <CaretLeft weight="bold" className="h-4 w-4" />
                 </button>
                 <span key={historyMonth} className="cf-banner-in min-w-[116px] text-center text-xs font-medium text-slate-800 sm:text-sm whitespace-nowrap">
                   {historyMonthLabel}
@@ -1033,7 +1033,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                   aria-label="Next month"
                   className="cf-press flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <CaretRight weight="bold" className="h-4 w-4" />
                 </button>
               </div>
             </div>

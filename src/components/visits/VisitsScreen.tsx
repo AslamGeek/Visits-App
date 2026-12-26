@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarOff, Check, ChevronDown, ChevronLeft, ChevronRight, History, Search, Trash2, X } from 'lucide-react';
+import { CalendarX, CaretDown, CaretLeft, CaretRight, Check, ClockCounterClockwise, MagnifyingGlass, Trash, X } from '@phosphor-icons/react';
 import type { DoctorFilters, DoctorListItem } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -877,7 +877,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
           }`}
         >
-          <History className={`h-3.5 w-3.5 ${view === 'saved' ? 'cf-icon-pop' : ''}`} />
+          <ClockCounterClockwise weight={view === 'saved' ? 'duotone' : 'regular'} className={`h-4 w-4 ${view === 'saved' ? 'cf-icon-pop' : ''}`} />
           <span>Saved</span>
         </button>
       </div>
@@ -892,7 +892,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 aria-label="Previous month"
                 className="cf-press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <CaretLeft weight="bold" className="h-4 w-4" />
               </button>
 
               <div key={savedMonth} className="cf-banner-in min-w-0 text-center">
@@ -911,7 +911,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 aria-label="Next month"
                 className="cf-press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
               >
-                <ChevronRight className="h-4 w-4" />
+                <CaretRight weight="bold" className="h-4 w-4" />
               </button>
             </div>
 
@@ -960,7 +960,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             </div>
           ) : savedEntries.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <History className="mx-auto h-6 w-6 text-slate-400" />
+              <ClockCounterClockwise weight="duotone" className="mx-auto h-7 w-7 text-slate-400" />
               <p className="mt-2.5 text-sm font-medium text-slate-900">
                 No saved entries in {savedMonthLabel}
               </p>
@@ -982,7 +982,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700">
-                          <CalendarOff className="h-4 w-4" />
+                          <CalendarX weight="duotone" className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-slate-900">
@@ -1031,7 +1031,8 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                         <span className="font-mono text-[11px] font-medium text-blue-700 tabular-nums whitespace-nowrap">
                           {entry.doctors.length} {entry.doctors.length === 1 ? 'Dr' : 'Drs'} · {entry.pharmacies.length} Ph
                         </span>
-                        <ChevronDown
+                        <CaretDown
+                          weight="bold"
                           className={`h-4 w-4 text-slate-400 transition-transform ${
                             expanded ? 'rotate-180' : ''
                           }`}
@@ -1118,7 +1119,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                               onClick={() => setConfirmDeleteKey(entry.key)}
                               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash className="h-3.5 w-3.5" />
                               Delete
                             </button>
                           )}
@@ -1143,7 +1144,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               aria-label="Previous day"
               className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <CaretLeft weight="bold" className="h-4 w-4" />
             </button>
             <input
               type="date"
@@ -1160,7 +1161,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               aria-label="Next day"
               className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             >
-              <ChevronRight className="h-4 w-4" />
+              <CaretRight weight="bold" className="h-4 w-4" />
             </button>
           </div>
 
@@ -1197,7 +1198,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                   : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
-              <CalendarOff className={`h-4 w-4 ${isOffDay ? 'cf-icon-pop' : ''}`} />
+              <CalendarX weight={isOffDay ? 'duotone' : 'regular'} className={`h-[18px] w-[18px] ${isOffDay ? 'cf-icon-pop' : ''}`} />
             </button>
           </div>
 
@@ -1273,7 +1274,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
             <div className={doctorDropdownOpen ? 'mt-2 flex min-h-0 flex-1 flex-col lg:relative lg:mt-0 lg:block' : 'relative'}>
               <div className="relative shrink-0">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   ref={doctorSearchRef}
                   type="search"
@@ -1432,7 +1433,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                                 : 'border-slate-300 bg-white text-transparent'
                             }`}
                           >
-                            <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                            <Check weight="bold" className="h-3.5 w-3.5" />
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
@@ -1465,7 +1466,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           {isOffDay ? (
             <div className="flex items-start justify-between gap-3 py-1">
               <div className="flex items-start gap-2.5 min-w-0">
-                <CalendarOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <CalendarX weight="duotone" className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900">{offDayLabel} — Off day</p>
                   <p className="mt-0.5 text-xs text-slate-500 tabular-nums">

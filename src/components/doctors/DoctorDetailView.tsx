@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
-  ChevronRight,
+  CaretRight,
   Clock,
-  Edit3,
-  Trash2,
-} from 'lucide-react';
+  PencilSimple,
+  Trash,
+} from '@phosphor-icons/react';
 import type { DoctorDetail } from '../../types/crm';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
@@ -96,7 +96,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
             title="Delete doctor"
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-[background-color,border-color,color,transform] duration-150 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 active:scale-95"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -105,7 +105,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
             title="Edit doctor"
             className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
           >
-            <Edit3 className="h-3.5 w-3.5" />
+            <PencilSimple className="h-3.5 w-3.5" />
             <span>Edit</span>
           </button>
         </div>
@@ -115,7 +115,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
           onClick={onBack}
           className="cf-back-btn"
         >
-          <ArrowLeft className="cf-back-arrow h-4 w-4" />
+          <ArrowLeft weight="bold" className="cf-back-arrow h-4 w-4" />
           Back to Doctors
         </button>
       </div>
@@ -167,7 +167,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                 )}
                 {parsedMeta.callSchedule && (
                   <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-white/90">
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-white/60" aria-hidden="true" />
+                    <Clock weight="duotone" className="h-3.5 w-3.5 shrink-0 text-white/60" aria-hidden="true" />
                     {parsedMeta.callSchedule}
                   </span>
                 )}
@@ -272,7 +272,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                           )}
                         </div>
                         {onOpenProduct && (
-                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                          <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-slate-400" />
                         )}
                       </button>
                     </li>

@@ -1,9 +1,9 @@
 import React from 'react';
 import {
   ArrowLeft,
-  ChevronRight,
-  Edit3,
-} from 'lucide-react';
+  CaretRight,
+  PencilSimple,
+} from '@phosphor-icons/react';
 import type { Doctor, Product } from '../../types/crm';
 import {
   computeEffectivePriceExGst,
@@ -173,7 +173,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           title="Edit product"
           className="cf-press inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 shadow-xs hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 whitespace-nowrap"
         >
-          <Edit3 className="h-3.5 w-3.5" />
+          <PencilSimple className="h-3.5 w-3.5" />
           <span>Edit</span>
         </button>
 
@@ -182,7 +182,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           onClick={onBack}
           className="cf-back-btn"
         >
-          <ArrowLeft className="cf-back-arrow h-4 w-4" />
+          <ArrowLeft weight="bold" className="cf-back-arrow h-4 w-4" />
           Back to Products
         </button>
       </div>
@@ -330,7 +330,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                           {[d.specialty || 'Doctor', d.area || d.city].filter(Boolean).join(' · ')}
                         </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                      <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-slate-400" />
                     </button>
                   </li>
                 ))}

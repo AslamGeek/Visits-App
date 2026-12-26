@@ -1,18 +1,18 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
-  ArrowDownAZ,
-  ArrowUpZA,
-  Building2,
   Clock,
+  Hospital,
+  MagnifyingGlass,
   Pill,
   Plus,
-  Search,
   SlidersHorizontal,
-  Store,
+  SortAscending,
+  SortDescending,
+  Storefront,
+  Warning,
   X,
-} from 'lucide-react';
+} from '@phosphor-icons/react';
 import type { Camp, DoctorFilters, DoctorSortOption } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrentDate } from '../../hooks/useCurrentDate';
@@ -190,14 +190,14 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     const cls = 'cf-icon-pop h-[18px] w-[18px] shrink-0';
     switch (sort) {
       case 'name_asc':
-        return <ArrowDownAZ key={sort} className={cls} />;
+        return <SortAscending key={sort} weight="bold" className={cls} />;
       case 'name_desc':
-        return <ArrowUpZA key={sort} className={cls} />;
+        return <SortDescending key={sort} weight="bold" className={cls} />;
       case 'created_desc':
-        return <Clock key={sort} className={cls} />;
+        return <Clock key={sort} weight="duotone" className={cls} />;
       case 'rx_first':
       default:
-        return <Pill key={sort} className={cls} />;
+        return <Pill key={sort} weight="duotone" className={cls} />;
     }
   };
 
@@ -593,7 +593,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           title="Add doctor"
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92"
         >
-          <Plus className="h-[18px] w-[18px]" />
+          <Plus weight="bold" className="h-[18px] w-[18px]" />
         </button>
       </div>
 
@@ -601,7 +601,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       <div className="flex items-center gap-2 sm:gap-2.5">
         <h1 className="sr-only sm:hidden">Doctors</h1>
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             ref={searchInputRef}
             type="search"
@@ -642,7 +642,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               : 'w-11 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto'
           }`}
         >
-          <SlidersHorizontal className="h-[18px] w-[18px] shrink-0" />
+          <SlidersHorizontal weight={activeFilterCount > 0 ? 'duotone' : 'regular'} className="h-[18px] w-[18px] shrink-0" />
           <span className="hidden sm:inline">Filters</span>
           {activeFilterCount > 0 && (
             <span className="tabular-nums text-xs font-semibold">{activeFilterCount}</span>
@@ -685,7 +685,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
           title="Add doctor"
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-[background-color,transform] duration-150 hover:bg-blue-800 active:scale-92 sm:hidden"
         >
-          <Plus className="h-[18px] w-[18px]" />
+          <Plus weight="bold" className="h-[18px] w-[18px]" />
         </button>
       </div>
 
@@ -765,7 +765,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       {doctorsWithNameAsSpecialty.length > 0 && (
         <div className="cf-banner-in flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900 sm:text-xs">
           <div className="flex items-start gap-2 min-w-0">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+            <Warning weight="duotone" className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
             <p>
               <strong className="font-semibold tabular-nums">{doctorsWithNameAsSpecialty.length}</strong> doctor{doctorsWithNameAsSpecialty.length === 1 ? ' has' : 's have'} a doctor name saved as their specialty.
               Clear them now, then re-import with the right Specialty column if needed.
@@ -846,7 +846,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                   title="Add doctor"
                   className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg bg-blue-700 text-white hover:bg-blue-800"
                 >
-                  <Plus className="h-5 w-5" />
+                  <Plus weight="bold" className="h-5 w-5" />
                 </button>
               )}
             </div>
@@ -909,7 +909,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                       <div className="mt-2 space-y-0.5 text-xs sm:mt-2.5 sm:space-y-1">
                         {hospitalName && (
                           <div className="flex items-center gap-2 min-w-0">
-                            <Building2 className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-500' : 'text-slate-400'}`} aria-hidden="true" />
+                            <Hospital weight={isRx ? 'duotone' : 'regular'} className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
                             <span className="min-w-0 truncate font-medium text-slate-800">
                               {hospitalName}
                             </span>
@@ -918,7 +918,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
                         {pharmacyName && (
                           <div className="flex items-center gap-2 min-w-0">
-                            <Store className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-500' : 'text-slate-400'}`} aria-hidden="true" />
+                            <Storefront weight={isRx ? 'duotone' : 'regular'} className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
                             <span className="min-w-0 truncate font-medium text-slate-700">
                               {pharmacyName}
                             </span>
@@ -927,7 +927,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
                         {productNames.length > 0 && (
                           <div className="flex items-start gap-2 min-w-0">
-                            <Pill className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
+                            <Pill weight={isRx ? 'duotone' : 'regular'} className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
                             <span
                               className={`min-w-0 leading-relaxed ${
                                 isRx

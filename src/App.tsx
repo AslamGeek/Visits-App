@@ -13,7 +13,7 @@ import { HospitalsScreen } from './components/entities/HospitalsScreen';
 import { ProductsScreen } from './components/entities/ProductsScreen';
 import { CampsScreen } from './components/entities/CampsScreen';
 import { VisitsScreen } from './components/visits/VisitsScreen';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, IconContext } from '@phosphor-icons/react';
 import { DailyReportsScreen } from './components/reports/DailyReportsScreen';
 import { useBackButtonHandler, useExitGuard } from './lib/utils/backStack';
 import { SwipeBackIndicator } from './components/ui/SwipeBackIndicator';
@@ -109,7 +109,7 @@ const WorkspaceApp: React.FC = () => {
         onClick={() => handleNavigate('doctors')}
         className="cf-back-btn"
       >
-        <ArrowLeft className="cf-back-arrow h-4 w-4" />
+        <ArrowLeft weight="bold" className="cf-back-arrow h-4 w-4" />
         Back to Doctors
       </button>
     </div>
@@ -183,23 +183,25 @@ export default function App() {
   }, []);
 
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <AuthProvider>
-            {cacheReady ? (
-              <WorkspaceApp />
-            ) : (
-              <div className="flex min-h-screen items-center justify-center bg-[#F7F9FC]">
-                <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
-                  <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
-                  Loading CuraField...
+    <IconContext.Provider value={{ weight: 'regular' }}>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <AuthProvider>
+              {cacheReady ? (
+                <WorkspaceApp />
+              ) : (
+                <div className="flex min-h-screen items-center justify-center bg-[#F7F9FC]">
+                  <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
+                    <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
+                    Loading CuraField...
+                  </div>
                 </div>
-              </div>
-            )}
-          </AuthProvider>
-        </ToastProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+              )}
+            </AuthProvider>
+          </ToastProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </IconContext.Provider>
   );
 }

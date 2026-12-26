@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronRight, Edit3, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import { CaretRight, MagnifyingGlass, PencilSimple, Plus, Trash, Users, X } from '@phosphor-icons/react';
 import type { Doctor, Hospital, HospitalInput } from '../../types/crm';
 import { hospitalSchema, type HospitalFormValues } from '../../lib/validation';
 import { useAuth } from '../../context/AuthContext';
@@ -154,13 +154,13 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
           onClick={openCreate}
           className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 whitespace-nowrap"
         >
-          <Plus className="h-4 w-4" />
+          <Plus weight="bold" className="h-4 w-4" />
           Add Hospital
         </button>
       </div>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           ref={searchInputRef}
           type="search"
@@ -217,10 +217,10 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
                   </button>
                   <div className="flex shrink-0 items-center gap-1">
                     <button type="button" onClick={() => void openEdit(h)} aria-label={`Edit ${h.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
-                      <Edit3 className="h-4 w-4" />
+                      <PencilSimple className="h-4 w-4" />
                     </button>
                     <button type="button" onClick={() => setDeleting(h)} aria-label={`Delete ${h.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700">
-                      <Trash2 className="h-4 w-4" />
+                      <Trash className="h-4 w-4" />
                     </button>
                   </div>
                 </li>
@@ -346,7 +346,7 @@ export const HospitalsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => voi
                           <p className="text-sm font-medium text-slate-900">{d.name}</p>
                           <p className="text-xs text-slate-500">{d.specialty || 'Doctor'}</p>
                         </div>
-                        <ChevronRight className="h-4 w-4 text-slate-400" />
+                        <CaretRight weight="bold" className="h-4 w-4 text-slate-400" />
                       </button>
                     </li>
                   ))}

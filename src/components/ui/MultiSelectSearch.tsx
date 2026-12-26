@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Plus, X } from 'lucide-react';
+import { CaretDown, Check, Plus, X } from '@phosphor-icons/react';
 
 export interface SelectOption {
   id: string;
@@ -281,7 +281,8 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
               <X className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <ChevronDown
+            <CaretDown
+              weight="bold"
               aria-hidden="true"
               className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-transform duration-150 ${
                 open ? 'rotate-180 text-slate-600' : ''
@@ -323,7 +324,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
                         <p className="truncate font-medium">{opt.label}</p>
                         {opt.sublabel && <p className="truncate text-xs text-slate-500">{opt.sublabel}</p>}
                       </div>
-                      {active && <Check className="h-4 w-4 shrink-0 text-blue-700" />}
+                      {active && <Check weight="bold" className="h-4 w-4 shrink-0 text-blue-700" />}
                     </button>
                   );
                 })}

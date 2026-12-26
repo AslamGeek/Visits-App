@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { CheckCircle, Info, WarningCircle, X } from '@phosphor-icons/react';
 
 type ToastVariant = 'success' | 'error' | 'info';
 
@@ -52,9 +52,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               t.closing ? 'cf-toast-out' : 'cf-toast-in'
             }`}
           >
-            {t.variant === 'success' && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />}
-            {t.variant === 'error' && <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />}
-            {t.variant === 'info' && <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />}
+            {t.variant === 'success' && <CheckCircle weight="duotone" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-emerald-700" />}
+            {t.variant === 'error' && <WarningCircle weight="duotone" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-rose-700" />}
+            {t.variant === 'info' && <Info weight="duotone" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-700" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-slate-900">{t.title}</p>
               {t.description && <p className="mt-0.5 text-xs text-slate-600">{t.description}</p>}
@@ -65,7 +65,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               aria-label="Dismiss notification"
               className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-90"
             >
-              <X className="h-3.5 w-3.5" />
+              <X weight="bold" className="h-3.5 w-3.5" />
             </button>
           </div>
         ))}

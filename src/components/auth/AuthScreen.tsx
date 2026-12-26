@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Building2, CheckCircle2, Database, ShieldCheck, Stethoscope, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle, Database, Hospital, ShieldCheck, Stethoscope, Users } from '@phosphor-icons/react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -167,14 +167,14 @@ export const AuthScreen: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+                <Hospital weight="duotone" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-700" />
                 <div>
                   <p className="text-sm font-medium text-slate-900">Connected relationships</p>
                   <p className="text-xs text-slate-600">Normalized many-to-many links for pharmacies, hospitals, products, and camps.</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+                <ShieldCheck weight="duotone" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-700" />
                 <div>
                   <p className="text-sm font-medium text-slate-900">Supabase PostgreSQL &amp; offline queue</p>
                   <p className="text-xs text-slate-600">Row-level security for your territory, plus resilient field caching on Android.</p>
@@ -290,7 +290,7 @@ export const AuthScreen: React.FC = () => {
 
                   {confirmNotice && (
                     <p className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                      <CheckCircle weight="duotone" className="mt-0.5 h-[18px] w-[18px] shrink-0" />
                       Account created. Check your email inbox to confirm, then sign in.
                     </p>
                   )}
@@ -316,7 +316,7 @@ export const AuthScreen: React.FC = () => {
 
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
                   <div className="flex items-center gap-2 font-medium text-slate-900">
-                    <Database className="h-4 w-4 text-blue-700" />
+                    <Database weight="duotone" className="h-4 w-4 text-blue-700" />
                     Preview Workspace Ready
                   </div>
                   <p className="mt-1.5">

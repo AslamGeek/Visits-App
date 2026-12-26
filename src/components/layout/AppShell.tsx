@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  BarChart3,
-  ChevronDown,
-  ClipboardList,
-  LogOut,
+  CaretDown,
+  ChartBar,
+  ClipboardText,
   Package,
+  SignOut,
   Stethoscope,
-} from 'lucide-react';
+  type IconProps,
+} from '@phosphor-icons/react';
 import type { AppSection } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { OfflineBanner } from '../ui/OfflineBanner';
@@ -20,17 +21,17 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const PRIMARY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const PRIMARY_NAV: { id: AppSection; label: string; icon: React.ComponentType<IconProps> }[] = [
   { id: 'doctors', label: 'Doctors', icon: Stethoscope },
-  { id: 'reports', label: 'Daily Reports', icon: BarChart3 },
-  { id: 'visits', label: 'DCR', icon: ClipboardList },
+  { id: 'reports', label: 'Daily Reports', icon: ChartBar },
+  { id: 'visits', label: 'DCR', icon: ClipboardText },
   { id: 'products', label: 'Products', icon: Package },
 ];
 
-const MOBILE_BOTTOM_TABS: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const MOBILE_BOTTOM_TABS: { id: AppSection; label: string; icon: React.ComponentType<IconProps> }[] = [
   { id: 'doctors', label: 'Doctors', icon: Stethoscope },
-  { id: 'reports', label: 'Reports', icon: BarChart3 },
-  { id: 'visits', label: 'DCR', icon: ClipboardList },
+  { id: 'reports', label: 'Reports', icon: ChartBar },
+  { id: 'visits', label: 'DCR', icon: ClipboardText },
   { id: 'products', label: 'Products', icon: Package },
 ];
 
@@ -190,7 +191,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 transition-transform duration-150 ${active ? 'scale-105 text-blue-700' : 'text-slate-500'}`} />
+                  <Icon
+                    weight={active ? 'duotone' : 'regular'}
+                    className={`h-[18px] w-[18px] shrink-0 transition-transform duration-150 ${active ? 'scale-105 text-blue-700' : 'text-slate-500'}`}
+                  />
                   {item.label}
                 </button>
               );
@@ -213,7 +217,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <option key={org.id} value={org.id}>{org.name}</option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2 top-2.5 h-4 w-4 text-slate-400" />
+              <CaretDown weight="bold" className="pointer-events-none absolute right-2 top-2.5 h-4 w-4 text-slate-400" />
             </div>
           ) : activeOrg ? (
             <div className="px-2 py-1">
@@ -236,7 +240,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 title="Log out"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-rose-700"
               >
-                <LogOut className="h-4 w-4" />
+                <SignOut weight="regular" className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -287,7 +291,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     title="Log out"
                     className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"
                   >
-                    <LogOut className="h-4 w-4" />
+                    <SignOut weight="regular" className="h-[18px] w-[18px]" />
                   </button>
                 )}
               </div>
@@ -329,7 +333,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                       className="cf-pill-in absolute top-0 h-[2.5px] w-7 rounded-b-full bg-blue-700"
                     />
                   )}
-                  <Icon className={`h-5 w-5 transition-transform duration-150 ${active ? '-translate-y-px scale-105' : ''}`} />
+                  <Icon
+                    weight={active ? 'duotone' : 'regular'}
+                    className={`h-[21px] w-[21px] transition-transform duration-150 ${active ? '-translate-y-px scale-105' : ''}`}
+                  />
                   <span className="truncate">{item.label}</span>
                 </button>
               );
