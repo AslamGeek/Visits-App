@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BarChart3,
   ChevronDown,
@@ -11,6 +11,7 @@ import type { AppSection } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { OfflineBanner } from '../ui/OfflineBanner';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 interface AppShellProps {
   activeSection: AppSection;
@@ -42,6 +43,18 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const { user, activeOrg, organizations, switchOrganization, signOut, mode } = useAuth();
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+
+  const handleConfirmLogout = async () => {
+    setLogoutBusy(true);
+    try {
+      await signOut();
+      setLogoutOpen(false);
+    } finally {
+      setLogoutBusy(false);
+    }
+  };
 
   const isNavActive = (id: AppSection) =>
     id === 'doctors' ? DOCTOR_SUBSECTIONS.includes(activeSection) : activeSection === id;
@@ -111,15 +124,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-slate-800">{user?.full_name || user?.email}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              aria-label="Sign out"
-              title="Sign out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            {activeSection === 'products' && (
+              <button
+                type="button"
+                onClick={() => setLogoutOpen(true)}
+                aria-label="Log out"
+                title="Log out"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-rose-700"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -141,15 +156,17 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <div className="flex items-center gap-1 shrink-0">
             <ThemeToggle variant="icon" />
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              aria-label="Sign out"
-              title="Sign out"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            {activeSection === 'products' && (
+              <button
+                type="button"
+                onClick={() => setLogoutOpen(true)}
+                aria-label="Log out"
+                title="Log out"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </header>
 
@@ -195,6 +212,18 @@ export const AppShell: React.FC<AppShellProps> = ({
           </nav>
         )}
       </div>
+
+      <ConfirmDialog
+        open={logoutOpen}
+        onClose={() => {
+          if (!logoutBusy) setLogoutOpen(false);
+        }}
+        onConfirm={() => void handleConfirmLogout()}
+        title="Log out of CuraField?"
+        description="Are you sure you want to log out? You will need to sign in again to access your territory."
+        confirmLabel="Log out"
+        isBusy={logoutBusy}
+      />
     </div>
   );
 };
