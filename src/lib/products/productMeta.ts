@@ -1,3 +1,5 @@
+import { formatSpecialties, parseSpecialties } from '../doctors/doctorMeta';
+
 export const DOSAGE_FORMS = [
   'Tablet',
   'Capsule',
@@ -67,6 +69,7 @@ export interface ParsedProductMeta {
   dosageForm: string;
   gst: string;
   hsnCode: string;
+  specialties: string[];
   cleanDescription: string;
 }
 
@@ -78,6 +81,7 @@ const PACK_LINE = /^Pack:\s*(.+)$/i;
 const FORM_LINE = /^Form:\s*(.+)$/i;
 const GST_LINE = /^GST:\s*(.+)$/i;
 const HSN_LINE = /^HSN:\s*(.+)$/i;
+const SPECIALTIES_LINE = /^Specialties:\s*(.+)$/i;
 
 /**
  * Extracts structured pharma pricing & trade metadata lines stored safely
@@ -97,6 +101,7 @@ export function parseProductMeta(rawDescription: string | null | undefined): Par
     dosageForm: '',
     gst: '',
     hsnCode: '',
+    specialties: [],
     cleanDescription: '',
   };
   if (!rawDescription) return empty;
@@ -139,6 +144,10 @@ export function parseProductMeta(rawDescription: string | null | undefined): Par
       if (!result.hsnCode) {
         const m = trimmed.match(HSN_LINE);
         if (m) { result.hsnCode = m[1].trim(); continue; }
+      }
+      if (result.specialties.length === 0) {
+        const m = trimmed.match(SPECIALTIES_LINE);
+        if (m) { result.specialties = parseSpecialties(m[1]); continue; }
       }
       if (!trimmed) {
         continue;
@@ -191,6 +200,7 @@ export function composeProductMeta(parts: {
   dosageForm?: string | null;
   gst?: string | null;
   hsnCode?: string | null;
+  specialties?: string[] | null;
   description?: string | null;
 }): string | null {
   const lines: string[] = [];
@@ -204,6 +214,7 @@ export function composeProductMeta(parts: {
   const gstRaw = parts.gst?.trim();
   const gst = gstRaw ? (gstRaw.endsWith('%') ? gstRaw : `${gstRaw}%`) : '';
   const hsnCode = parts.hsnCode?.trim();
+  const specialties = parts.specialties ? formatSpecialties(parts.specialties) : null;
   const body = parts.description?.trim();
 
   if (mrp) lines.push(`MRP: ${mrp}`);
@@ -214,6 +225,7 @@ export function composeProductMeta(parts: {
   if (dosageForm) lines.push(`Form: ${dosageForm}`);
   if (gst) lines.push(`GST: ${gst}`);
   if (hsnCode) lines.push(`HSN: ${hsnCode}`);
+  if (specialties) lines.push(`Specialties: ${specialties}`);
   if (body) lines.push(body);
 
   return lines.length > 0 ? lines.join('\n') : null;
@@ -257,6 +269,43 @@ export function computeProductMargins(
   };
 }
 
+export interface EffectivePriceResult {
+  effectivePtr: number;
+  hasSchemeDiscount: boolean;
+  discountPct: number | null;
+}
+
+/**
+ * Calculates the net effective retailer price (ex-GST) per unit after applying
+ * the paid+offer trade scheme to PTR. Example: PTR ₹120 with 10+2 -> ₹100.00.
+ */
+export function computeEffectivePriceExGst(
+  ptrRaw: string | null | undefined,
+  schemePaidRaw: string | null | undefined,
+  schemeOfferRaw: string | null | undefined
+): EffectivePriceResult | null {
+  const ptr = parseNumericPrice(ptrRaw);
+  if (ptr === null) return null;
+
+  const paid = parseNumericPrice(schemePaidRaw);
+  const offer = parseNumericPrice(schemeOfferRaw);
+
+  if (paid !== null && paid > 0 && offer !== null && offer > 0) {
+    const totalQty = paid + offer;
+    return {
+      effectivePtr: (ptr * paid) / totalQty,
+      hasSchemeDiscount: true,
+      discountPct: (offer / totalQty) * 100,
+    };
+  }
+
+  return {
+    effectivePtr: ptr,
+    hasSchemeDiscount: false,
+    discountPct: null,
+  };
+}
+
 export function hasAnyProductMeta(meta: ParsedProductMeta): boolean {
   return Boolean(
     meta.mrp ||
@@ -266,7 +315,8 @@ export function hasAnyProductMeta(meta: ParsedProductMeta): boolean {
     meta.packSize ||
     meta.dosageForm ||
     meta.gst ||
-    meta.hsnCode
+    meta.hsnCode ||
+    meta.specialties.length > 0
   );
 }
 

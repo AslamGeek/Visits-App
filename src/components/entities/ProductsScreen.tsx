@@ -19,6 +19,7 @@ import {
   GST_OPTIONS,
   SCHEME_PRESETS,
   composeProductMeta,
+  computeEffectivePriceExGst,
   computeProductMargins,
   formatInr,
   formatSchemeParts,
@@ -26,6 +27,7 @@ import {
   parseProductMeta,
   parseSchemeParts,
 } from '../../lib/products/productMeta';
+import { DEFAULT_SPECIALTIES, parseSpecialties } from '../../lib/doctors/doctorMeta';
 import {
   DEFAULT_PRODUCT_FILTERS,
   countActiveProductFilters,
@@ -129,6 +131,45 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const liveMargins = computeProductMargins(watchedMrp, watchedPtr, watchedPts);
 
   const allProducts = listQuery.data ?? [];
+  const specialtyOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: Array<{ id: string; label: string }> = [];
+    const add = (raw: string) => {
+      const cleaned = raw.trim();
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      options.push({ id: cleaned, label: cleaned });
+    };
+
+    for (const s of DEFAULT_SPECIALTIES) add(s);
+
+    const extra: string[] = [];
+    for (const d of doctorsQuery.data ?? []) {
+      for (const s of parseSpecialties(d.specialty)) {
+        extra.push(s);
+      }
+    }
+    if (editing) {
+      for (const s of parseProductMeta(editing.description).specialties) {
+        extra.push(s);
+      }
+    }
+    extra.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    for (const s of extra) add(s);
+
+    return options;
+  }, [doctorsQuery.data, editing]);
+
+  const canonicalSpecialtyMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const opt of specialtyOptions) {
+      map.set(opt.id.toLowerCase(), opt.id);
+    }
+    return map;
+  }, [specialtyOptions]);
+
   const items = useMemo(
     () => filterAndSortProducts(allProducts, filters),
     [allProducts, filters]
@@ -178,6 +219,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
       dosage_form: meta.dosageForm,
       gst: getEffectiveGst(meta.gst),
       hsn_code: meta.hsnCode,
+      specialties: meta.specialties.map((s) => canonicalSpecialtyMap.get(s.toLowerCase()) ?? s),
       description: meta.cleanDescription,
       is_active: p.is_active,
       doctor_ids: linked.map((d) => d.id),
@@ -198,6 +240,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
         dosageForm: parsed.dosage_form,
         gst: parsed.gst,
         hsnCode: parsed.hsn_code,
+        specialties: parsed.specialties,
         description: parsed.description,
       });
       const payload: ProductInput = {
@@ -425,6 +468,21 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
           />
         </div>
 
+        <Controller
+          control={control}
+          name="specialties"
+          render={({ field }) => (
+            <MultiSelectSearch
+              label="Specialties"
+              floatingLabel
+              selectedIds={field.value ?? []}
+              onChange={field.onChange}
+              options={specialtyOptions}
+              placeholder="Select specialties..."
+            />
+          )}
+        />
+
         <FloatingTextarea
           id="prod-desc"
           label="Notes / Description"
@@ -601,9 +659,11 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             const meta = parseProductMeta(p.description);
             const mrpFmt = formatInr(meta.mrp);
             const ptrFmt = formatInr(meta.ptr);
+            const effectiveInfo = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
+            const effectiveFmt = effectiveInfo ? formatInr(effectiveInfo.effectivePtr) : null;
             const packLine = [meta.dosageForm, meta.packSize].filter(Boolean).join(' · ');
             const hasScheme = Boolean(meta.scheme && meta.scheme.toLowerCase() !== 'none');
-            const hasPrices = Boolean(mrpFmt || ptrFmt);
+            const hasPrices = Boolean(mrpFmt || ptrFmt || effectiveFmt);
             return (
               <li
                 key={p.id}
@@ -642,9 +702,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                     ) : null}
                   </div>
 
-                  {/* Core Pricing Strip: MRP | PTR */}
+                  {/* Core Pricing Strip: MRP | PTR | Effective (ex-GST) */}
                   {hasPrices && (
-                    <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-2.5 py-2 tabular-nums sm:mt-3 sm:px-3">
+                    <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-2.5 py-2 tabular-nums sm:mt-3 sm:px-3">
                       <div className="min-w-0">
                         <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">MRP</p>
                         <p className="mt-0.5 truncate text-xs font-bold text-slate-900 sm:text-[13px]">
@@ -655,6 +715,18 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                         <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">PTR</p>
                         <p className="mt-0.5 truncate text-xs font-semibold text-slate-800 sm:text-[13px]">
                           {ptrFmt ?? '—'}
+                        </p>
+                      </div>
+                      <div className="min-w-0 border-l border-slate-200 pl-2">
+                        <p className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                          Eff. <span className="normal-case tracking-normal text-slate-400">ex-GST</span>
+                        </p>
+                        <p
+                          className={`mt-0.5 truncate text-xs font-bold sm:text-[13px] ${
+                            effectiveInfo?.hasSchemeDiscount ? 'text-emerald-700' : 'text-slate-800'
+                          }`}
+                        >
+                          {effectiveFmt ?? '—'}
                         </p>
                       </div>
                     </div>

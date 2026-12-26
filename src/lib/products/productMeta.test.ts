@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DEFAULT_GST,
   composeProductMeta,
+  computeEffectivePriceExGst,
   computeProductMargins,
   formatInr,
   formatSchemeParts,
@@ -29,6 +30,7 @@ test('composeProductMeta and parseProductMeta round-trip cleanly', () => {
     dosageForm: 'Tablet',
     gst: '12',
     hsnCode: '30049099',
+    specialties: ['Cardiology', 'Diabetology'],
     description: 'Once-daily ARB.\nStore below 25°C.',
   });
 
@@ -43,6 +45,7 @@ test('composeProductMeta and parseProductMeta round-trip cleanly', () => {
       'Form: Tablet',
       'GST: 12%',
       'HSN: 30049099',
+      'Specialties: Cardiology, Diabetology',
       'Once-daily ARB.',
       'Store below 25°C.',
     ].join('\n')
@@ -59,6 +62,7 @@ test('composeProductMeta and parseProductMeta round-trip cleanly', () => {
     dosageForm: 'Tablet',
     gst: '12%',
     hsnCode: '30049099',
+    specialties: ['Cardiology', 'Diabetology'],
     cleanDescription: 'Once-daily ARB.\nStore below 25°C.',
   });
 });
@@ -75,6 +79,7 @@ test('parseProductMeta preserves plain descriptions without headers', () => {
     dosageForm: '',
     gst: '',
     hsnCode: '',
+    specialties: [],
     cleanDescription: 'Sustained-release tablet.',
   });
   assert.equal(parseProductMeta(null).cleanDescription, '');
@@ -98,4 +103,26 @@ test('computeProductMargins calculates retailer and stockist margins', () => {
   assert.equal(margins.stockistMarginPct, 10);
   assert.equal(formatInr('145.5'), '₹145.50');
   assert.equal(formatInr(''), null);
+});
+
+test('computeEffectivePriceExGst applies paid+offer scheme to PTR', () => {
+  const tenPlusTwo = computeEffectivePriceExGst('120', '10', '2');
+  assert.ok(tenPlusTwo !== null);
+  assert.equal(tenPlusTwo.effectivePtr, 100);
+  assert.equal(tenPlusTwo.hasSchemeDiscount, true);
+  assert.ok(tenPlusTwo.discountPct !== null && Math.abs(tenPlusTwo.discountPct - 16.666) < 0.01);
+
+  const tenPlusFive = computeEffectivePriceExGst('150', '10', '5');
+  assert.ok(tenPlusFive !== null);
+  assert.equal(tenPlusFive.effectivePtr, 100);
+  assert.ok(tenPlusFive.discountPct !== null && Math.abs(tenPlusFive.discountPct - 33.333) < 0.01);
+
+  const noScheme = computeEffectivePriceExGst('120', '', '');
+  assert.deepEqual(noScheme, {
+    effectivePtr: 120,
+    hasSchemeDiscount: false,
+    discountPct: null,
+  });
+
+  assert.equal(computeEffectivePriceExGst('', '10', '2'), null);
 });

@@ -11,6 +11,7 @@ export type ProductSortOption =
 
 export interface ProductFilters {
   search: string;
+  specialties: string[];
   categories: string[];
   dosageForms: string[];
   gstRates: string[];
@@ -22,6 +23,7 @@ export interface ProductFilters {
 
 export const DEFAULT_PRODUCT_FILTERS: ProductFilters = {
   search: '',
+  specialties: [],
   categories: [],
   dosageForms: [],
   gstRates: [],
@@ -39,6 +41,7 @@ export interface ProductFacetOption {
 
 export function countActiveProductFilters(filters: ProductFilters): number {
   return (
+    filters.specialties.length +
     filters.categories.length +
     filters.dosageForms.length +
     filters.gstRates.length +
@@ -71,6 +74,12 @@ export function filterAndSortProducts(products: Product[], filters: ProductFilte
     if (filters.doctorFilter === 'linked' && doctorCount <= 0) return false;
     if (filters.doctorFilter === 'unlinked' && doctorCount > 0) return false;
 
+    if (filters.specialties.length > 0) {
+      const want = new Set(filters.specialties.map((s) => s.trim().toLowerCase()));
+      const hasMatch = meta.specialties.some((s) => want.has(s.trim().toLowerCase()));
+      if (!hasMatch) return false;
+    }
+
     if (filters.categories.length > 0) {
       const cat = (p.category ?? '').trim();
       if (!cat || !filters.categories.includes(cat)) return false;
@@ -98,6 +107,7 @@ export function filterAndSortProducts(products: Product[], filters: ProductFilte
         meta.dosageForm,
         gst,
         meta.hsnCode,
+        meta.specialties.join(' '),
         meta.cleanDescription,
       ]
         .filter(Boolean)
@@ -149,10 +159,13 @@ export function filterAndSortProducts(products: Product[], filters: ProductFilte
 }
 
 export function computeProductFilterOptions(products: Product[]): {
+  specialties: ProductFacetOption[];
   categories: ProductFacetOption[];
   dosageForms: ProductFacetOption[];
   gstRates: ProductFacetOption[];
 } {
+  const specCounts = new Map<string, number>();
+  const specLabels = new Map<string, string>();
   const catCounts = new Map<string, number>();
   const formCounts = new Map<string, number>();
   const gstCounts = new Map<string, number>();
@@ -162,6 +175,13 @@ export function computeProductFilterOptions(products: Product[]): {
     if (cat) catCounts.set(cat, (catCounts.get(cat) ?? 0) + 1);
 
     const meta = parseProductMeta(p.description);
+    for (const spec of meta.specialties) {
+      const key = spec.trim().toLowerCase();
+      if (!key) continue;
+      if (!specLabels.has(key)) specLabels.set(key, spec.trim());
+      specCounts.set(key, (specCounts.get(key) ?? 0) + 1);
+    }
+
     const form = meta.dosageForm.trim();
     if (form) formCounts.set(form, (formCounts.get(form) ?? 0) + 1);
 
@@ -174,7 +194,15 @@ export function computeProductFilterOptions(products: Product[]): {
       .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
       .map(([id, count]) => ({ id, label: id, count }));
 
+  const specialties: ProductFacetOption[] = Array.from(specCounts.entries())
+    .map(([key, count]) => {
+      const label = specLabels.get(key) ?? key;
+      return { id: label, label, count };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+
   return {
+    specialties,
     categories: toSorted(catCounts),
     dosageForms: toSorted(formCounts),
     gstRates: toSorted(gstCounts),

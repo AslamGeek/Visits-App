@@ -14,7 +14,7 @@ const SAMPLE: Product[] = [
     name: 'Beta 20',
     brand_name: 'Comp B',
     category: 'Cardiology',
-    description: 'MRP: 200\nPTR: 140\nScheme: 10+1\nForm: Tablet\nGST: 5%',
+    description: 'MRP: 200\nPTR: 140\nScheme: 10+1\nForm: Tablet\nGST: 5%\nSpecialties: Cardiology, Diabetology',
     is_active: true,
     archived_at: null,
     created_at: '',
@@ -93,6 +93,10 @@ test('filterAndSortProducts filters by scheme, category, GST default, doctors, a
     filterAndSortProducts(SAMPLE, { ...DEFAULT_PRODUCT_FILTERS, status: 'inactive' }).map((p) => p.id),
     ['3']
   );
+  assert.deepEqual(
+    filterAndSortProducts(SAMPLE, { ...DEFAULT_PRODUCT_FILTERS, specialties: ['Diabetology'] }).map((p) => p.id),
+    ['1']
+  );
 });
 
 test('computeProductFilterOptions aggregates counts and defaults GST to 5%', () => {
@@ -104,5 +108,9 @@ test('computeProductFilterOptions aggregates counts and defaults GST to 5%', () 
   assert.deepEqual(opts.gstRates, [
     { id: '5%', label: '5%', count: 2 },
     { id: '12%', label: '12%', count: 1 },
+  ]);
+  assert.deepEqual(opts.specialties, [
+    { id: 'Cardiology', label: 'Cardiology', count: 1 },
+    { id: 'Diabetology', label: 'Diabetology', count: 1 },
   ]);
 });

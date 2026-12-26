@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { Doctor, Product } from '../../types/crm';
 import {
+  computeEffectivePriceExGst,
   computeProductMargins,
   formatInr,
   getEffectiveGst,
@@ -31,6 +32,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 }) => {
   const meta = parseProductMeta(product.description);
   const margins = computeProductMargins(meta.mrp, meta.ptr, meta.pts);
+  const effectivePrice = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
   const isActive = product.is_active && !product.archived_at;
 
   const subtitleLine = [product.brand_name, product.category, meta.dosageForm, meta.packSize]
@@ -77,6 +79,19 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       emptyText: 'None',
       accentClass: meta.scheme ? 'text-emerald-700' : undefined,
     },
+    ...(effectivePrice !== null
+      ? [
+          {
+            label: 'Effective Price (ex-GST)',
+            value: effectivePrice.hasSchemeDiscount && effectivePrice.discountPct !== null
+              ? `${formatInr(effectivePrice.effectivePtr)} (${effectivePrice.discountPct.toFixed(1)}% off PTR)`
+              : formatInr(effectivePrice.effectivePtr),
+            emptyText: 'Not set',
+            accentClass: effectivePrice.hasSchemeDiscount ? 'text-emerald-700' : undefined,
+            mono: true,
+          },
+        ]
+      : []),
     ...(margins.retailerMarginPct !== null
       ? [
           {
@@ -124,6 +139,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       value: meta.hsnCode || null,
       emptyText: 'Not set',
       mono: true,
+    },
+    {
+      label: 'Specialties',
+      value: meta.specialties.length > 0 ? meta.specialties.join(', ') : null,
+      emptyText: 'Not set',
     },
   ];
 

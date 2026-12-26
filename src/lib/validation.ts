@@ -138,6 +138,7 @@ export const productSchema = z
         return cleaned.endsWith('%') ? cleaned : `${cleaned}%`;
       }),
     hsn_code: optionalText,
+    specialties: z.array(z.string()).default([]),
     description: optionalText,
     is_active: z.boolean().default(true),
     doctor_ids: z.array(z.string()).default([]),

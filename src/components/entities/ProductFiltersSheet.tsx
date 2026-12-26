@@ -142,6 +142,7 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
             type="button"
             onClick={() => {
               onApply({
+                specialties: draft.specialties,
                 categories: draft.categories,
                 dosageForms: draft.dosageForms,
                 gstRates: draft.gstRates,
@@ -171,6 +172,14 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
           draft.schemeFilter,
           (schemeFilter) => setDraft((d) => ({ ...d, schemeFilter }))
         )}
+
+        {options.specialties.length > 0 &&
+          renderMultiGroup(
+            'Specialties',
+            options.specialties,
+            draft.specialties,
+            (id) => setDraft((d) => ({ ...d, specialties: toggleInList(d.specialties, id) }))
+          )}
 
         {options.categories.length > 0 &&
           renderMultiGroup(
