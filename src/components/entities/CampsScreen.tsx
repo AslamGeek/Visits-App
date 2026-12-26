@@ -184,8 +184,9 @@ export const CampsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }>
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search camps"
             placeholder="Search camp name, venue, city..."
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {search && (
             <button

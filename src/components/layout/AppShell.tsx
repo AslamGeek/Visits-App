@@ -170,7 +170,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Desktop compact sidebar */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:hidden">
         <div className="flex h-14 items-center gap-2.5 border-b border-slate-100 px-5">
-          <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
+          <img src="/icon.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
           <span className="font-display text-base font-semibold tracking-tight text-slate-900 whitespace-nowrap">
             CuraField
           </span>
@@ -186,6 +186,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
+                  aria-current={active ? 'page' : undefined}
                   className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] whitespace-nowrap ${
                     active
                       ? 'bg-blue-50 text-blue-800'
@@ -259,6 +260,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="min-h-0 overflow-hidden">
             <header
               aria-hidden={!topBarVisible}
+              inert={!topBarVisible}
               className={`flex h-[52px] items-center justify-between gap-4 border-b bg-white/95 px-4 backdrop-blur-md transition-[opacity,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${
                 topBarVisible
                   ? 'border-slate-200 opacity-100 shadow-xs pointer-events-auto'
@@ -271,16 +273,17 @@ export const AppShell: React.FC<AppShellProps> = ({
                   setTopBarVisibleGuarded(false);
                   onNavigate('doctors');
                 }}
+                tabIndex={topBarVisible ? 0 : -1}
                 className="flex items-center gap-2 whitespace-nowrap shrink-0"
               >
-                <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
+                <img src="/icon.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
                 <span className="font-display text-base font-semibold tracking-tight text-slate-900">
                   CuraField
                 </span>
               </button>
 
               <div className="flex items-center gap-1 shrink-0">
-                <ThemeToggle variant="icon" />
+                <ThemeToggle variant="icon" tabIndex={topBarVisible ? 0 : -1} />
                 {activeSection === 'products' && (
                   <button
                     type="button"
@@ -288,9 +291,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                       setTopBarVisibleGuarded(false);
                       setLogoutOpen(true);
                     }}
+                    tabIndex={topBarVisible ? 0 : -1}
                     aria-label="Log out"
                     title="Log out"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-rose-700"
                   >
                     <SignOut weight="regular" className="h-[18px] w-[18px]" />
                   </button>
@@ -324,8 +328,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
+                  aria-current={active ? 'page' : undefined}
                   className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,transform] duration-150 active:scale-92 ${
-                    active ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
+                    active ? 'text-blue-700' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {active && (

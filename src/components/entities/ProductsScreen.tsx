@@ -769,8 +769,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             type="search"
             value={filters.search}
             onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+            aria-label="Search products"
             placeholder="Search product, brand, scheme, pack..."
-            className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {filters.search && (
             <button
@@ -964,7 +965,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                       </div>
                       <div className="min-w-0 border-l border-slate-200 pl-2">
                         <p className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                          Eff. <span className="normal-case tracking-normal text-slate-400">ex-GST</span>
+                          Eff. <span className="normal-case tracking-normal text-slate-500">ex-GST</span>
                         </p>
                         <p
                           className={`mt-0.5 truncate text-xs font-bold sm:text-[13px] ${

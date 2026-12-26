@@ -575,7 +575,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
         <span className="block text-xs font-medium text-slate-700">Work Place</span>
-        <span className="text-[11px] text-slate-400">{CAMP_CYCLE_DAYS}-day cycle</span>
+        <span className="text-[11px] text-slate-500">{CAMP_CYCLE_DAYS}-day cycle</span>
       </div>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Work Place">
         {campOptions.map((camp) => {
@@ -603,9 +603,9 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           const cycleTextClass = isDefault
             ? active
               ? 'text-blue-700/80'
-              : 'text-slate-400'
+              : 'text-slate-500'
             : !cycle || cycle.state === 'never'
-              ? 'text-slate-400'
+              ? 'text-slate-500'
               : cycle.state === 'overdue'
                 ? 'text-rose-600'
                 : cycle.state === 'due_soon'
@@ -1095,19 +1095,19 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                       </div>
                       <div className="grid shrink-0 grid-cols-4 gap-3 text-right font-mono text-xs tabular-nums sm:gap-5">
                         <div>
-                          <span className="block text-[10px] font-sans text-slate-400">Drs</span>
+                          <span className="block text-[10px] font-sans text-slate-500">Drs</span>
                           <span className="font-medium text-slate-900">{rec.doctorsVisited}</span>
                         </div>
                         <div>
-                          <span className="block text-[10px] font-sans text-slate-400">Chs</span>
+                          <span className="block text-[10px] font-sans text-slate-500">Chs</span>
                           <span className="font-medium text-slate-900">{rec.chemistsVisited}</span>
                         </div>
                         <div>
-                          <span className="block text-[10px] font-sans text-slate-400">Conv</span>
+                          <span className="block text-[10px] font-sans text-slate-500">Conv</span>
                           <span className="font-medium text-slate-900">{rec.weekNewConversions}</span>
                         </div>
                         <div>
-                          <span className="block text-[10px] font-sans text-slate-400">POB</span>
+                          <span className="block text-[10px] font-sans text-slate-500">POB</span>
                           <span className="font-medium text-slate-900">{rec.todayPob}</span>
                         </div>
                       </div>

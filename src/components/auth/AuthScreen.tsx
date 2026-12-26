@@ -71,11 +71,11 @@ export const AuthScreen: React.FC = () => {
 
   if (needsWorkspaceSetup) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F9FC] p-4">
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F9FC] p-4">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 text-blue-700">
-              <img src="/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
+              <img src="/icon.svg" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
               <span className="font-display text-lg font-semibold tracking-tight text-slate-900">CuraField</span>
             </div>
             <ThemeToggle variant="icon" />
@@ -114,7 +114,7 @@ export const AuthScreen: React.FC = () => {
               />
             </div>
 
-            {errorMsg && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{errorMsg}</p>}
+            {errorMsg && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{errorMsg}</p>}
 
             <button
               type="submit"
@@ -129,30 +129,30 @@ export const AuthScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="mt-4 w-full py-2 text-xs font-medium text-slate-500 hover:text-slate-800"
+            className="mt-4 w-full py-2 text-xs font-medium text-slate-600 hover:text-slate-900"
           >
             Sign out
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC]">
+    <main className="min-h-screen bg-[#F7F9FC]">
       <div className="mx-auto grid min-h-screen max-w-6xl grid-cols-1 lg:grid-cols-12">
         {/* Brand / overview panel */}
         <section className="hidden flex-col justify-between px-12 py-12 lg:col-span-6 lg:flex">
           <div className="flex items-center gap-3">
-            <img src="/icon.svg" alt="CuraField logo" className="h-9 w-9 rounded-xl" />
+            <img src="/icon.svg" alt="CuraField logo" width={36} height={36} className="h-9 w-9 rounded-xl" />
             <span className="font-display text-xl font-semibold tracking-tight text-slate-900">CuraField</span>
           </div>
 
           <div className="max-w-md space-y-8">
             <div>
-              <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900 [text-wrap:balance]">
+              <p className="font-display text-3xl font-semibold leading-tight tracking-tight text-slate-900 [text-wrap:balance]">
                 Field-ready CRM built for daily doctor calls
-              </h1>
+              </p>
               <p className="mt-3 text-base leading-relaxed text-slate-600">
                 Keep every doctor profile, linked pharmacy, hospital, prescribed product, camp, and visit history one tap away while travelling.
               </p>
@@ -183,7 +183,7 @@ export const AuthScreen: React.FC = () => {
             </div>
           </div>
 
-          <p className="text-xs text-slate-500">CuraField · Medical Representative CRM</p>
+          <p className="text-xs text-slate-600">CuraField · Medical Representative CRM</p>
         </section>
 
         {/* Auth card panel */}
@@ -191,7 +191,7 @@ export const AuthScreen: React.FC = () => {
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
             <div className="mb-6 flex items-center justify-between lg:mb-4 lg:justify-end">
               <div className="flex items-center gap-2.5 lg:hidden">
-                <img src="/icon.svg" alt="CuraField logo" className="h-8 w-8 rounded-lg" />
+                <img src="/icon.svg" alt="CuraField logo" width={32} height={32} className="h-8 w-8 rounded-lg" />
                 <span className="font-display text-lg font-semibold tracking-tight text-slate-900">CuraField</span>
               </div>
               <div className="flex items-center gap-2">
@@ -201,19 +201,21 @@ export const AuthScreen: React.FC = () => {
 
             {isConfigured ? (
               <>
-                <h2 className="text-xl font-semibold text-slate-900">
+                <h1 className="text-xl font-semibold text-slate-900">
                   {tab === 'signin' ? 'Sign in to your territory' : 'Create your account'}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">Connected to Supabase Auth and PostgreSQL.</p>
+                </h1>
+                <p className="mt-1 text-sm text-slate-600">Connected to Supabase Auth and PostgreSQL.</p>
 
-                <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+                <div role="tablist" aria-label="Authentication mode" className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={tab === 'signin'}
                     onClick={() => {
                       setTab('signin');
                       setErrorMsg(null);
                     }}
-                    className={`rounded-md py-2 text-xs font-medium transition-colors ${
+                    className={`min-h-[38px] rounded-md py-2 text-xs font-medium transition-colors ${
                       tab === 'signin' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -221,11 +223,13 @@ export const AuthScreen: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={tab === 'signup'}
                     onClick={() => {
                       setTab('signup');
                       setErrorMsg(null);
                     }}
-                    className={`rounded-md py-2 text-xs font-medium transition-colors ${
+                    className={`min-h-[38px] rounded-md py-2 text-xs font-medium transition-colors ${
                       tab === 'signup' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -285,11 +289,11 @@ export const AuthScreen: React.FC = () => {
                   </div>
 
                   {errorMsg && (
-                    <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{errorMsg}</p>
+                    <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{errorMsg}</p>
                   )}
 
                   {confirmNotice && (
-                    <p className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    <p role="status" aria-live="polite" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                       <CheckCircle weight="duotone" className="mt-0.5 h-[18px] w-[18px] shrink-0" />
                       Account created. Check your email inbox to confirm, then sign in.
                     </p>
@@ -308,7 +312,7 @@ export const AuthScreen: React.FC = () => {
             ) : (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-xl font-semibold text-slate-900">Sign in to CuraField</h2>
+                  <h1 className="text-xl font-semibold text-slate-900">Sign in to CuraField</h1>
                   <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
                     Connect your Supabase project via <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-800">VITE_SUPABASE_URL</code> and <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-800">VITE_SUPABASE_ANON_KEY</code> in <code className="font-mono text-xs">.env</code> for cloud sync and authentication.
                   </p>
@@ -338,6 +342,6 @@ export const AuthScreen: React.FC = () => {
           </div>
         </section>
       </div>
-    </div>
+    </main>
   );
 };

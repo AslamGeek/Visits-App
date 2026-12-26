@@ -255,7 +255,8 @@ html.dark {
   html.dark .text-slate-400 {
     color: var(--cf-text-subtle);
   }
-  html.dark .placeholder\:text-slate-400::placeholder {
+  html.dark .placeholder\:text-slate-400::placeholder,
+  html.dark .placeholder\:text-slate-500::placeholder {
     color: var(--cf-text-subtle);
   }
 

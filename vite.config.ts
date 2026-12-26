@@ -69,7 +69,12 @@ export default defineConfig(({ mode }) => {
       },
     ],
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+      include: ['react', 'react-dom', 'react-dom/client', '@phosphor-icons/react'],
+    },
+    build: {
+      target: 'es2020',
+      minify: 'esbuild',
+      cssCodeSplit: true,
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

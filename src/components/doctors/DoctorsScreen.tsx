@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Clock,
@@ -27,9 +27,15 @@ import {
 import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
 import { normalizeText, stripDoctorTitle } from '../../lib/utils/format';
 import { useBackButtonHandler } from '../../lib/utils/backStack';
-import { DoctorFiltersSheet } from './DoctorFiltersSheet';
-import { DoctorFormModal } from './DoctorFormModal';
-import { DoctorDetailView } from './DoctorDetailView';
+const DoctorFiltersSheet = lazy(() =>
+  import('./DoctorFiltersSheet').then((m) => ({ default: m.DoctorFiltersSheet }))
+);
+const DoctorFormModal = lazy(() =>
+  import('./DoctorFormModal').then((m) => ({ default: m.DoctorFormModal }))
+);
+const DoctorDetailView = lazy(() =>
+  import('./DoctorDetailView').then((m) => ({ default: m.DoctorDetailView }))
+);
 
 const DEFAULT_FILTERS: DoctorFilters = {
   search: '',
@@ -536,36 +542,49 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     return (
       <>
         <div key={doc.id} className="cf-page-in">
-          <DoctorDetailView
-            doctor={doc}
-            onBack={() => onSelectDoctorId(null)}
-            onEdit={() => {
-              setEditingDetail(true);
-              setAddEditOpen(true);
-            }}
-            onDeleted={() => {
-              onSelectDoctorId(null);
-              invalidateAll();
-            }}
-            onOpenProduct={onOpenProduct}
-          />
+          <Suspense
+            fallback={
+              <div className="space-y-4">
+                <div className="h-6 w-32 animate-pulse rounded bg-slate-200" />
+                <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+              </div>
+            }
+          >
+            <DoctorDetailView
+              doctor={doc}
+              onBack={() => onSelectDoctorId(null)}
+              onEdit={() => {
+                setEditingDetail(true);
+                setAddEditOpen(true);
+              }}
+              onDeleted={() => {
+                onSelectDoctorId(null);
+                invalidateAll();
+              }}
+              onOpenProduct={onOpenProduct}
+            />
+          </Suspense>
         </div>
 
-        <DoctorFormModal
-          open={addEditOpen && editingDetail}
-          onClose={() => {
-            setAddEditOpen(false);
-            setEditingDetail(false);
-          }}
-          existingDoctor={doc}
-          hospitals={hospitalsQuery.data ?? []}
-          pharmacies={pharmaciesQuery.data ?? []}
-          products={productsQuery.data ?? []}
-          camps={campsQuery.data ?? []}
-          existingSpecialties={existingSpecialties}
-          onSaved={() => invalidateAll()}
-          onEntitiesUpdated={invalidateAll}
-        />
+        {addEditOpen && editingDetail && (
+          <Suspense fallback={null}>
+            <DoctorFormModal
+              open
+              onClose={() => {
+                setAddEditOpen(false);
+                setEditingDetail(false);
+              }}
+              existingDoctor={doc}
+              hospitals={hospitalsQuery.data ?? []}
+              pharmacies={pharmaciesQuery.data ?? []}
+              products={productsQuery.data ?? []}
+              camps={campsQuery.data ?? []}
+              existingSpecialties={existingSpecialties}
+              onSaved={() => invalidateAll()}
+              onEntitiesUpdated={invalidateAll}
+            />
+          </Suspense>
+        )}
       </>
     );
   }
@@ -612,7 +631,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             }}
             placeholder="Search doctors..."
             aria-label="Search doctors"
-            className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {searchInput && (
             <button
@@ -950,28 +969,36 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       </section>
 
       {/* Modals */}
-      <DoctorFiltersSheet
-        open={filterSheetOpen}
-        onClose={() => setFilterSheetOpen(false)}
-        filters={filters}
-        doctors={allDoctors}
-        products={productsQuery.data ?? []}
-        camps={campsQuery.data ?? []}
-        onApply={(patch) => updateSessionFilters((f) => ({ ...f, ...patch }))}
-        onClearAll={clearFilters}
-      />
+      {filterSheetOpen && (
+        <Suspense fallback={null}>
+          <DoctorFiltersSheet
+            open
+            onClose={() => setFilterSheetOpen(false)}
+            filters={filters}
+            doctors={allDoctors}
+            products={productsQuery.data ?? []}
+            camps={campsQuery.data ?? []}
+            onApply={(patch) => updateSessionFilters((f) => ({ ...f, ...patch }))}
+            onClearAll={clearFilters}
+          />
+        </Suspense>
+      )}
 
-      <DoctorFormModal
-        open={addEditOpen && !editingDetail}
-        onClose={() => setAddEditOpen(false)}
-        hospitals={hospitalsQuery.data ?? []}
-        pharmacies={pharmaciesQuery.data ?? []}
-        products={productsQuery.data ?? []}
-        camps={campsQuery.data ?? []}
-        existingSpecialties={existingSpecialties}
-        onSaved={() => invalidateAll()}
-        onEntitiesUpdated={invalidateAll}
-      />
+      {addEditOpen && !editingDetail && (
+        <Suspense fallback={null}>
+          <DoctorFormModal
+            open
+            onClose={() => setAddEditOpen(false)}
+            hospitals={hospitalsQuery.data ?? []}
+            pharmacies={pharmaciesQuery.data ?? []}
+            products={productsQuery.data ?? []}
+            camps={campsQuery.data ?? []}
+            existingSpecialties={existingSpecialties}
+            onSaved={() => invalidateAll()}
+            onEntitiesUpdated={invalidateAll}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

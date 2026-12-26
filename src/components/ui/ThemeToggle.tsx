@@ -5,9 +5,10 @@ import { useTheme } from '../../context/ThemeContext';
 interface ThemeToggleProps {
   variant?: 'icon' | 'row';
   className?: string;
+  tabIndex?: number;
 }
 
-export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', className = '' }) => {
+export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', className = '', tabIndex }) => {
   const { isDark, toggleTheme } = useTheme();
   const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
 
@@ -18,6 +19,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
         role="switch"
         aria-checked={isDark}
         aria-label={label}
+        tabIndex={tabIndex}
         onClick={toggleTheme}
         className={`flex h-10 w-full items-center justify-between gap-3 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 ${className}`}
       >
@@ -51,6 +53,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
     <button
       type="button"
       onClick={toggleTheme}
+      tabIndex={tabIndex}
       aria-label={label}
       title={label}
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 active:scale-90 ${className}`}

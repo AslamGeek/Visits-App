@@ -1,22 +1,57 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { hydrateQueryCache, startQueryCachePersistence } from './lib/offline/queryCache';
 import type { AppSection } from './types/crm';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
-import { AuthScreen } from './components/auth/AuthScreen';
 import { AppShell } from './components/layout/AppShell';
-import { DoctorsScreen } from './components/doctors/DoctorsScreen';
-import { PharmaciesScreen } from './components/entities/PharmaciesScreen';
-import { HospitalsScreen } from './components/entities/HospitalsScreen';
-import { ProductsScreen } from './components/entities/ProductsScreen';
-import { CampsScreen } from './components/entities/CampsScreen';
-import { VisitsScreen } from './components/visits/VisitsScreen';
 import { ArrowLeft, IconContext } from '@phosphor-icons/react';
-import { DailyReportsScreen } from './components/reports/DailyReportsScreen';
 import { useBackButtonHandler, useExitGuard } from './lib/utils/backStack';
 import { SwipeBackIndicator } from './components/ui/SwipeBackIndicator';
+
+const DoctorsScreen = lazy(() =>
+  import('./components/doctors/DoctorsScreen').then((m) => ({ default: m.DoctorsScreen }))
+);
+const AuthScreen = lazy(() =>
+  import('./components/auth/AuthScreen').then((m) => ({ default: m.AuthScreen }))
+);
+const PharmaciesScreen = lazy(() =>
+  import('./components/entities/PharmaciesScreen').then((m) => ({ default: m.PharmaciesScreen }))
+);
+const HospitalsScreen = lazy(() =>
+  import('./components/entities/HospitalsScreen').then((m) => ({ default: m.HospitalsScreen }))
+);
+const ProductsScreen = lazy(() =>
+  import('./components/entities/ProductsScreen').then((m) => ({ default: m.ProductsScreen }))
+);
+const CampsScreen = lazy(() =>
+  import('./components/entities/CampsScreen').then((m) => ({ default: m.CampsScreen }))
+);
+const VisitsScreen = lazy(() =>
+  import('./components/visits/VisitsScreen').then((m) => ({ default: m.VisitsScreen }))
+);
+const DailyReportsScreen = lazy(() =>
+  import('./components/reports/DailyReportsScreen').then((m) => ({ default: m.DailyReportsScreen }))
+);
+
+const ScreenFallback: React.FC = () => (
+  <div role="status" aria-live="polite" className="space-y-3 py-1">
+    <span className="sr-only">Loading view...</span>
+    <div className="h-11 w-full animate-pulse rounded-lg border border-slate-200 bg-white" />
+    <div className="h-28 w-full animate-pulse rounded-2xl border border-slate-200 bg-white" />
+    <div className="h-28 w-full animate-pulse rounded-2xl border border-slate-200 bg-white" />
+  </div>
+);
+
+const BootSplash: React.FC = () => (
+  <main className="flex min-h-screen items-center justify-center bg-[#F7F9FC] px-4">
+    <div role="status" aria-live="polite" className="flex items-center gap-3 text-sm font-medium text-slate-700">
+      <img src="/icon.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
+      <span>Loading CuraField...</span>
+    </div>
+  </main>
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,18 +87,15 @@ const WorkspaceApp: React.FC = () => {
   );
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F9FC]">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
-          <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
-          Loading CuraField...
-        </div>
-      </div>
-    );
+    return <BootSplash />;
   }
 
   if (!user || needsWorkspaceSetup) {
-    return <AuthScreen />;
+    return (
+      <Suspense fallback={<BootSplash />}>
+        <AuthScreen />
+      </Suspense>
+    );
   }
 
   const handleOpenDoctor = (doctorId: string) => {
@@ -122,41 +154,43 @@ const WorkspaceApp: React.FC = () => {
       hideMobileBottomNav={hideMobileBottomNav}
     >
       <div key={section} className="cf-page-in">
-        {section === 'doctors' && (
-          <DoctorsScreen
-            selectedDoctorId={selectedDoctorId}
-            onSelectDoctorId={setSelectedDoctorId}
-            onOpenProduct={handleOpenProduct}
-            onNavigateToSection={(s) => handleNavigate(s)}
-          />
-        )}
-        {section === 'pharmacies' && (
-          <>
-            {backToDoctors}
-            <PharmaciesScreen onOpenDoctor={handleOpenDoctor} />
-          </>
-        )}
-        {section === 'hospitals' && (
-          <>
-            {backToDoctors}
-            <HospitalsScreen onOpenDoctor={handleOpenDoctor} />
-          </>
-        )}
-        {section === 'camps' && (
-          <>
-            {backToDoctors}
-            <CampsScreen onOpenDoctor={handleOpenDoctor} />
-          </>
-        )}
-        {section === 'products' && (
-          <ProductsScreen
-            selectedProductId={selectedProductId}
-            onSelectProductId={setSelectedProductId}
-            onOpenDoctor={handleOpenDoctor}
-          />
-        )}
-        {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
-        {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
+        <Suspense fallback={<ScreenFallback />}>
+          {section === 'doctors' && (
+            <DoctorsScreen
+              selectedDoctorId={selectedDoctorId}
+              onSelectDoctorId={setSelectedDoctorId}
+              onOpenProduct={handleOpenProduct}
+              onNavigateToSection={(s) => handleNavigate(s)}
+            />
+          )}
+          {section === 'pharmacies' && (
+            <>
+              {backToDoctors}
+              <PharmaciesScreen onOpenDoctor={handleOpenDoctor} />
+            </>
+          )}
+          {section === 'hospitals' && (
+            <>
+              {backToDoctors}
+              <HospitalsScreen onOpenDoctor={handleOpenDoctor} />
+            </>
+          )}
+          {section === 'camps' && (
+            <>
+              {backToDoctors}
+              <CampsScreen onOpenDoctor={handleOpenDoctor} />
+            </>
+          )}
+          {section === 'products' && (
+            <ProductsScreen
+              selectedProductId={selectedProductId}
+              onSelectProductId={setSelectedProductId}
+              onOpenDoctor={handleOpenDoctor}
+            />
+          )}
+          {section === 'visits' && <VisitsScreen onOpenDoctor={handleOpenDoctor} />}
+          {section === 'reports' && <DailyReportsScreen onOpenDoctor={handleOpenDoctor} />}
+        </Suspense>
       </div>
       <SwipeBackIndicator />
     </AppShell>
@@ -164,15 +198,12 @@ const WorkspaceApp: React.FC = () => {
 };
 
 export default function App() {
-  const [cacheReady, setCacheReady] = useState(false);
-
   useEffect(() => {
     let active = true;
     let stopPersistence: (() => void) | null = null;
 
     void hydrateQueryCache(queryClient).finally(() => {
       if (!active) return;
-      setCacheReady(true);
       stopPersistence = startQueryCachePersistence(queryClient);
     });
 
@@ -188,16 +219,7 @@ export default function App() {
         <QueryClientProvider client={queryClient}>
           <ToastProvider>
             <AuthProvider>
-              {cacheReady ? (
-                <WorkspaceApp />
-              ) : (
-                <div className="flex min-h-screen items-center justify-center bg-[#F7F9FC]">
-                  <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
-                    <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg" />
-                    Loading CuraField...
-                  </div>
-                </div>
-              )}
+              <WorkspaceApp />
             </AuthProvider>
           </ToastProvider>
         </QueryClientProvider>
