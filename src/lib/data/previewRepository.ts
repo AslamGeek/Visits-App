@@ -35,6 +35,92 @@ export const PRESET_CAMP_NAMES = [
 ] as const;
 const SEED_FLAG_KEY = 'preview_seeded_v1';
 const PRESET_CAMPS_FLAG_KEY = 'preset_camps_v1';
+const PRODUCT_META_SEED_FLAG_KEY = 'product_meta_seeded_v1';
+
+const SEED_PRODUCT_DESCRIPTIONS: Record<string, string> = {
+  'pr-1001': [
+    'MRP: 145',
+    'PTR: 103.57',
+    'PTS: 93.21',
+    'Scheme: 10+1',
+    'Pack: 10x10 Tabs',
+    'Form: Tablet',
+    'GST: 5%',
+    'HSN: 30049099',
+    'Once-daily ARB for hypertension management.',
+  ].join('\n'),
+  'pr-1002': [
+    'MRP: 98',
+    'PTR: 70',
+    'PTS: 63',
+    'Scheme: 10+2',
+    'Pack: 10x15 Tabs',
+    'Form: Tablet',
+    'GST: 5%',
+    'HSN: 30049099',
+    'Sustained-release glycemic control tablet.',
+  ].join('\n'),
+  'pr-1003': [
+    'MRP: 185',
+    'PTR: 132.14',
+    'PTS: 118.93',
+    'Scheme: 10+1',
+    'Pack: 10x10 Caps',
+    'Form: Capsule',
+    'GST: 5%',
+    'HSN: 30049099',
+    'Dual-action GERD and dyspepsia capsule.',
+  ].join('\n'),
+  'pr-1004': [
+    'MRP: 162',
+    'PTR: 115.71',
+    'PTS: 104.14',
+    'Scheme: 5+1',
+    'Pack: 10x10 Tabs',
+    'Form: Tablet',
+    'GST: 5%',
+    'HSN: 30049099',
+    'Allergic rhinitis and mild asthma prophylaxis.',
+  ].join('\n'),
+  'pr-1005': [
+    'MRP: 240',
+    'PTR: 171.43',
+    'PTS: 154.29',
+    'Scheme: 10+1',
+    'Pack: 10x10 Tabs',
+    'Form: Tablet',
+    'GST: 5%',
+    'HSN: 30045090',
+    'Diabetic neuropathy support formulation.',
+  ].join('\n'),
+  'pr-1006': [
+    'MRP: 130',
+    'PTR: 92.86',
+    'PTS: 83.57',
+    'Scheme: None',
+    'Pack: 10x10 Tabs',
+    'Form: Tablet',
+    'GST: 5%',
+    'HSN: 30042019',
+    'Legacy SKU kept archived for historical records.',
+  ].join('\n'),
+};
+
+async function ensureProductMetaSeeded(): Promise<void> {
+  const already = await getMeta(PRODUCT_META_SEED_FLAG_KEY);
+  if (already === 'true') return;
+
+  const db = await getOfflineDb();
+  const tx = db.transaction('products', 'readwrite');
+  for (const [id, enrichedDescription] of Object.entries(SEED_PRODUCT_DESCRIPTIONS)) {
+    const existing = await tx.store.get(id);
+    if (!existing) continue;
+    if (/^MRP:\s*/im.test(existing.description ?? '')) continue;
+    await tx.store.put({ ...existing, description: enrichedDescription });
+  }
+  await tx.done;
+  await setMeta(PRODUCT_META_SEED_FLAG_KEY, 'true');
+}
 
 async function ensurePresetCampsSeeded(): Promise<void> {
   const already = await getMeta(PRESET_CAMPS_FLAG_KEY);
@@ -84,6 +170,7 @@ async function runPreviewSeed(): Promise<void> {
   const already = await getMeta(SEED_FLAG_KEY);
   if (already === 'true') {
     await ensurePresetCampsSeeded();
+    await ensureProductMetaSeeded();
     return;
   }
 
@@ -176,32 +263,32 @@ async function runPreviewSeed(): Promise<void> {
   const products: Product[] = [
     {
       id: p1, organization_id: PREVIEW_ORG_ID, name: 'Telmivas 40', brand_name: 'Telmisartan 40mg',
-      category: 'Cardiology', description: 'Once-daily ARB for hypertension management.',
+      category: 'Cardiology', description: SEED_PRODUCT_DESCRIPTIONS[p1],
       is_active: true, archived_at: null, created_at: daysAgo(60), updated_at: daysAgo(10),
     },
     {
       id: p2, organization_id: PREVIEW_ORG_ID, name: 'GlycoSure XR 500', brand_name: 'Metformin ER 500mg',
-      category: 'Diabetology', description: 'Sustained-release glycemic control tablet.',
+      category: 'Diabetology', description: SEED_PRODUCT_DESCRIPTIONS[p2],
       is_active: true, archived_at: null, created_at: daysAgo(60), updated_at: daysAgo(8),
     },
     {
       id: p3, organization_id: PREVIEW_ORG_ID, name: 'Pantacare D', brand_name: 'Pantoprazole + Domperidone',
-      category: 'Gastroenterology', description: 'Dual-action GERD and dyspepsia capsule.',
+      category: 'Gastroenterology', description: SEED_PRODUCT_DESCRIPTIONS[p3],
       is_active: true, archived_at: null, created_at: daysAgo(55), updated_at: daysAgo(14),
     },
     {
       id: p4, organization_id: PREVIEW_ORG_ID, name: 'Respiflow L', brand_name: 'Levocetirizine + Montelukast',
-      category: 'Respiratory', description: 'Allergic rhinitis and mild asthma prophylaxis.',
+      category: 'Respiratory', description: SEED_PRODUCT_DESCRIPTIONS[p4],
       is_active: true, archived_at: null, created_at: daysAgo(50), updated_at: daysAgo(9),
     },
     {
       id: p5, organization_id: PREVIEW_ORG_ID, name: 'NeuroVerve Plus', brand_name: 'Methylcobalamin + ALA',
-      category: 'Neurology', description: 'Diabetic neuropathy support formulation.',
+      category: 'Neurology', description: SEED_PRODUCT_DESCRIPTIONS[p5],
       is_active: true, archived_at: null, created_at: daysAgo(45), updated_at: daysAgo(6),
     },
     {
       id: p6, organization_id: PREVIEW_ORG_ID, name: 'CefoGuard 200', brand_name: 'Cefixime 200mg',
-      category: 'Anti-Infective', description: 'Legacy SKU kept archived for historical records.',
+      category: 'Anti-Infective', description: SEED_PRODUCT_DESCRIPTIONS[p6],
       is_active: false, archived_at: daysAgo(12), created_at: daysAgo(90), updated_at: daysAgo(12),
     },
   ];
@@ -411,6 +498,7 @@ async function runPreviewSeed(): Promise<void> {
 
   await tx.done;
   await setMeta(SEED_FLAG_KEY, 'true');
+  await setMeta(PRODUCT_META_SEED_FLAG_KEY, 'true');
   await ensurePresetCampsSeeded();
 }
 
@@ -943,7 +1031,7 @@ export class PreviewIndexedDbRepository implements CrmRepository {
     const term = search?.trim().toLowerCase() ?? '';
     return rows
       .filter((r) => includeArchived || !r.archived_at)
-      .filter((r) => !term || `${r.name} ${r.brand_name ?? ''} ${r.category ?? ''}`.toLowerCase().includes(term))
+      .filter((r) => !term || `${r.name} ${r.brand_name ?? ''} ${r.category ?? ''} ${r.description ?? ''}`.toLowerCase().includes(term))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((r) => ({ ...r, doctor_count: counts.get(r.id) ?? 0 }));
   }

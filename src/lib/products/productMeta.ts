@@ -1,0 +1,246 @@
+export const DOSAGE_FORMS = [
+  'Tablet',
+  'Capsule',
+  'Syrup',
+  'Suspension',
+  'Injection',
+  'Drops',
+  'Cream',
+  'Ointment',
+  'Gel',
+  'Sachet',
+  'Powder',
+  'Inhaler',
+  'Spray',
+  'Solution',
+  'IV Fluid',
+] as const;
+
+export const GST_OPTIONS = ['5%', '12%', '18%', '28%', '0%'] as const;
+export const DEFAULT_GST = '5%';
+
+export function getEffectiveGst(raw: string | null | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return DEFAULT_GST;
+  return trimmed.endsWith('%') ? trimmed : `${trimmed}%`;
+}
+
+export const SCHEME_PRESETS = ['10+1', '10+2', '5+1', '1+1', 'Free Sample'] as const;
+
+export interface ParsedProductMeta {
+  mrp: string;
+  ptr: string;
+  pts: string;
+  scheme: string;
+  packSize: string;
+  dosageForm: string;
+  gst: string;
+  hsnCode: string;
+  cleanDescription: string;
+}
+
+const MRP_LINE = /^MRP:\s*(.+)$/i;
+const PTR_LINE = /^PTR:\s*(.+)$/i;
+const PTS_LINE = /^PTS:\s*(.+)$/i;
+const SCHEME_LINE = /^Scheme:\s*(.+)$/i;
+const PACK_LINE = /^Pack:\s*(.+)$/i;
+const FORM_LINE = /^Form:\s*(.+)$/i;
+const GST_LINE = /^GST:\s*(.+)$/i;
+const HSN_LINE = /^HSN:\s*(.+)$/i;
+
+/**
+ * Extracts structured pharma pricing & trade metadata lines stored safely
+ * inside `products.description` so all fields work immediately with both
+ * IndexedDB preview storage and existing Supabase schemas without requiring
+ * an extra SQL migration.
+ */
+export function parseProductMeta(rawDescription: string | null | undefined): ParsedProductMeta {
+  const empty: ParsedProductMeta = {
+    mrp: '',
+    ptr: '',
+    pts: '',
+    scheme: '',
+    packSize: '',
+    dosageForm: '',
+    gst: '',
+    hsnCode: '',
+    cleanDescription: '',
+  };
+  if (!rawDescription) return empty;
+
+  const result: ParsedProductMeta = { ...empty };
+  const bodyLines: string[] = [];
+
+  for (const line of rawDescription.split(/\r?\n/)) {
+    const trimmed = line.trim();
+
+    if (bodyLines.length === 0) {
+      if (!result.mrp) {
+        const m = trimmed.match(MRP_LINE);
+        if (m) { result.mrp = m[1].trim(); continue; }
+      }
+      if (!result.ptr) {
+        const m = trimmed.match(PTR_LINE);
+        if (m) { result.ptr = m[1].trim(); continue; }
+      }
+      if (!result.pts) {
+        const m = trimmed.match(PTS_LINE);
+        if (m) { result.pts = m[1].trim(); continue; }
+      }
+      if (!result.scheme) {
+        const m = trimmed.match(SCHEME_LINE);
+        if (m) { result.scheme = m[1].trim(); continue; }
+      }
+      if (!result.packSize) {
+        const m = trimmed.match(PACK_LINE);
+        if (m) { result.packSize = m[1].trim(); continue; }
+      }
+      if (!result.dosageForm) {
+        const m = trimmed.match(FORM_LINE);
+        if (m) { result.dosageForm = m[1].trim(); continue; }
+      }
+      if (!result.gst) {
+        const m = trimmed.match(GST_LINE);
+        if (m) { result.gst = m[1].trim(); continue; }
+      }
+      if (!result.hsnCode) {
+        const m = trimmed.match(HSN_LINE);
+        if (m) { result.hsnCode = m[1].trim(); continue; }
+      }
+      if (!trimmed) {
+        continue;
+      }
+    }
+
+    bodyLines.push(line);
+  }
+
+  result.cleanDescription = bodyLines.join('\n').trim();
+  return result;
+}
+
+export function normalizePriceInput(raw: string | null | undefined): string {
+  const cleaned = (raw ?? '').replace(/[₹,\s]/g, '').trim();
+  if (!cleaned) return '';
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num < 0) return cleaned;
+  return Number.isInteger(num)
+    ? `${num}`
+    : num.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+}
+
+export function parseNumericPrice(raw: string | null | undefined): number | null {
+  const cleaned = (raw ?? '').replace(/[₹,\s]/g, '').trim();
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+export function formatInr(raw: string | number | null | undefined): string | null {
+  const num = typeof raw === 'number' ? raw : parseNumericPrice(raw);
+  if (num === null) return null;
+  return `₹${num.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function composeProductMeta(parts: {
+  mrp?: string | null;
+  ptr?: string | null;
+  pts?: string | null;
+  scheme?: string | null;
+  packSize?: string | null;
+  dosageForm?: string | null;
+  gst?: string | null;
+  hsnCode?: string | null;
+  description?: string | null;
+}): string | null {
+  const lines: string[] = [];
+
+  const mrp = normalizePriceInput(parts.mrp);
+  const ptr = normalizePriceInput(parts.ptr);
+  const pts = normalizePriceInput(parts.pts);
+  const scheme = parts.scheme?.trim();
+  const packSize = parts.packSize?.trim();
+  const dosageForm = parts.dosageForm?.trim();
+  const gstRaw = parts.gst?.trim();
+  const gst = gstRaw ? (gstRaw.endsWith('%') ? gstRaw : `${gstRaw}%`) : '';
+  const hsnCode = parts.hsnCode?.trim();
+  const body = parts.description?.trim();
+
+  if (mrp) lines.push(`MRP: ${mrp}`);
+  if (ptr) lines.push(`PTR: ${ptr}`);
+  if (pts) lines.push(`PTS: ${pts}`);
+  if (scheme) lines.push(`Scheme: ${scheme}`);
+  if (packSize) lines.push(`Pack: ${packSize}`);
+  if (dosageForm) lines.push(`Form: ${dosageForm}`);
+  if (gst) lines.push(`GST: ${gst}`);
+  if (hsnCode) lines.push(`HSN: ${hsnCode}`);
+  if (body) lines.push(body);
+
+  return lines.length > 0 ? lines.join('\n') : null;
+}
+
+export interface ProductMargins {
+  retailerMarginPct: number | null;
+  retailerMarginAmt: number | null;
+  stockistMarginPct: number | null;
+  stockistMarginAmt: number | null;
+}
+
+export function computeProductMargins(
+  mrpRaw: string | null | undefined,
+  ptrRaw: string | null | undefined,
+  ptsRaw: string | null | undefined
+): ProductMargins {
+  const mrp = parseNumericPrice(mrpRaw);
+  const ptr = parseNumericPrice(ptrRaw);
+  const pts = parseNumericPrice(ptsRaw);
+
+  let retailerMarginPct: number | null = null;
+  let retailerMarginAmt: number | null = null;
+  if (mrp !== null && mrp > 0 && ptr !== null) {
+    retailerMarginAmt = mrp - ptr;
+    retailerMarginPct = (retailerMarginAmt / mrp) * 100;
+  }
+
+  let stockistMarginPct: number | null = null;
+  let stockistMarginAmt: number | null = null;
+  if (ptr !== null && ptr > 0 && pts !== null) {
+    stockistMarginAmt = ptr - pts;
+    stockistMarginPct = (stockistMarginAmt / ptr) * 100;
+  }
+
+  return {
+    retailerMarginPct,
+    retailerMarginAmt,
+    stockistMarginPct,
+    stockistMarginAmt,
+  };
+}
+
+export function hasAnyProductMeta(meta: ParsedProductMeta): boolean {
+  return Boolean(
+    meta.mrp ||
+    meta.ptr ||
+    meta.pts ||
+    meta.scheme ||
+    meta.packSize ||
+    meta.dosageForm ||
+    meta.gst ||
+    meta.hsnCode
+  );
+}
+
+export function formatProductPriceLine(meta: ParsedProductMeta): string[] {
+  const parts: string[] = [];
+  const mrp = formatInr(meta.mrp);
+  const ptr = formatInr(meta.ptr);
+  const pts = formatInr(meta.pts);
+  if (mrp) parts.push(`MRP ${mrp}`);
+  if (ptr) parts.push(`PTR ${ptr}`);
+  if (pts) parts.push(`PTS ${pts}`);
+  return parts;
+}

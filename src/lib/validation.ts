@@ -77,10 +77,47 @@ export const hospitalSchema = z.object({
 
 export type HospitalFormValues = z.input<typeof hospitalSchema>;
 
+const optionalPrice = z
+  .string()
+  .trim()
+  .optional()
+  .nullable()
+  .refine(
+    (val) => {
+      if (!val) return true;
+      const cleaned = val.replace(/[₹,\s]/g, '');
+      if (!cleaned) return true;
+      const num = Number(cleaned);
+      return Number.isFinite(num) && num >= 0;
+    },
+    { message: 'Enter a valid non-negative amount' }
+  )
+  .transform((val) => {
+    const cleaned = val?.replace(/[₹,\s]/g, '').trim() ?? '';
+    return cleaned.length > 0 ? cleaned : null;
+  });
+
 export const productSchema = z.object({
   name: z.string().trim().min(2, 'Product name is required'),
   brand_name: optionalText,
   category: optionalText,
+  mrp: optionalPrice,
+  ptr: optionalPrice,
+  pts: optionalPrice,
+  scheme: optionalText,
+  pack_size: optionalText,
+  dosage_form: optionalText,
+  gst: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform((val) => {
+      const cleaned = val?.trim() ?? '';
+      if (!cleaned) return '5%';
+      return cleaned.endsWith('%') ? cleaned : `${cleaned}%`;
+    }),
+  hsn_code: optionalText,
   description: optionalText,
   is_active: z.boolean().default(true),
   doctor_ids: z.array(z.string()).default([]),

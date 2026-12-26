@@ -17,11 +17,23 @@ import {
 } from 'lucide-react';
 import type { Doctor, Product, ProductInput } from '../../types/crm';
 import { productSchema, type ProductFormValues } from '../../lib/validation';
+import {
+  DEFAULT_GST,
+  DOSAGE_FORMS,
+  GST_OPTIONS,
+  SCHEME_PRESETS,
+  composeProductMeta,
+  computeProductMargins,
+  formatInr,
+  getEffectiveGst,
+  hasAnyProductMeta,
+  parseProductMeta,
+} from '../../lib/products/productMeta';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useOnlineStatus';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
-import { FloatingInput, FloatingTextarea } from '../ui/FloatingField';
+import { FloatingInput, FloatingSelect, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
@@ -59,8 +71,14 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
     enabled: Boolean(orgId),
   });
 
-  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } =
+  const { register, control, handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } =
     useForm<ProductFormValues>({ resolver: zodResolver(productSchema) });
+
+  const watchedMrp = watch('mrp');
+  const watchedPtr = watch('ptr');
+  const watchedPts = watch('pts');
+  const watchedScheme = watch('scheme');
+  const liveMargins = computeProductMargins(watchedMrp, watchedPtr, watchedPts);
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['products', orgId] });
@@ -71,16 +89,44 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
 
   const openCreate = () => {
     setEditing(null);
-    reset({ name: '', brand_name: '', category: '', description: '', is_active: true, doctor_ids: [] });
+    reset({
+      name: '',
+      brand_name: '',
+      category: '',
+      mrp: '',
+      ptr: '',
+      pts: '',
+      scheme: '',
+      pack_size: '',
+      dosage_form: '',
+      gst: DEFAULT_GST,
+      hsn_code: '',
+      description: '',
+      is_active: true,
+      doctor_ids: [],
+    });
     setFormOpen(true);
   };
 
   const openEdit = async (p: Product) => {
     setEditing(p);
     const linked = await repository.getProductDoctors(orgId, p.id);
+    const meta = parseProductMeta(p.description);
     reset({
-      name: p.name, brand_name: p.brand_name ?? '', category: p.category ?? '',
-      description: p.description ?? '', is_active: p.is_active, doctor_ids: linked.map((d) => d.id),
+      name: p.name,
+      brand_name: p.brand_name ?? '',
+      category: p.category ?? '',
+      mrp: meta.mrp,
+      ptr: meta.ptr,
+      pts: meta.pts,
+      scheme: meta.scheme,
+      pack_size: meta.packSize,
+      dosage_form: meta.dosageForm,
+      gst: getEffectiveGst(meta.gst),
+      hsn_code: meta.hsnCode,
+      description: meta.cleanDescription,
+      is_active: p.is_active,
+      doctor_ids: linked.map((d) => d.id),
     });
     setFormOpen(true);
   };
@@ -93,13 +139,33 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
   const onSubmit = async (raw: ProductFormValues) => {
     if (!orgId) return;
     try {
-      const parsed = productSchema.parse(raw) as ProductInput;
+      const parsed = productSchema.parse(raw);
+      const composedDescription = composeProductMeta({
+        mrp: parsed.mrp,
+        ptr: parsed.ptr,
+        pts: parsed.pts,
+        scheme: parsed.scheme,
+        packSize: parsed.pack_size,
+        dosageForm: parsed.dosage_form,
+        gst: parsed.gst,
+        hsnCode: parsed.hsn_code,
+        description: parsed.description,
+      });
+      const payload: ProductInput = {
+        name: parsed.name,
+        brand_name: parsed.brand_name,
+        category: parsed.category,
+        description: composedDescription,
+        is_active: parsed.is_active,
+        doctor_ids: parsed.doctor_ids,
+      };
       if (editing) {
-        await repository.updateProduct(orgId, editing.id, parsed);
-        showToast('Product updated', { description: parsed.name });
+        const updated = await repository.updateProduct(orgId, editing.id, payload);
+        if (viewing?.id === editing.id) setViewing(updated);
+        showToast('Product updated', { description: payload.name });
       } else {
-        await repository.createProduct(orgId, parsed);
-        showToast('Product added', { description: parsed.name });
+        await repository.createProduct(orgId, payload);
+        showToast('Product added', { description: payload.name });
       }
       refreshAll();
       setFormOpen(false);
@@ -199,7 +265,7 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Products</h1>
-          <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Brand catalog linked to doctors via normalized relationship records.</p>
+          <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Brand catalog with MRP, PTR, PTS, scheme, pack size, and linked doctors.</p>
         </div>
         <button
           type="button"
@@ -219,7 +285,7 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search product, brand, category..."
+            placeholder="Search product, brand, category, scheme, pack..."
             className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {search && (
@@ -321,6 +387,11 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
           <ul className="divide-y divide-slate-100">
             {items.map((p) => {
               const isSelected = selectedIds.has(p.id);
+              const meta = parseProductMeta(p.description);
+              const mrpFmt = formatInr(meta.mrp);
+              const ptrFmt = formatInr(meta.ptr);
+              const ptsFmt = formatInr(meta.pts);
+              const hasPricing = Boolean(mrpFmt || ptrFmt || ptsFmt || meta.scheme);
               return (
                 <li
                   key={p.id}
@@ -347,8 +418,13 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
                     onClick={() => (selectMode ? toggleSelectId(p.id) : void openDetail(p))}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <div className="flex items-baseline gap-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <p className="truncate text-sm font-semibold text-slate-900">{p.name}</p>
+                      {(meta.packSize || meta.dosageForm) && (
+                        <span className="text-xs text-slate-500">
+                          {[meta.dosageForm, meta.packSize].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
                       {p.archived_at ? (
                         <span className="text-xs font-medium text-amber-700">Archived</span>
                       ) : !p.is_active ? (
@@ -358,8 +434,36 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
                     <p className="mt-0.5 truncate text-xs text-slate-600">
                       {[p.brand_name, p.category].filter(Boolean).join(' · ') || 'General'}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                    {hasPricing && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+                        {mrpFmt && (
+                          <span className="text-slate-700">
+                            <span className="font-medium text-slate-400">MRP</span>{' '}
+                            <span className="font-semibold text-slate-900">{mrpFmt}</span>
+                          </span>
+                        )}
+                        {ptrFmt && (
+                          <span className="text-slate-700">
+                            <span className="font-medium text-slate-400">PTR</span>{' '}
+                            <span className="font-medium text-slate-800">{ptrFmt}</span>
+                          </span>
+                        )}
+                        {ptsFmt && (
+                          <span className="text-slate-700">
+                            <span className="font-medium text-slate-400">PTS</span>{' '}
+                            <span className="font-medium text-slate-800">{ptsFmt}</span>
+                          </span>
+                        )}
+                        {meta.scheme && (
+                          <span className="font-medium text-emerald-700">
+                            Scheme: {meta.scheme}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <p className="mt-1 text-xs text-slate-500 tabular-nums">
                       {p.doctor_count ?? 0} associated doctor{p.doctor_count === 1 ? '' : 's'}
+                      {` · GST ${getEffectiveGst(meta.gst)}`}
                     </p>
                   </button>
                   {!selectMode && (
@@ -398,7 +502,7 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title={editing ? 'Edit product' : 'Add product'}
-        size="md"
+        size="lg"
         footer={
           <>
             <button type="button" onClick={() => setFormOpen(false)} className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">Cancel</button>
@@ -426,13 +530,133 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
             <FloatingInput
               id="prod-category"
               type="text"
-              label="Category"
+              label="Category / Therapy"
               {...register('category')}
             />
           </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <FloatingInput
+                id="prod-form"
+                type="text"
+                list="prod-dosage-forms"
+                label="Dosage Form"
+                {...register('dosage_form')}
+              />
+              <datalist id="prod-dosage-forms">
+                {DOSAGE_FORMS.map((f) => <option key={f} value={f} />)}
+              </datalist>
+            </div>
+            <FloatingInput
+              id="prod-pack"
+              type="text"
+              label="Pack Size (e.g. 10x10 Tabs)"
+              {...register('pack_size')}
+            />
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">
+            <p className="text-xs font-semibold tracking-wide text-slate-600">Pricing &amp; Trade Terms</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <FloatingInput
+                id="prod-mrp"
+                type="text"
+                inputMode="decimal"
+                label="MRP (₹)"
+                error={errors.mrp?.message}
+                {...register('mrp')}
+              />
+              <FloatingInput
+                id="prod-ptr"
+                type="text"
+                inputMode="decimal"
+                label="PTR (₹)"
+                error={errors.ptr?.message}
+                {...register('ptr')}
+              />
+              <FloatingInput
+                id="prod-pts"
+                type="text"
+                inputMode="decimal"
+                label="PTS (₹)"
+                error={errors.pts?.message}
+                {...register('pts')}
+              />
+            </div>
+
+            {(liveMargins.retailerMarginPct !== null || liveMargins.stockistMarginPct !== null) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
+                {liveMargins.retailerMarginPct !== null && (
+                  <span>
+                    Retailer margin:{' '}
+                    <span className="font-semibold text-blue-700">
+                      {liveMargins.retailerMarginPct.toFixed(1)}%
+                    </span>
+                    {liveMargins.retailerMarginAmt !== null && (
+                      <span className="text-slate-500"> ({formatInr(liveMargins.retailerMarginAmt)})</span>
+                    )}
+                  </span>
+                )}
+                {liveMargins.stockistMarginPct !== null && (
+                  <span>
+                    Stockist margin:{' '}
+                    <span className="font-semibold text-emerald-700">
+                      {liveMargins.stockistMarginPct.toFixed(1)}%
+                    </span>
+                    {liveMargins.stockistMarginAmt !== null && (
+                      <span className="text-slate-500"> ({formatInr(liveMargins.stockistMarginAmt)})</span>
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
+              <div>
+                <FloatingInput
+                  id="prod-scheme"
+                  type="text"
+                  label="Scheme / Offer"
+                  {...register('scheme')}
+                />
+                <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1">
+                  {SCHEME_PRESETS.map((preset) => {
+                    const active = (watchedScheme ?? '').trim().toLowerCase() === preset.toLowerCase();
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setValue('scheme', active ? '' : preset, { shouldDirty: true })}
+                        className={`text-[11px] font-medium transition-colors ${
+                          active
+                            ? 'text-blue-700 underline underline-offset-2'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <FloatingSelect id="prod-gst" label="GST %" {...register('gst')}>
+                {GST_OPTIONS.map((rate) => (
+                  <option key={rate} value={rate}>{rate}{rate === DEFAULT_GST ? ' (Default)' : ''}</option>
+                ))}
+              </FloatingSelect>
+              <FloatingInput
+                id="prod-hsn"
+                type="text"
+                inputMode="numeric"
+                label="HSN Code"
+                {...register('hsn_code')}
+              />
+            </div>
+          </div>
+
           <FloatingTextarea
             id="prod-desc"
-            label="Description"
+            label="Notes / Description"
             rows={2}
             {...register('description')}
           />
@@ -464,43 +688,145 @@ export const ProductsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void
         open={Boolean(viewing)}
         onClose={() => setViewing(null)}
         title={viewing?.name ?? ''}
-        subtitle={viewing ? [viewing.brand_name, viewing.category].filter(Boolean).join(' · ') : undefined}
-        size="sm"
+        subtitle={
+          viewing
+            ? (() => {
+                const vm = parseProductMeta(viewing.description);
+                return [viewing.brand_name, viewing.category, vm.dosageForm, vm.packSize].filter(Boolean).join(' · ') || undefined;
+              })()
+            : undefined
+        }
+        size="md"
+        footer={
+          viewing ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setViewing(null)}
+                className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewing;
+                  setViewing(null);
+                  void openEdit(target);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
+              >
+                <Edit3 className="h-4 w-4" />
+                Edit Product
+              </button>
+            </>
+          ) : undefined
+        }
       >
-        {viewing && (
-          <div className="space-y-4">
-            {viewing.description && <p className="text-sm text-slate-600">{viewing.description}</p>}
-            <div className="border-t border-slate-100 pt-3">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                <Users className="h-3.5 w-3.5" /> Associated Doctors ({viewingDoctors.length})
-              </h3>
-              {viewingDoctors.length === 0 ? (
-                <p className="py-5 text-center text-xs text-slate-500">No doctors associated yet.</p>
-              ) : (
-                <ul className="mt-2 divide-y divide-slate-100">
-                  {viewingDoctors.map((d) => (
-                    <li key={d.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewing(null);
-                          onOpenDoctor(d.id);
-                        }}
-                        className="flex w-full items-center justify-between py-2.5 text-left hover:bg-slate-50"
-                      >
-                        <div>
-                          <p className="text-sm font-medium text-slate-900">{d.name}</p>
-                          <p className="text-xs text-slate-500">{d.specialty || 'Doctor'}</p>
-                        </div>
-                        <ChevronRight className="h-4 w-4 text-slate-400" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+        {viewing && (() => {
+          const meta = parseProductMeta(viewing.description);
+          const margins = computeProductMargins(meta.mrp, meta.ptr, meta.pts);
+          const showMetaGrid = hasAnyProductMeta(meta);
+          return (
+            <div className="space-y-4">
+              {showMetaGrid && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                    <div>
+                      <p className="text-[11px] font-medium text-slate-500">MRP</p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+                        {formatInr(meta.mrp) ?? '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-slate-500">PTR (Retailer)</p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+                        {formatInr(meta.ptr) ?? '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-slate-500">PTS (Stockist)</p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+                        {formatInr(meta.pts) ?? '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-slate-500">Scheme</p>
+                      <p className={`mt-0.5 text-sm font-semibold ${meta.scheme ? 'text-emerald-700' : 'text-slate-400'}`}>
+                        {meta.scheme || '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-slate-500">GST %</p>
+                      <p className="mt-0.5 text-sm font-medium text-slate-900 tabular-nums">
+                        {getEffectiveGst(meta.gst)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-slate-500">HSN Code</p>
+                      <p className="mt-0.5 font-mono text-sm text-slate-900 tabular-nums">
+                        {meta.hsnCode || '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {(margins.retailerMarginPct !== null || margins.stockistMarginPct !== null) && (
+                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-200 pt-2.5 text-xs text-slate-600 tabular-nums">
+                      {margins.retailerMarginPct !== null && (
+                        <span>
+                          Retailer Margin:{' '}
+                          <strong className="text-blue-700">{margins.retailerMarginPct.toFixed(1)}%</strong>
+                          {margins.retailerMarginAmt !== null && ` (${formatInr(margins.retailerMarginAmt)})`}
+                        </span>
+                      )}
+                      {margins.stockistMarginPct !== null && (
+                        <span>
+                          Stockist Margin:{' '}
+                          <strong className="text-emerald-700">{margins.stockistMarginPct.toFixed(1)}%</strong>
+                          {margins.stockistMarginAmt !== null && ` (${formatInr(margins.stockistMarginAmt)})`}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
+
+              {meta.cleanDescription && (
+                <p className="text-sm leading-relaxed text-slate-600 whitespace-pre-line">{meta.cleanDescription}</p>
+              )}
+
+              <div className="border-t border-slate-100 pt-3">
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                  <Users className="h-3.5 w-3.5" /> Associated Doctors ({viewingDoctors.length})
+                </h3>
+                {viewingDoctors.length === 0 ? (
+                  <p className="py-5 text-center text-xs text-slate-500">No doctors associated yet.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-100">
+                    {viewingDoctors.map((d) => (
+                      <li key={d.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setViewing(null);
+                            onOpenDoctor(d.id);
+                          }}
+                          className="flex w-full items-center justify-between py-2.5 text-left hover:bg-slate-50"
+                        >
+                          <div>
+                            <p className="text-sm font-medium text-slate-900">{d.name}</p>
+                            <p className="text-xs text-slate-500">{d.specialty || 'Doctor'}</p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 text-slate-400" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
 
       <ConfirmDialog

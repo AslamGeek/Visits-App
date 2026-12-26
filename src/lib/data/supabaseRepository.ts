@@ -1114,7 +1114,7 @@ export class SupabaseRepository implements CrmRepository {
     if (search?.trim()) {
       const term = escapePostgrestFilter(search);
       if (term) {
-        query = query.or(`name.ilike.%${term}%,brand_name.ilike.%${term}%,category.ilike.%${term}%`);
+        query = query.or(`name.ilike.%${term}%,brand_name.ilike.%${term}%,category.ilike.%${term}%,description.ilike.%${term}%`);
       }
     }
     const { data, error } = await query;

@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { getEffectivePrescriberStatus, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
+import { formatProductPriceLine, parseProductMeta } from '../../lib/products/productMeta';
 
 interface DoctorDetailViewProps {
   doctor: DoctorDetail;
@@ -233,27 +234,37 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
               </p>
             ) : (
               <ol className="mt-3 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800/80 dark:border-slate-800/80">
-                {doctor.products.map((p, index) => (
-                  <li key={p.id} className="flex items-baseline gap-3.5 py-3.5">
-                    <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <div className="min-w-0">
-                      <p
-                        className={`truncate text-[15px] font-semibold leading-snug ${
-                          isRx ? 'text-blue-950' : 'text-slate-900'
-                        }`}
-                      >
-                        {p.name}
-                      </p>
-                      {(p.brand_name || p.category) && (
-                        <p className="mt-0.5 truncate text-xs text-slate-500">
-                          {[p.brand_name, p.category].filter(Boolean).join(' · ')}
+                {doctor.products.map((p, index) => {
+                  const pm = parseProductMeta(p.description);
+                  const priceParts = formatProductPriceLine(pm);
+                  if (pm.scheme) priceParts.push(`Scheme ${pm.scheme}`);
+                  return (
+                    <li key={p.id} className="flex items-baseline gap-3.5 py-3.5">
+                      <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`truncate text-[15px] font-semibold leading-snug ${
+                            isRx ? 'text-blue-950' : 'text-slate-900'
+                          }`}
+                        >
+                          {p.name}
                         </p>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                        {(p.brand_name || p.category) && (
+                          <p className="mt-0.5 truncate text-xs text-slate-500">
+                            {[p.brand_name, p.category].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
+                        {priceParts.length > 0 && (
+                          <p className="mt-0.5 truncate text-xs text-slate-500 tabular-nums">
+                            {priceParts.join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </section>
