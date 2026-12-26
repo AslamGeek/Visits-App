@@ -9,6 +9,7 @@ import {
   Minus,
   Moon,
   Plus,
+  Share2,
   Sun,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -497,6 +498,38 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     }
   };
 
+  const handleShare = async (tab: 'morning' | 'evening') => {
+    if (isOffDay) return;
+    const text = tab === 'morning' ? morningScript : eveningScript;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ text });
+        if (tab === 'morning') {
+          updateEntry({ workPlace: draftWorkPlace });
+        }
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        // Fall back to clipboard if share sheet is blocked (e.g. iframe permissions)
+      }
+    }
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+      if (tab === 'morning') {
+        updateEntry({ workPlace: draftWorkPlace });
+      }
+      triggerCopiedFeedback(tab);
+      showToast(tab === 'morning' ? 'Morning report copied' : 'Evening report copied', {
+        description: 'Ready to paste into WhatsApp.',
+      });
+    } else {
+      showToast('Could not share report', {
+        description: 'Sharing and clipboard access were blocked by the browser.',
+        variant: 'error',
+      });
+    }
+  };
+
   const todayDisplayDate = useMemo(() => formatReportDisplayDate(todayKey), [todayKey]);
   const displayDate = useMemo(() => formatReportDisplayDate(selectedDate), [selectedDate]);
   const weekdayLabel = useMemo(() => {
@@ -759,14 +792,26 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-7">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
               <h2 className="text-sm font-semibold text-slate-900">Morning Message</h2>
-              <button
-                type="button"
-                onClick={() => void handleCopy('morning')}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
-              >
-                {copiedTab === 'morning' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedTab === 'morning' ? 'Copied' : 'Copy'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleShare('morning')}
+                  aria-label="Share morning message"
+                  title="Share"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Share</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopy('morning')}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-50 px-3 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+                >
+                  {copiedTab === 'morning' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedTab === 'morning' ? 'Copied' : 'Copy'}
+                </button>
+              </div>
             </div>
             <pre className="flex-1 whitespace-pre-wrap break-words bg-slate-50/70 p-4 font-mono text-sm leading-relaxed text-slate-900 sm:p-5">
               {morningScript}
@@ -853,6 +898,16 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                     Reset day
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => void handleShare('evening')}
+                  aria-label="Share evening message"
+                  title="Share"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Share</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleCopy('evening')}
