@@ -262,7 +262,9 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [historyMonth, setHistoryMonth] = useState(() => getMonthKey(todayKey));
-  const [activeTab, setActiveTab] = useState<ReportTab>('morning');
+  const [activeTab, setActiveTab] = useState<ReportTab>(() =>
+    new Date().getHours() < 12 ? 'morning' : 'evening'
+  );
   const [copiedTab, setCopiedTab] = useState<ReportTab | null>(null);
   const subTabsRef = useRef<HTMLDivElement>(null);
 
