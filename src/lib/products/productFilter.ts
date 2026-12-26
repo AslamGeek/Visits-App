@@ -31,14 +31,30 @@ export const DEFAULT_PRODUCT_FILTERS: ProductFilters = {
   sort: 'doctors_desc',
 };
 
-const VALID_SORT_OPTIONS = new Set<ProductSortOption>([
+export const PRODUCT_SORT_ORDER: readonly ProductSortOption[] = [
+  'doctors_desc',
   'name_asc',
   'name_desc',
+  'scheme_first',
   'mrp_asc',
   'mrp_desc',
-  'doctors_desc',
-  'scheme_first',
-]);
+];
+
+export const PRODUCT_SORT_LABELS: Record<ProductSortOption, string> = {
+  doctors_desc: 'Most Doctors',
+  name_asc: 'Name A–Z',
+  name_desc: 'Name Z–A',
+  scheme_first: 'Scheme First',
+  mrp_asc: 'MRP: Low–High',
+  mrp_desc: 'MRP: High–Low',
+};
+
+export function getNextProductSort(current: ProductSortOption): ProductSortOption {
+  const idx = PRODUCT_SORT_ORDER.indexOf(current);
+  return PRODUCT_SORT_ORDER[(idx + 1) % PRODUCT_SORT_ORDER.length];
+}
+
+const VALID_SORT_OPTIONS = new Set<ProductSortOption>(PRODUCT_SORT_ORDER);
 const VALID_SCHEME_FILTERS = new Set<ProductFilters['schemeFilter']>(['all', 'with_scheme', 'no_scheme']);
 const VALID_DOCTOR_FILTERS = new Set<ProductFilters['doctorFilter']>(['all', 'linked', 'unlinked']);
 const VALID_STATUS_FILTERS = new Set<ProductFilters['status']>(['all', 'active', 'inactive']);

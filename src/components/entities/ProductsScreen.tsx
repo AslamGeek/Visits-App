@@ -3,7 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  ChevronDown,
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ArrowUpZA,
   Package,
   Search,
   SlidersHorizontal,
@@ -35,8 +38,10 @@ import {
 import { DEFAULT_SPECIALTIES, parseSpecialties } from '../../lib/doctors/doctorMeta';
 import {
   DEFAULT_PRODUCT_FILTERS,
+  PRODUCT_SORT_LABELS,
   countActiveProductFilters,
   filterAndSortProducts,
+  getNextProductSort,
   loadProductFilters,
   saveProductFilters,
   type ProductFilters,
@@ -117,6 +122,49 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
+  const [sortHint, setSortHint] = useState<ProductSortOption | null>(null);
+  const sortHintTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (sortHintTimerRef.current !== null) {
+        window.clearTimeout(sortHintTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const handleCycleSort = () => {
+    const next = getNextProductSort(filters.sort);
+    setFilters((f) => ({ ...f, sort: next }));
+    setSortHint(next);
+    if (sortHintTimerRef.current !== null) {
+      window.clearTimeout(sortHintTimerRef.current);
+    }
+    sortHintTimerRef.current = window.setTimeout(() => {
+      setSortHint(null);
+      sortHintTimerRef.current = null;
+    }, 1500);
+  };
+
+  const renderSortIcon = (sort: ProductSortOption) => {
+    const cls = 'cf-icon-pop h-[18px] w-[18px] shrink-0';
+    switch (sort) {
+      case 'name_asc':
+        return <ArrowDownAZ key={sort} className={cls} />;
+      case 'name_desc':
+        return <ArrowUpZA key={sort} className={cls} />;
+      case 'scheme_first':
+        return <Tag key={sort} className={cls} />;
+      case 'mrp_asc':
+        return <ArrowUpNarrowWide key={sort} className={cls} />;
+      case 'mrp_desc':
+        return <ArrowDownWideNarrow key={sort} className={cls} />;
+      case 'doctors_desc':
+      default:
+        return <Users key={sort} className={cls} />;
+    }
+  };
 
   const listQuery = useQuery({
     queryKey: ['products', orgId, 'active-catalog'],
@@ -757,36 +805,55 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
         </button>
 
         <div className="relative shrink-0">
-          <select
-            aria-label="Sort products"
-            value={filters.sort}
-            onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as ProductSortOption }))}
-            className="h-11 appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-7 text-[13px] font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:pl-3.5 sm:pr-8 sm:text-sm"
+          <button
+            type="button"
+            onClick={handleCycleSort}
+            aria-label={`Sort: ${PRODUCT_SORT_LABELS[filters.sort]}. Tap to change.`}
+            title={`Sort: ${PRODUCT_SORT_LABELS[filters.sort]} (tap to switch)`}
+            className={`cf-press inline-flex h-11 w-11 items-center justify-center rounded-lg border ${
+              filters.sort !== DEFAULT_PRODUCT_FILTERS.sort
+                ? 'border-blue-700 bg-blue-50 text-blue-800 shadow-xs'
+                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+            }`}
           >
-            <option value="doctors_desc">Most Doctors</option>
-            <option value="name_asc">Name A–Z</option>
-            <option value="name_desc">Name Z–A</option>
-            <option value="scheme_first">Scheme First</option>
-            <option value="mrp_asc">MRP: Low–High</option>
-            <option value="mrp_desc">MRP: High–Low</option>
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 sm:right-2.5" />
+            {renderSortIcon(filters.sort)}
+          </button>
+          {sortHint && (
+            <span
+              key={sortHint}
+              role="status"
+              aria-live="polite"
+              className="cf-banner-in pointer-events-none absolute right-0 top-[calc(100%+6px)] z-20 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-lg"
+            >
+              {PRODUCT_SORT_LABELS[sortHint]}
+            </span>
+          )}
         </div>
       </div>
 
       {/* Active Filter Summary */}
-      {hasAnyFilter && (
+      {(hasAnyFilter || filters.sort !== DEFAULT_PRODUCT_FILTERS.sort) && (
         <div className="cf-banner-in flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 sm:text-xs">
-          <span>
-            <strong className="font-semibold text-slate-900 tabular-nums">{items.length}</strong> matching product{items.length === 1 ? '' : 's'}
-          </span>
+          {hasAnyFilter && (
+            <span>
+              <strong className="font-semibold text-slate-900 tabular-nums">{items.length}</strong> matching product{items.length === 1 ? '' : 's'}
+            </span>
+          )}
+          {hasAnyFilter && filters.sort !== DEFAULT_PRODUCT_FILTERS.sort && (
+            <span aria-hidden="true">·</span>
+          )}
+          {filters.sort !== DEFAULT_PRODUCT_FILTERS.sort && (
+            <span className="font-medium text-blue-700">
+              {PRODUCT_SORT_LABELS[filters.sort]}
+            </span>
+          )}
           <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={clearFilters}
             className="font-medium text-blue-700 hover:text-blue-800"
           >
-            Clear filters
+            {hasAnyFilter ? 'Clear filters' : 'Reset sort'}
           </button>
         </div>
       )}
