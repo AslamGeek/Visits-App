@@ -62,6 +62,11 @@ function formatQty(value: number): string {
   return Number.isInteger(value) ? String(value) : String(roundPobAmount(value));
 }
 
+function formatWholeInr(value: number): string {
+  const safe = Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
+  return `₹${safe.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+}
+
 function makeOrderId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -85,12 +90,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     enabled: Boolean(orgId) && open,
   });
 
-  const pharmaciesQuery = useQuery({
-    queryKey: ['pharmacies', orgId],
-    queryFn: () => repository.listPharmacies(orgId),
-    enabled: Boolean(orgId) && open,
-  });
-
   const products = useMemo(
     () => (productsQuery.data ?? []).filter((p) => !p.archived_at && p.is_active !== false),
     [productsQuery.data]
@@ -101,15 +100,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     for (const p of products) map.set(p.id, p);
     return map;
   }, [products]);
-
-  const pharmacyNames = useMemo(
-    () =>
-      (pharmaciesQuery.data ?? [])
-        .filter((p) => !p.archived_at && p.name.trim())
-        .map((p) => p.name.trim())
-        .sort((a, b) => a.localeCompare(b)),
-    [pharmaciesQuery.data]
-  );
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
@@ -122,7 +112,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     paid: number;
     offer: number;
   } | null>(null);
-  const [partyDraft, setPartyDraft] = useState('');
 
   const productInputRef = useRef<HTMLInputElement>(null);
   const qtyInputRef = useRef<HTMLInputElement>(null);
@@ -135,7 +124,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     setQtyDraft('1');
     setRateDraft('');
     setActiveScheme(null);
-    setPartyDraft('');
   };
 
   useEffect(() => {
@@ -192,8 +180,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
 
   const totalPob = useMemo(() => sumPobOrders(orders), [orders]);
 
-  const canSubmit =
-    Boolean(productQuery.trim() || partyDraft.trim()) && parsedQty > 0 && parsedRate > 0;
+  const canSubmit = Boolean(productQuery.trim()) && parsedQty > 0 && parsedRate > 0;
 
   const handlePickProduct = (product: Product) => {
     const info = getProductPtrInfo(product);
@@ -223,8 +210,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     if (!canSubmit) return;
 
     const productName = productQuery.trim();
-    const partyName = partyDraft.trim();
-    const label = [productName, partyName].filter(Boolean).join(' · ');
+    const label = productName;
     const itemRate = roundPobAmount(parsedRate);
     const schemePaid = hasScheme ? activeScheme?.paid : undefined;
     const schemeOffer = hasScheme ? activeScheme?.offer : undefined;
@@ -239,7 +225,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                 ...item,
                 productId: selectedProductId || undefined,
                 productName: productName || undefined,
-                partyName: partyName || undefined,
                 qty: parsedQty,
                 rate: itemRate,
                 scheme: schemeLabel,
@@ -259,7 +244,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
       id: makeOrderId(),
       ...(selectedProductId ? { productId: selectedProductId } : {}),
       ...(productName ? { productName } : {}),
-      ...(partyName ? { partyName } : {}),
       qty: parsedQty,
       rate: itemRate,
       ...(schemeLabel && schemePaid && schemeOffer
@@ -280,7 +264,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     setQtyDraft('1');
     setRateDraft('');
     setActiveScheme(null);
-    // Keep partyName so reps booking multiple products at the same pharmacy don't re-type it
   };
 
   const handleStartEdit = (item: PobOrderItem) => {
@@ -288,7 +271,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     setEditingId(item.id);
     setSelectedProductId(item.productId ?? '');
     setProductQuery(item.productName ?? item.label);
-    setPartyDraft(item.partyName ?? '');
     setQtyDraft(String(item.qty));
     setRateDraft(String(item.rate));
     setActiveScheme(
@@ -327,7 +309,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
               Total POB ({orders.length} {orders.length === 1 ? 'order' : 'orders'})
             </p>
             <p className="font-mono text-base font-semibold text-slate-900 tabular-nums">
-              {formatInr(totalPob) ?? `₹${totalPob}`}
+              {formatWholeInr(totalPob)}
             </p>
           </div>
           <button
@@ -491,7 +473,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                 htmlFor="pob-qty-input"
                 className="pointer-events-none absolute -top-2 left-2.5 z-10 bg-slate-50 px-1 text-[11px] font-medium leading-4 text-slate-600"
               >
-                {hasScheme ? 'Qty (Boxes)' : 'Qty'}
+                Quantity
               </label>
               <div className="flex h-11 overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15">
                 <button
@@ -538,24 +520,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
               onChange={(e) => setRateDraft(e.target.value)}
             />
           </div>
-
-          {/* Optional Pharmacy / Party */}
-          <FloatingInput
-            id="pob-party-input"
-            type="text"
-            list="pob-pharmacy-suggestions"
-            alwaysFloat
-            label="Pharmacy / Party (optional)"
-            value={partyDraft}
-            onChange={(e) => setPartyDraft(e.target.value)}
-          />
-          {pharmacyNames.length > 0 && (
-            <datalist id="pob-pharmacy-suggestions">
-              {pharmacyNames.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-          )}
 
           {/* Live Calculation + Add/Update Button */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">

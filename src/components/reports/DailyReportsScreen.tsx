@@ -17,7 +17,6 @@ import { useToast } from '../ui/Toast';
 import { FloatingInput } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/constants';
 import { useCurrentDate } from '../../hooks/useCurrentDate';
-import { formatInr } from '../../lib/products/productMeta';
 import { PobOrdersModal } from './PobOrdersModal';
 import {
   buildCampCycleStatus,
@@ -977,7 +976,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 <span className="font-medium text-slate-700 whitespace-nowrap">POB Form</span>
                 {hasPobOrders && (
                   <span className="truncate font-mono text-[11px] font-medium text-blue-700 tabular-nums">
-                    {pobOrders.length} {pobOrders.length === 1 ? 'order' : 'orders'} · {formatInr(pobOrdersTotal) ?? `₹${pobOrdersTotal}`}
+                    {pobOrders.length} {pobOrders.length === 1 ? 'order' : 'orders'} · ₹{Math.round(pobOrdersTotal).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 )}
               </button>
