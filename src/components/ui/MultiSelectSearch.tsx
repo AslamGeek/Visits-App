@@ -42,6 +42,16 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
+  // Freeze the selected-first ordering while the dropdown is open so toggling
+  // items never jumps rows to the top or forces the user to scroll again.
+  const [snapshotSelected, setSnapshotSelected] = useState<Set<string>>(() => new Set());
+
+  const openDropdown = () => {
+    if (!open) {
+      setSnapshotSelected(new Set(selectedIds));
+      setOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -142,8 +152,8 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   const filtered = useMemo(() => {
     const q = trimmedQuery.toLowerCase();
     if (!q) {
-      const selected = options.filter((o) => selectedSet.has(o.id));
-      const unselected = options.filter((o) => !selectedSet.has(o.id));
+      const selected = options.filter((o) => snapshotSelected.has(o.id));
+      const unselected = options.filter((o) => !snapshotSelected.has(o.id));
       return [...selected, ...unselected].slice(0, 60);
     }
     return options.filter(
@@ -151,7 +161,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
         o.label.toLowerCase().includes(q) ||
         (o.sublabel?.toLowerCase().includes(q) ?? false)
     );
-  }, [options, trimmedQuery, selectedSet]);
+  }, [options, trimmedQuery, snapshotSelected]);
 
   const toggle = (id: string) => {
     if (single) {
@@ -197,7 +207,7 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
       onChange([]);
       setQuery('');
       inputRef.current?.focus();
-      setOpen(true);
+      openDropdown();
     }
   };
 
@@ -228,17 +238,17 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
             title={!open && selectedSummary ? selectedSummary : undefined}
             onFocus={() => {
               setFocused(true);
-              setOpen(true);
+              openDropdown();
             }}
             onClick={() => {
-              setOpen(true);
+              openDropdown();
             }}
             onBlur={() => {
               setFocused(false);
             }}
             onChange={(e) => {
               setQuery(e.target.value);
-              setOpen(true);
+              openDropdown();
             }}
             placeholder={inputPlaceholder}
             className={`w-full truncate rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 ${

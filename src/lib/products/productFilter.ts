@@ -33,6 +33,80 @@ export const DEFAULT_PRODUCT_FILTERS: ProductFilters = {
   sort: 'doctors_desc',
 };
 
+const VALID_SORT_OPTIONS = new Set<ProductSortOption>([
+  'name_asc',
+  'name_desc',
+  'mrp_asc',
+  'mrp_desc',
+  'doctors_desc',
+  'scheme_first',
+]);
+const VALID_SCHEME_FILTERS = new Set<ProductFilters['schemeFilter']>(['all', 'with_scheme', 'no_scheme']);
+const VALID_DOCTOR_FILTERS = new Set<ProductFilters['doctorFilter']>(['all', 'linked', 'unlinked']);
+const VALID_STATUS_FILTERS = new Set<ProductFilters['status']>(['all', 'active', 'inactive']);
+
+export function productFiltersStorageKey(orgId: string): string {
+  return `cf-product-filters:${orgId}`;
+}
+
+export function sanitizeProductFilters(raw: unknown): ProductFilters {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_PRODUCT_FILTERS };
+  const obj = raw as Record<string, unknown>;
+  const asStringArray = (val: unknown): string[] =>
+    Array.isArray(val) ? val.filter((v): v is string => typeof v === 'string') : [];
+
+  const sort =
+    typeof obj.sort === 'string' && VALID_SORT_OPTIONS.has(obj.sort as ProductSortOption)
+      ? (obj.sort as ProductSortOption)
+      : DEFAULT_PRODUCT_FILTERS.sort;
+  const schemeFilter =
+    typeof obj.schemeFilter === 'string' &&
+    VALID_SCHEME_FILTERS.has(obj.schemeFilter as ProductFilters['schemeFilter'])
+      ? (obj.schemeFilter as ProductFilters['schemeFilter'])
+      : DEFAULT_PRODUCT_FILTERS.schemeFilter;
+  const doctorFilter =
+    typeof obj.doctorFilter === 'string' &&
+    VALID_DOCTOR_FILTERS.has(obj.doctorFilter as ProductFilters['doctorFilter'])
+      ? (obj.doctorFilter as ProductFilters['doctorFilter'])
+      : DEFAULT_PRODUCT_FILTERS.doctorFilter;
+  const status =
+    typeof obj.status === 'string' && VALID_STATUS_FILTERS.has(obj.status as ProductFilters['status'])
+      ? (obj.status as ProductFilters['status'])
+      : DEFAULT_PRODUCT_FILTERS.status;
+
+  return {
+    search: typeof obj.search === 'string' ? obj.search : '',
+    specialties: asStringArray(obj.specialties),
+    categories: asStringArray(obj.categories),
+    dosageForms: asStringArray(obj.dosageForms),
+    gstRates: asStringArray(obj.gstRates),
+    schemeFilter,
+    doctorFilter,
+    status,
+    sort,
+  };
+}
+
+export function loadProductFilters(orgId: string): ProductFilters {
+  if (!orgId || typeof window === 'undefined') return { ...DEFAULT_PRODUCT_FILTERS };
+  try {
+    const raw = window.localStorage.getItem(productFiltersStorageKey(orgId));
+    if (!raw) return { ...DEFAULT_PRODUCT_FILTERS };
+    return sanitizeProductFilters(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_PRODUCT_FILTERS };
+  }
+}
+
+export function saveProductFilters(orgId: string, filters: ProductFilters): void {
+  if (!orgId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(productFiltersStorageKey(orgId), JSON.stringify(filters));
+  } catch {
+    // Storage quota or privacy mode may disallow persistence
+  }
+}
+
 export interface ProductFacetOption {
   id: string;
   label: string;

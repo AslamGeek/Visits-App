@@ -5,6 +5,7 @@ import {
   DEFAULT_PRODUCT_FILTERS,
   computeProductFilterOptions,
   filterAndSortProducts,
+  sanitizeProductFilters,
 } from './productFilter';
 
 const SAMPLE: Product[] = [
@@ -113,4 +114,37 @@ test('computeProductFilterOptions aggregates counts and defaults GST to 5%', () 
     { id: 'Cardiology', label: 'Cardiology', count: 1 },
     { id: 'Diabetology', label: 'Diabetology', count: 1 },
   ]);
+});
+
+test('sanitizeProductFilters restores valid saved state and falls back safely', () => {
+  assert.deepEqual(
+    sanitizeProductFilters({
+      search: 'telma',
+      specialties: ['Cardiology', 42],
+      categories: ['Cardiology'],
+      dosageForms: ['Tablet'],
+      gstRates: ['5%'],
+      schemeFilter: 'with_scheme',
+      doctorFilter: 'linked',
+      status: 'active',
+      sort: 'mrp_desc',
+    }),
+    {
+      search: 'telma',
+      specialties: ['Cardiology'],
+      categories: ['Cardiology'],
+      dosageForms: ['Tablet'],
+      gstRates: ['5%'],
+      schemeFilter: 'with_scheme',
+      doctorFilter: 'linked',
+      status: 'active',
+      sort: 'mrp_desc',
+    }
+  );
+
+  assert.deepEqual(
+    sanitizeProductFilters({ sort: 'bogus', schemeFilter: 'invalid', status: 'nope' }),
+    DEFAULT_PRODUCT_FILTERS
+  );
+  assert.deepEqual(sanitizeProductFilters(null), DEFAULT_PRODUCT_FILTERS);
 });

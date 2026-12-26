@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -32,6 +32,8 @@ import {
   DEFAULT_PRODUCT_FILTERS,
   countActiveProductFilters,
   filterAndSortProducts,
+  loadProductFilters,
+  saveProductFilters,
   type ProductFilters,
   type ProductSortOption,
 } from '../../lib/products/productFilter';
@@ -65,7 +67,18 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
   const orgId = activeOrg?.id ?? '';
 
-  const [filters, setFilters] = useState<ProductFilters>(DEFAULT_PRODUCT_FILTERS);
+  const [filters, setFilters] = useState<ProductFilters>(() => loadProductFilters(orgId));
+  const hydratedOrgRef = useRef(orgId);
+
+  useEffect(() => {
+    if (!orgId) return;
+    if (hydratedOrgRef.current !== orgId) {
+      hydratedOrgRef.current = orgId;
+      setFilters(loadProductFilters(orgId));
+      return;
+    }
+    saveProductFilters(orgId, filters);
+  }, [orgId, filters]);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
