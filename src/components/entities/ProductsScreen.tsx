@@ -14,6 +14,7 @@ import {
 import type { Product } from '../../types/crm';
 import {
   computeEffectivePriceExGst,
+  computeLandingRateInclGst,
   formatInr,
   parseProductMeta,
 } from '../../lib/products/productMeta';
@@ -492,9 +493,12 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             const mrpFmt = formatInr(meta.mrp);
             const ptrFmt = formatInr(meta.ptr);
             const effectiveInfo = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
-            const effectiveFmt = effectiveInfo ? formatInr(effectiveInfo.effectivePtr) : null;
+            const landingInfo = effectiveInfo
+              ? computeLandingRateInclGst(effectiveInfo.effectivePtr, meta.gst)
+              : null;
+            const landingFmt = landingInfo ? formatInr(landingInfo.landingRate) : null;
             const hasScheme = Boolean(meta.scheme && meta.scheme.toLowerCase() !== 'none');
-            const hasPrices = Boolean(mrpFmt || ptrFmt || effectiveFmt);
+            const hasPrices = Boolean(mrpFmt || ptrFmt || landingFmt);
             return (
               <li
                 key={p.id}
@@ -535,7 +539,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                     ) : null}
                   </div>
 
-                  {/* Core Pricing Strip: MRP | PTR | Effective (ex-GST) */}
+                  {/* Core Pricing Strip: MRP | PTR | Landing Rate */}
                   {hasPrices && (
                     <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-2.5 py-2 tabular-nums sm:mt-3 sm:px-3">
                       <div className="min-w-0">
@@ -552,14 +556,14 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                       </div>
                       <div className="min-w-0 border-l border-slate-200 pl-2">
                         <p className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                          Eff. <span className="normal-case tracking-normal text-slate-500">ex-GST</span>
+                          Landing Rate
                         </p>
                         <p
                           className={`mt-0.5 truncate text-xs font-bold sm:text-[13px] ${
-                            effectiveInfo?.hasSchemeDiscount ? 'text-emerald-700' : 'text-slate-800'
+                            landingFmt ? 'text-blue-700' : 'text-slate-800'
                           }`}
                         >
-                          {effectiveFmt ?? '—'}
+                          {landingFmt ?? '—'}
                         </p>
                       </div>
                     </div>

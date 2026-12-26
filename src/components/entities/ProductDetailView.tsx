@@ -8,7 +8,6 @@ import type { Doctor, Product } from '../../types/crm';
 import {
   computeEffectivePriceExGst,
   computeLandingRateInclGst,
-  computeProductMargins,
   formatInr,
   getEffectiveGst,
   parseProductMeta,
@@ -32,7 +31,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onOpenDoctor,
 }) => {
   const meta = parseProductMeta(product.description);
-  const margins = computeProductMargins(meta.mrp, meta.ptr, meta.pts);
   const effectivePrice = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
   const landingRate = effectivePrice
     ? computeLandingRateInclGst(effectivePrice.effectivePtr, meta.gst)
@@ -81,52 +79,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       accentClass: meta.scheme ? 'text-emerald-700' : undefined,
       mono: true,
     },
-    ...(effectivePrice !== null
+    ...(landingRate !== null
       ? [
           {
-            label: 'Effective Price (ex-GST)',
-            value: effectivePrice.hasSchemeDiscount && effectivePrice.discountPct !== null
-              ? `${formatInr(effectivePrice.effectivePtr)} (${effectivePrice.discountPct.toFixed(1)}% off PTR)`
-              : formatInr(effectivePrice.effectivePtr),
+            label: `Landing Rate (incl. ${landingRate.gstLabel} GST)`,
+            value: formatInr(landingRate.landingRate),
             emptyText: 'Not set',
-            accentClass: effectivePrice.hasSchemeDiscount ? 'text-emerald-700' : undefined,
-            mono: true,
-          },
-          ...(landingRate !== null
-            ? [
-                {
-                  label: `Landing Rate (incl. ${landingRate.gstLabel} GST)`,
-                  value: formatInr(landingRate.landingRate),
-                  emptyText: 'Not set',
-                  accentClass: 'text-blue-700',
-                  mono: true,
-                },
-              ]
-            : []),
-        ]
-      : []),
-    ...(margins.retailerMarginPct !== null
-      ? [
-          {
-            label: 'Retailer Margin',
-            value: `${margins.retailerMarginPct.toFixed(1)}%${
-              margins.retailerMarginAmt !== null ? ` (${formatInr(margins.retailerMarginAmt)})` : ''
-            }`,
-            emptyText: '—',
             accentClass: 'text-blue-700',
-            mono: true,
-          },
-        ]
-      : []),
-    ...(margins.stockistMarginPct !== null
-      ? [
-          {
-            label: 'Stockist Margin',
-            value: `${margins.stockistMarginPct.toFixed(1)}%${
-              margins.stockistMarginAmt !== null ? ` (${formatInr(margins.stockistMarginAmt)})` : ''
-            }`,
-            emptyText: '—',
-            accentClass: 'text-emerald-700',
             mono: true,
           },
         ]
