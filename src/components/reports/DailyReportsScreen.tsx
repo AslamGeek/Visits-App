@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarDot,
   CalendarX,
   CaretLeft,
   CaretRight,
@@ -528,7 +529,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     [eveningScript]
   );
 
-  const displayDate = useMemo(() => formatReportDisplayDate(selectedDate), [selectedDate]);
+  const isToday = selectedDate === todayKey;
   const weekdayLabel = useMemo(() => {
     const [y, m, d] = selectedDate.split('-').map(Number);
     if (!y || !m || !d) return '';
@@ -643,22 +644,9 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       {/* Header */}
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Daily Reports</h1>
-        {selectedDate !== todayKey ? (
-          <button
-            type="button"
-            onClick={() => setSelectedDate(todayKey)}
-            aria-label={`Viewing ${displayDate}${weekdayLabel ? `, ${weekdayLabel}` : ''}. Tap to jump to today.`}
-            className="cf-press-sm mt-0.5 inline-flex items-center gap-1 rounded-md text-xs font-medium text-blue-700 tabular-nums transition-colors hover:text-blue-800"
-          >
-            <span>
-              {displayDate}{weekdayLabel ? ` · ${weekdayLabel}` : ''}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="underline decoration-blue-300 underline-offset-2">Today</span>
-          </button>
-        ) : (
-          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-            {displayDate}{weekdayLabel ? ` · ${weekdayLabel}` : ''}
+        {weekdayLabel && (
+          <p className="mt-0.5 text-xs font-medium text-slate-500">
+            {weekdayLabel}
           </p>
         )}
       </div>
@@ -694,6 +682,21 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
           >
             <CaretRight weight="bold" className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDate(todayKey)}
+            disabled={isToday}
+            aria-label="Jump to today"
+            title={isToday ? 'Already viewing today' : 'Jump to today'}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+              isToday
+                ? 'cursor-not-allowed border-slate-200 bg-white text-slate-400 opacity-45'
+                : 'border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100'
+            }`}
+          >
+            <CalendarDot weight={isToday ? 'regular' : 'duotone'} className="h-[18px] w-[18px]" />
           </button>
         </div>
 

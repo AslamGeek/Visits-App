@@ -52,6 +52,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const { repository, activeOrg } = useAuth();
   const queryClient = useQueryClient();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const savedListScrollYRef = useRef<number | null>(null);
   const shouldRestoreScrollRef = useRef(false);
   const lastScrolledProductIdRef = useRef<string | null>(null);
@@ -202,18 +203,21 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
     };
   }, [selectedProductId, scrollStorageKey]);
 
-  // Restore saved scroll position after returning from another tab once catalog data is ready
+  // Open the Products tab scrolled directly to the search bar row once catalog data is ready
   useLayoutEffect(() => {
     if (selectedProductId || restoredOnMountRef.current || listQuery.isLoading) return;
     restoredOnMountRef.current = true;
-    const saved = loadScrollSnapshot();
-    if (!saved || saved.y <= 0) return;
-    window.scrollTo({ top: saved.y, behavior: 'auto' });
-    const raf = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: saved.y, behavior: 'auto' });
-    });
+    const scrollToSearchBar = () => {
+      const header = headerRef.current;
+      if (!header) return;
+      const gap = window.innerWidth >= 768 ? 20 : 16;
+      const top = Math.max(0, header.offsetHeight + gap);
+      window.scrollTo({ top, behavior: 'auto' });
+    };
+    scrollToSearchBar();
+    const raf = window.requestAnimationFrame(scrollToSearchBar);
     return () => window.cancelAnimationFrame(raf);
-  }, [selectedProductId, listQuery.isLoading, scrollStorageKey]);
+  }, [selectedProductId, listQuery.isLoading]);
 
   // Auto-scroll past the mobile header when opening a profile; restore exact list position & highlight card on return
   useLayoutEffect(() => {
@@ -343,7 +347,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <div>
+      <div ref={headerRef}>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Products</h1>
         <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Brand catalog with MRP, PTR, PTS, scheme, and pack size.</p>
       </div>
