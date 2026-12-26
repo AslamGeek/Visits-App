@@ -15,31 +15,85 @@ import { ArrowLeft, IconContext } from '@phosphor-icons/react';
 import { useBackButtonHandler, useExitGuard } from './lib/utils/backStack';
 import { SwipeBackIndicator } from './components/ui/SwipeBackIndicator';
 
+import { DoctorsScreen } from './components/doctors/DoctorsScreen';
+
 const AuthScreen = lazy(() =>
   import('./components/auth/AuthScreen').then((m) => ({ default: m.AuthScreen }))
 );
 
-const DoctorsScreen = lazy(() =>
-  import('./components/doctors/DoctorsScreen').then((m) => ({ default: m.DoctorsScreen }))
+function createPreloadableScreen<P extends object>(
+  loader: () => Promise<React.ComponentType<P>>
+) {
+  let Loaded: React.ComponentType<P> | null = null;
+  let pending: Promise<{ default: React.ComponentType<P> }> | null = null;
+
+  const preload = () => {
+    if (!pending) {
+      pending = loader()
+        .then((component) => {
+          Loaded = component;
+          return { default: component };
+        })
+        .catch((err) => {
+          pending = null;
+          throw err;
+        });
+    }
+    return pending;
+  };
+
+  const Lazy = lazy(preload);
+
+  const Component: React.FC<P> = (props) => {
+    if (Loaded) {
+      return <Loaded {...props} />;
+    }
+    return <Lazy {...props} />;
+  };
+
+  return { Component, preload };
+}
+
+const pharmaciesScreen = createPreloadableScreen(() =>
+  import('./components/entities/PharmaciesScreen').then((m) => m.PharmaciesScreen)
 );
-const PharmaciesScreen = lazy(() =>
-  import('./components/entities/PharmaciesScreen').then((m) => ({ default: m.PharmaciesScreen }))
+const hospitalsScreen = createPreloadableScreen(() =>
+  import('./components/entities/HospitalsScreen').then((m) => m.HospitalsScreen)
 );
-const HospitalsScreen = lazy(() =>
-  import('./components/entities/HospitalsScreen').then((m) => ({ default: m.HospitalsScreen }))
+const productsScreen = createPreloadableScreen(() =>
+  import('./components/entities/ProductsScreen').then((m) => m.ProductsScreen)
 );
-const ProductsScreen = lazy(() =>
-  import('./components/entities/ProductsScreen').then((m) => ({ default: m.ProductsScreen }))
+const campsScreen = createPreloadableScreen(() =>
+  import('./components/entities/CampsScreen').then((m) => m.CampsScreen)
 );
-const CampsScreen = lazy(() =>
-  import('./components/entities/CampsScreen').then((m) => ({ default: m.CampsScreen }))
+const visitsScreen = createPreloadableScreen(() =>
+  import('./components/visits/VisitsScreen').then((m) => m.VisitsScreen)
 );
-const VisitsScreen = lazy(() =>
-  import('./components/visits/VisitsScreen').then((m) => ({ default: m.VisitsScreen }))
+const dailyReportsScreen = createPreloadableScreen(() =>
+  import('./components/reports/DailyReportsScreen').then((m) => m.DailyReportsScreen)
 );
-const DailyReportsScreen = lazy(() =>
-  import('./components/reports/DailyReportsScreen').then((m) => ({ default: m.DailyReportsScreen }))
-);
+
+const PharmaciesScreen = pharmaciesScreen.Component;
+const HospitalsScreen = hospitalsScreen.Component;
+const ProductsScreen = productsScreen.Component;
+const CampsScreen = campsScreen.Component;
+const VisitsScreen = visitsScreen.Component;
+const DailyReportsScreen = dailyReportsScreen.Component;
+
+const SCREEN_PRELOADERS: Partial<Record<AppSection, () => Promise<unknown>>> = {
+  reports: dailyReportsScreen.preload,
+  visits: visitsScreen.preload,
+  products: productsScreen.preload,
+  hospitals: hospitalsScreen.preload,
+  pharmacies: pharmaciesScreen.preload,
+  camps: campsScreen.preload,
+};
+
+function preloadSection(target: AppSection): void {
+  const loader = SCREEN_PRELOADERS[target];
+  if (!loader) return;
+  void loader().catch(() => {});
+}
 
 const ScreenFallback: React.FC = () => (
   <div role="status" aria-live="polite" className="space-y-3 py-1">
@@ -100,6 +154,46 @@ const WorkspaceApp: React.FC = () => {
     },
     1
   );
+
+  // Warm the remaining tab chunks during idle time right after the signed-in workspace mounts
+  // so first-time tab switches after a refresh feel instant without slowing initial paint.
+  useEffect(() => {
+    if (!user || needsWorkspaceSetup || typeof window === 'undefined') return;
+    let cancelled = false;
+    const warm = () => {
+      if (cancelled) return;
+      (['reports', 'visits', 'products'] as AppSection[]).forEach(preloadSection);
+      const secondaryTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        (['hospitals', 'pharmacies', 'camps'] as AppSection[]).forEach(preloadSection);
+      }, 400);
+      return () => window.clearTimeout(secondaryTimer);
+    };
+
+    let cleanupSecondary: (() => void) | undefined;
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(
+        () => {
+          cleanupSecondary = warm();
+        },
+        { timeout: 1200 }
+      );
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(idleId);
+        cleanupSecondary?.();
+      };
+    }
+
+    const timer = globalThis.setTimeout(() => {
+      cleanupSecondary = warm();
+    }, 150);
+    return () => {
+      cancelled = true;
+      globalThis.clearTimeout(timer);
+      cleanupSecondary?.();
+    };
+  }, [user, needsWorkspaceSetup]);
 
   if (isLoading) {
     return null;
@@ -175,6 +269,7 @@ const WorkspaceApp: React.FC = () => {
     <AppShell
       activeSection={section}
       onNavigate={handleNavigate}
+      onPreloadSection={preloadSection}
       hideMobileBottomNav={hideMobileBottomNav}
     >
       <div key={section} className="cf-page-in">

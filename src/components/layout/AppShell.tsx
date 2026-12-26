@@ -17,6 +17,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 interface AppShellProps {
   activeSection: AppSection;
   onNavigate: (section: AppSection) => void;
+  onPreloadSection?: (section: AppSection) => void;
   hideMobileBottomNav?: boolean;
   children: React.ReactNode;
 }
@@ -40,6 +41,7 @@ const DOCTOR_SUBSECTIONS: AppSection[] = ['doctors', 'pharmacies', 'hospitals', 
 export const AppShell: React.FC<AppShellProps> = ({
   activeSection,
   onNavigate,
+  onPreloadSection,
   hideMobileBottomNav = false,
   children,
 }) => {
@@ -186,6 +188,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
+                  onPointerEnter={() => onPreloadSection?.(item.id)}
+                  onFocus={() => onPreloadSection?.(item.id)}
+                  onTouchStart={() => onPreloadSection?.(item.id)}
                   aria-current={active ? 'page' : undefined}
                   className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] whitespace-nowrap ${
                     active
@@ -328,6 +333,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
+                  onPointerEnter={() => onPreloadSection?.(item.id)}
+                  onFocus={() => onPreloadSection?.(item.id)}
+                  onTouchStart={() => onPreloadSection?.(item.id)}
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,transform] duration-150 active:scale-92 ${
                     active ? 'text-blue-700' : 'text-slate-600 hover:text-slate-900'
