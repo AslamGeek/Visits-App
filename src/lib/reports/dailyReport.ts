@@ -336,14 +336,14 @@ export function sumPobOrders(orders?: readonly PobOrderItem[]): number {
       total += amount;
     }
   }
-  return roundPobAmount(total);
+  return Math.round(total);
 }
 
 export function resolveEntryTodayPob(entry?: Partial<DailyScriptEntry>): number {
   const orders = normalizePobOrders(entry?.pobOrders);
   if (orders.length > 0) return sumPobOrders(orders);
   const raw = Number(entry?.todayPob);
-  return Number.isFinite(raw) && raw >= 0 ? roundPobAmount(raw) : 0;
+  return Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : 0;
 }
 
 export interface MonthlyBaseline {
@@ -444,7 +444,7 @@ export function computeDailyScriptTotals(
     cumDoctors += docs;
     cumChemists += chs;
     totalNewConversions += conv;
-    cumPob = roundPobAmount(cumPob + pob);
+    cumPob = Math.round(cumPob + pob);
     if (getMonthWeekNumber(key) === weekNumber) {
       weekCumNewConversions += conv;
     }
@@ -460,7 +460,7 @@ export function computeDailyScriptTotals(
     cumDoctors += docs;
     cumChemists += chs;
     totalNewConversions += conv;
-    cumPob = roundPobAmount(cumPob + currentPob);
+    cumPob = Math.round(cumPob + currentPob);
     weekCumNewConversions += conv;
   }
 
@@ -514,8 +514,8 @@ export function formatEveningScript(
     `${totals.weekLabel} Week New Conversions : ${totals.weekNewConversions}`,
     `${totals.weekLabel} Week Cum New Conversions : ${totals.weekCumNewConversions}`,
     `Total New Conversions : ${totals.totalNewConversions}`,
-    `Today's POB : ₹ ${totals.todayPob}`,
-    `Cum POB : ₹ ${totals.cumPob}`,
+    `Today's POB : ₹ ${Math.round(totals.todayPob)}`,
+    `Cum POB : ₹ ${Math.round(totals.cumPob)}`,
     '',
     'THANK YOU',
     'GOOD NIGHT SIR',

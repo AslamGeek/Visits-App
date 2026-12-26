@@ -346,12 +346,16 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                   value={productQuery}
                   onFocus={() => {
                     if (!selectedProductId) setBrowseOpen(true);
+                    window.setTimeout(() => {
+                      productInputRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                    }, 180);
                   }}
                   onChange={(e) => {
                     setProductQuery(e.target.value);
                     setSelectedProductId('');
                     setActiveScheme(null);
                     setBrowseOpen(true);
+                    productInputRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape' && browseOpen && !productQuery.trim()) {
@@ -360,7 +364,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                     }
                   }}
                   placeholder="Search product or type name..."
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                  className="h-11 w-full scroll-mt-3 rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
                 />
                 {productQuery && (
                   <button

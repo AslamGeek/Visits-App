@@ -478,7 +478,7 @@ test('itemized product POB orders calculate qty x rate, normalize safely, and dr
   assert.equal(normalized[0].amount, 1205);
   assert.equal(normalized[1].qty, 1);
   assert.equal(normalized[1].rate, 200.2);
-  assert.equal(sumPobOrders(normalized), 1405.2);
+  assert.equal(sumPobOrders(normalized), 1405);
 
   const entries = {
     '2026-12-25': {
@@ -499,14 +499,14 @@ test('itemized product POB orders calculate qty x rate, normalize safely, and dr
   };
 
   assert.equal(resolveEntryTodayPob(entries['2026-12-25']), 1000);
-  assert.equal(resolveEntryTodayPob(entries['2026-12-26']), 1405.2);
+  assert.equal(resolveEntryTodayPob(entries['2026-12-26']), 1405);
 
   const totals = computeDailyScriptTotals('2026-12-26', entries);
-  assert.equal(totals.todayPob, 1405.2);
-  assert.equal(totals.cumPob, 2405.2);
+  assert.equal(totals.todayPob, 1405);
+  assert.equal(totals.cumPob, 2405);
 
   const records = listMonthRecords('2026-12', entries);
-  assert.equal(records[0].todayPob, 1405.2);
+  assert.equal(records[0].todayPob, 1405);
 });
 
 test('scheme-based PTR orders multiply box quantity by paid scheme units and preserve metadata', () => {
@@ -565,5 +565,5 @@ test('scheme-based PTR orders multiply box quantity by paid scheme units and pre
   assert.equal(normalized[2].scheme, undefined);
   assert.equal(normalized[2].amount, 200);
 
-  assert.equal(sumPobOrders(normalized), 2178.55);
+  assert.equal(sumPobOrders(normalized), 2179);
 });

@@ -68,6 +68,7 @@ export const Modal: React.FC<ModalProps> = ({
   const [rendered, setRendered] = useState(open);
   const [closing, setClosing] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [viewportBox, setViewportBox] = useState<{ top: number; height: number } | null>(null);
 
   useBackButtonHandler(open, () => onCloseRef.current(), 3);
 
@@ -123,12 +124,19 @@ export const Modal: React.FC<ModalProps> = ({
     let baselineHeight = getViewportHeight();
 
     const updateKeyboardState = () => {
-      const current = getViewportHeight();
+      const vv = window.visualViewport;
+      const current = vv?.height ?? window.innerHeight;
       if (current > baselineHeight) {
         baselineHeight = current;
       }
       const isMobile = window.innerWidth < 768;
-      setKeyboardOpen(isMobile && baselineHeight - current > 120);
+      const isOpen = isMobile && baselineHeight - current > 120;
+      setKeyboardOpen(isOpen);
+      if (isOpen && vv) {
+        setViewportBox({ top: Math.max(0, vv.offsetTop), height: Math.max(200, vv.height) });
+      } else {
+        setViewportBox(null);
+      }
     };
 
     const handleOrientationChange = () => {
@@ -150,9 +158,18 @@ export const Modal: React.FC<ModalProps> = ({
       const vv = window.visualViewport;
       const visibleBottom = Math.min(bodyRect.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
       const isMultiSelect = active.dataset.multiselectInput === 'true';
-      const bottomClearance = isMultiSelect ? 116 : 28;
-      const topClearance = 16;
+      const topClearance = isMultiSelect ? 12 : 16;
 
+      // For search pickers with inline results below, align the input near the top so results stay above the keyboard
+      if (isMultiSelect && window.innerWidth < 768) {
+        const deltaTop = elRect.top - (bodyRect.top + topClearance);
+        if (Math.abs(deltaTop) > 6) {
+          body.scrollBy({ top: deltaTop, behavior: 'smooth' });
+        }
+        return;
+      }
+
+      const bottomClearance = isMultiSelect ? 140 : 28;
       if (elRect.bottom + bottomClearance > visibleBottom) {
         const needed = elRect.bottom + bottomClearance - visibleBottom;
         const maxSafeScroll = Math.max(0, elRect.top - bodyRect.top - topClearance);
@@ -179,6 +196,7 @@ export const Modal: React.FC<ModalProps> = ({
     updateKeyboardState();
     body.addEventListener('focusin', handleFocusIn);
     window.visualViewport?.addEventListener('resize', handleViewportResize);
+    window.visualViewport?.addEventListener('scroll', handleViewportResize);
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', handleOrientationChange);
 
@@ -186,8 +204,10 @@ export const Modal: React.FC<ModalProps> = ({
       if (timer !== null) window.clearTimeout(timer);
       if (orientTimer !== null) window.clearTimeout(orientTimer);
       setKeyboardOpen(false);
+      setViewportBox(null);
       body.removeEventListener('focusin', handleFocusIn);
       window.visualViewport?.removeEventListener('resize', handleViewportResize);
+      window.visualViewport?.removeEventListener('scroll', handleViewportResize);
       window.removeEventListener('resize', handleViewportResize);
       window.removeEventListener('orientationchange', handleOrientationChange);
     };
@@ -197,6 +217,11 @@ export const Modal: React.FC<ModalProps> = ({
 
   return createPortal(
     <div
+      style={
+        viewportBox
+          ? { top: `${viewportBox.top}px`, height: `${viewportBox.height}px`, bottom: 'auto' }
+          : undefined
+      }
       className={`fixed inset-0 z-[60] flex items-end justify-center overflow-hidden overscroll-contain bg-slate-900/40 backdrop-blur-[2px] md:items-center md:p-6 ${
         closing ? 'pointer-events-none cf-backdrop-out' : 'cf-backdrop-in'
       }`}
@@ -208,6 +233,11 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        style={
+          viewportBox
+            ? { maxHeight: `${Math.max(200, viewportBox.height - 8)}px` }
+            : undefined
+        }
         className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl md:max-h-[88dvh] md:rounded-2xl ${
           SIZE_CLASSES[size]
         } ${closing ? 'cf-sheet-out' : 'cf-sheet-in'}`}
