@@ -624,3 +624,51 @@ export function saveOffDaysMap(orgId: string, data: Record<string, OffDayKind>):
     // Ignore storage quota or privacy-mode errors
   }
 }
+
+export function reportEntriesStorageKey(orgId: string): string {
+  return `curafield_report_entries_${orgId || 'default'}`;
+}
+
+export function reportDraftWorkPlaceStorageKey(orgId: string): string {
+  return `curafield_report_workplace_drafts_${orgId || 'default'}`;
+}
+
+export function loadReportWorkPlaceForDate(orgId: string, dateKey: string): string | null {
+  if (typeof window === 'undefined' || !dateKey) return null;
+  try {
+    const rawEntries = window.localStorage.getItem(reportEntriesStorageKey(orgId));
+    if (rawEntries) {
+      const parsed = JSON.parse(rawEntries) as Record<string, { workPlace?: unknown }>;
+      const entryWorkPlace = parsed?.[dateKey]?.workPlace;
+      if (typeof entryWorkPlace === 'string' && entryWorkPlace.trim()) {
+        return entryWorkPlace.trim();
+      }
+    }
+    const rawDrafts = window.localStorage.getItem(reportDraftWorkPlaceStorageKey(orgId));
+    if (rawDrafts) {
+      const drafts = JSON.parse(rawDrafts) as Record<string, unknown>;
+      const draftWorkPlace = drafts?.[dateKey];
+      if (typeof draftWorkPlace === 'string' && draftWorkPlace.trim()) {
+        return draftWorkPlace.trim();
+      }
+    }
+  } catch {
+    // Ignore malformed storage or privacy-mode errors
+  }
+  return null;
+}
+
+export function saveReportDraftWorkPlace(orgId: string, dateKey: string, workPlace: string): void {
+  if (typeof window === 'undefined' || !dateKey) return;
+  const trimmed = workPlace.trim();
+  if (!trimmed) return;
+  try {
+    const key = reportDraftWorkPlaceStorageKey(orgId);
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    const next = parsed && typeof parsed === 'object' ? { ...parsed, [dateKey]: trimmed } : { [dateKey]: trimmed };
+    window.localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}

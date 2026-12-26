@@ -6,10 +6,10 @@ import {
   ChevronRight,
   Copy,
   History,
+  MessageCircle,
   Minus,
   Moon,
   Plus,
-  Share2,
   Sun,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -29,7 +29,10 @@ import {
   isSundayDateKey,
   listMonthRecords,
   loadOffDaysMap,
+  loadReportWorkPlaceForDate,
   offDaysStorageKey,
+  reportEntriesStorageKey,
+  saveReportDraftWorkPlace,
   shiftDateKey,
   shiftMonthKey,
   toLocalDateKey,
@@ -45,7 +48,7 @@ interface DailyReportsScreenProps {
 type ReportTab = 'morning' | 'evening' | 'history';
 
 function entriesStorageKey(orgId: string): string {
-  return `curafield_report_entries_${orgId || 'default'}`;
+  return reportEntriesStorageKey(orgId);
 }
 
 function loadJsonMap<T>(key: string): Record<string, T> {
@@ -293,11 +296,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const loadedOrgIdRef = useRef(orgId);
 
   const currentEntry: DailyScriptEntry = normalizeEntry(entriesByDate[selectedDate]);
-  const hasSavedCurrentEntry = Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate);
 
   const [drafts, setDrafts] = useState<NumberDrafts>(() => draftsFromEntry(currentEntry));
   const [draftWorkPlace, setDraftWorkPlace] = useState<string>(
-    () => currentEntry.workPlace || DEFAULT_WORK_PLACE
+    () =>
+      (Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate)
+        ? currentEntry.workPlace
+        : loadReportWorkPlaceForDate(orgId, selectedDate)) || DEFAULT_WORK_PLACE
   );
 
   // Sync workspace reload and selected-date drafts atomically to avoid stale reads
@@ -309,9 +314,13 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
       setEntriesByDate(sourceEntries);
       setSavedOffDays(loadOffDaysMap(orgId));
     }
+    const hasSaved = Object.prototype.hasOwnProperty.call(sourceEntries, selectedDate);
     const entry = normalizeEntry(sourceEntries[selectedDate]);
     setDrafts(draftsFromEntry(entry));
-    setDraftWorkPlace(entry.workPlace || DEFAULT_WORK_PLACE);
+    setDraftWorkPlace(
+      (hasSaved ? entry.workPlace : loadReportWorkPlaceForDate(orgId, selectedDate)) ||
+        DEFAULT_WORK_PLACE
+    );
     setHistoryMonth(getMonthKey(selectedDate));
     // Intentionally sync drafts only when switching date or workspace
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -348,16 +357,9 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     });
   };
 
-  const handleResetDay = () => {
-    setEntriesByDate((prev) => {
-      if (!Object.prototype.hasOwnProperty.call(prev, selectedDate)) return prev;
-      const next = { ...prev };
-      delete next[selectedDate];
-      saveJsonMap(entriesStorageKey(orgId), next);
-      return next;
-    });
-    setDrafts(draftsFromEntry(EMPTY_SCRIPT_ENTRY));
-    setDraftWorkPlace(DEFAULT_WORK_PLACE);
+  const handleSelectWorkPlace = (camp: string) => {
+    setDraftWorkPlace(camp);
+    saveReportDraftWorkPlace(orgId, selectedDate, camp);
   };
 
   const handleNumberChange = (field: keyof NumberDrafts, raw: string) => {
@@ -498,37 +500,15 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     }
   };
 
-  const handleShare = async (tab: 'morning' | 'evening') => {
-    if (isOffDay) return;
-    const text = tab === 'morning' ? morningScript : eveningScript;
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ text });
-        if (tab === 'morning') {
-          updateEntry({ workPlace: draftWorkPlace });
-        }
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        // Fall back to clipboard if share sheet is blocked (e.g. iframe permissions)
-      }
-    }
-    const ok = await copyTextToClipboard(text);
-    if (ok) {
-      if (tab === 'morning') {
-        updateEntry({ workPlace: draftWorkPlace });
-      }
-      triggerCopiedFeedback(tab);
-      showToast(tab === 'morning' ? 'Morning report copied' : 'Evening report copied', {
-        description: 'Ready to paste into WhatsApp.',
-      });
-    } else {
-      showToast('Could not share report', {
-        description: 'Sharing and clipboard access were blocked by the browser.',
-        variant: 'error',
-      });
-    }
-  };
+  const morningWhatsAppUrl = useMemo(
+    () => `https://wa.me/?text=${encodeURIComponent(morningScript)}`,
+    [morningScript]
+  );
+
+  const eveningWhatsAppUrl = useMemo(
+    () => `https://wa.me/?text=${encodeURIComponent(eveningScript)}`,
+    [eveningScript]
+  );
 
   const todayDisplayDate = useMemo(() => formatReportDisplayDate(todayKey), [todayKey]);
   const displayDate = useMemo(() => formatReportDisplayDate(selectedDate), [selectedDate]);
@@ -622,7 +602,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
               type="button"
               role="radio"
               aria-checked={active}
-              onClick={() => setDraftWorkPlace(camp)}
+              onClick={() => handleSelectWorkPlace(camp)}
               className={`inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm font-medium transition-colors ${
                 active
                   ? 'border-blue-700 bg-blue-50 text-blue-800'
@@ -769,7 +749,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                       <button
                         key={item.camp}
                         type="button"
-                        onClick={() => setDraftWorkPlace(item.camp)}
+                        onClick={() => handleSelectWorkPlace(item.camp)}
                         className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
                           isOverdue
                             ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100/70'
@@ -793,16 +773,18 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
               <h2 className="text-sm font-semibold text-slate-900">Morning Message</h2>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleShare('morning')}
-                  aria-label="Share morning message"
-                  title="Share"
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                <a
+                  href={morningWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => updateEntry({ workPlace: draftWorkPlace })}
+                  aria-label="Send morning message on WhatsApp"
+                  title="Send on WhatsApp"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
                 >
-                  <Share2 className="h-3.5 w-3.5" />
-                  <span>Share</span>
-                </button>
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>WhatsApp</span>
+                </a>
                 <button
                   type="button"
                   onClick={() => void handleCopy('morning')}
@@ -888,26 +870,18 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:col-span-6">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 sm:px-5 sm:py-3">
               <h2 className="text-sm font-semibold text-slate-900">Evening Message</h2>
-              <div className="flex items-center gap-2.5">
-                {hasSavedCurrentEntry && (
-                  <button
-                    type="button"
-                    onClick={handleResetDay}
-                    className="text-xs font-medium text-slate-500 hover:text-rose-600 whitespace-nowrap"
-                  >
-                    Reset day
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void handleShare('evening')}
-                  aria-label="Share evening message"
-                  title="Share"
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              <div className="flex items-center gap-2">
+                <a
+                  href={eveningWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Send evening message on WhatsApp"
+                  title="Send on WhatsApp"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
                 >
-                  <Share2 className="h-3.5 w-3.5" />
-                  <span>Share</span>
-                </button>
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>WhatsApp</span>
+                </a>
                 <button
                   type="button"
                   onClick={() => void handleCopy('evening')}

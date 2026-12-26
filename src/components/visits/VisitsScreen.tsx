@@ -17,6 +17,9 @@ import {
   getMonthKey,
   isSundayDateKey,
   loadOffDaysMap,
+  loadReportWorkPlaceForDate,
+  reportDraftWorkPlaceStorageKey,
+  reportEntriesStorageKey,
   saveOffDaysMap,
   shiftDateKey,
   shiftMonthKey,
@@ -108,8 +111,14 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
 
+  const initialCamp = useMemo(
+    () => loadReportWorkPlaceForDate(orgId, todayKey) || DEFAULT_WORK_PLACE,
+    // Compute initial camp once on mount for the initial org & todayKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
   const [bundleDate, setBundleDate] = useState(todayKey);
-  const [bundleCamp, setBundleCamp] = useState<string>(DEFAULT_WORK_PLACE);
+  const [bundleCamp, setBundleCamp] = useState<string>(initialCamp);
   const [savedOffDays, setSavedOffDays] = useState<Record<string, OffDayKind>>(() =>
     loadOffDaysMap(orgId)
   );
@@ -120,7 +129,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   );
   const [doctorSearch, setDoctorSearch] = useState('');
   const [selectedSchedule, setSelectedSchedule] = useState<string>(() =>
-    getDefaultCallScheduleForCampDate(DEFAULT_WORK_PLACE, todayKey)
+    getDefaultCallScheduleForCampDate(initialCamp, todayKey)
   );
   const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
 
@@ -150,7 +159,11 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   const doctorPickerRef = useRef<HTMLDivElement>(null);
   const doctorSearchRef = useRef<HTMLInputElement>(null);
-  const pendingSelectAllRef = useRef(false);
+  const pendingSelectAllRef = useRef(
+    initialCamp.trim().toLowerCase() !== DEFAULT_WORK_PLACE.trim().toLowerCase()
+  );
+  const skipNextReportCampSyncRef = useRef(false);
+  const lastSyncedDateOrgRef = useRef(`${orgId}__${todayKey}`);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
   const currentMonthKey = useMemo(() => getMonthKey(todayKey), [todayKey]);
@@ -420,6 +433,37 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     }
   };
 
+  useEffect(() => {
+    const syncKey = `${orgId}__${bundleDate}`;
+    if (lastSyncedDateOrgRef.current === syncKey) return;
+    lastSyncedDateOrgRef.current = syncKey;
+    if (skipNextReportCampSyncRef.current) {
+      skipNextReportCampSyncRef.current = false;
+      return;
+    }
+    const reportCamp = loadReportWorkPlaceForDate(orgId, bundleDate);
+    const nextCamp = reportCamp || DEFAULT_WORK_PLACE;
+    handleCampChange(nextCamp);
+    // Intentionally sync camp from Reports when date or workspace changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bundleDate, orgId]);
+
+  useEffect(() => {
+    const entriesKey = reportEntriesStorageKey(orgId);
+    const draftsKey = reportDraftWorkPlaceStorageKey(orgId);
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== entriesKey && e.key !== draftsKey) return;
+      const reportCamp = loadReportWorkPlaceForDate(orgId, bundleDate);
+      if (!reportCamp) return;
+      if (reportCamp.trim().toLowerCase() !== bundleCamp.trim().toLowerCase()) {
+        handleCampChange(reportCamp);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, bundleDate, bundleCamp]);
+
   const toggleDoctor = (doctorId: string) => {
     setSelectedDoctorIds((prev) =>
       prev.includes(doctorId) ? prev.filter((id) => id !== doctorId) : [...prev, doctorId]
@@ -685,6 +729,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   const handleLoadSavedBundle = (entry: Extract<SavedEntry, { type: 'bundle' }>) => {
     pendingSelectAllRef.current = false;
+    skipNextReportCampSyncRef.current = true;
     setBundleDate(entry.dateKey);
     setBundleCamp(entry.camp);
     setIsOffDay(false);
