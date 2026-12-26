@@ -46,16 +46,55 @@ const PREVIEW_ORG: Organization = {
   created_at: new Date().toISOString(),
 };
 
+function hasPersistedSupabaseSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
+        const raw = window.localStorage.getItem(key);
+        if (raw && raw !== 'null' && raw !== 'undefined') return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function shouldStartPreviewImmediately(): boolean {
+  if (typeof window === 'undefined' || isSupabaseConfigured) return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return (
+      params.get('autostart') === '1' ||
+      window.sessionStorage.getItem('curafield_preview_session') === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
   const supabaseRepo = useMemo(() => new SupabaseRepository(), []);
   const previewRepo = useMemo(() => new PreviewIndexedDbRepository(), []);
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
-  const [previewActive, setPreviewActive] = useState(false);
+  const initialPreview = useMemo(() => shouldStartPreviewImmediately(), []);
+  const initialHasSession = useMemo(
+    () => isSupabaseConfigured && hasPersistedSupabaseSession(),
+    []
+  );
+
+  const [isLoading, setIsLoading] = useState(initialHasSession);
+  const [user, setUser] = useState<UserProfile | null>(initialPreview ? PREVIEW_USER : null);
+  const [organizations, setOrganizations] = useState<Organization[]>(
+    initialPreview ? [PREVIEW_ORG] : []
+  );
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(
+    initialPreview ? PREVIEW_ORG.id : null
+  );
+  const [previewActive, setPreviewActive] = useState(initialPreview);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
 
   const mode: 'supabase' | 'preview' = isSupabaseConfigured && !previewActive ? 'supabase' : 'preview';
@@ -82,23 +121,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let mounted = true;
-    const params = new URLSearchParams(window.location.search);
-    const autoStart = params.get('autostart') === '1';
 
     async function init() {
-      await refreshPendingSync();
+      // Never block initial auth/UI render on IndexedDB queue inspection.
+      void refreshPendingSync();
 
       if (!isSupabaseConfigured || !supabase) {
-        // Respect ?autostart=1 or existing preview session preference
-        const savedPreview = window.sessionStorage.getItem('curafield_preview_session') === '1';
-        if (autoStart || savedPreview) {
-          if (mounted) {
-            setPreviewActive(true);
-            setUser(PREVIEW_USER);
-            setOrganizations([PREVIEW_ORG]);
-            setActiveOrgId(PREVIEW_ORG.id);
-          }
-        }
         if (mounted) setIsLoading(false);
         return;
       }

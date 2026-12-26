@@ -6,15 +6,13 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { AppShell } from './components/layout/AppShell';
+import { AuthScreen } from './components/auth/AuthScreen';
 import { ArrowLeft, IconContext } from '@phosphor-icons/react';
 import { useBackButtonHandler, useExitGuard } from './lib/utils/backStack';
 import { SwipeBackIndicator } from './components/ui/SwipeBackIndicator';
 
 const DoctorsScreen = lazy(() =>
   import('./components/doctors/DoctorsScreen').then((m) => ({ default: m.DoctorsScreen }))
-);
-const AuthScreen = lazy(() =>
-  import('./components/auth/AuthScreen').then((m) => ({ default: m.AuthScreen }))
 );
 const PharmaciesScreen = lazy(() =>
   import('./components/entities/PharmaciesScreen').then((m) => ({ default: m.PharmaciesScreen }))
@@ -91,11 +89,7 @@ const WorkspaceApp: React.FC = () => {
   }
 
   if (!user || needsWorkspaceSetup) {
-    return (
-      <Suspense fallback={<BootSplash />}>
-        <AuthScreen />
-      </Suspense>
-    );
+    return <AuthScreen />;
   }
 
   const handleOpenDoctor = (doctorId: string) => {
