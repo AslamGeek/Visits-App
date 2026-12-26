@@ -69,7 +69,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     lastScrollYRef.current = typeof window !== 'undefined' ? Math.max(0, window.scrollY) : 0;
   }, [activeSection, hideMobileBottomNav]);
 
-  // Reveal the mobile top bar only when scrolling up (or pulling down while already at top)
+  // Reveal the mobile top bar only when actually at the very top (never mid-page on scroll up)
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
     let touchStartX = 0;
@@ -86,13 +86,14 @@ export const AppShell: React.FC<AppShellProps> = ({
         lastScrollYRef.current = y;
         return;
       }
-      if (Math.abs(delta) < 8) return;
-      if (delta < 0) {
+      if (delta < 0 && y <= 4) {
         setTopBarVisibleGuarded(true);
-      } else {
+      } else if (delta > 8) {
         setTopBarVisibleGuarded(false);
       }
-      lastScrollYRef.current = y;
+      if (Math.abs(delta) >= 8 || y <= 4) {
+        lastScrollYRef.current = y;
+      }
     };
 
     const handleTouchStart = (e: TouchEvent) => {
