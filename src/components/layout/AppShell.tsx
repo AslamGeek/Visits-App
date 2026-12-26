@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   BarChart3,
   ChevronDown,
   ClipboardList,
   LogOut,
-  MoreHorizontal,
   Package,
   Stethoscope,
 } from 'lucide-react';
@@ -12,7 +11,6 @@ import type { AppSection } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { OfflineBanner } from '../ui/OfflineBanner';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { Modal } from '../ui/Modal';
 
 interface AppShellProps {
   activeSection: AppSection;
@@ -44,7 +42,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const { user, activeOrg, organizations, switchOrganization, signOut, mode } = useAuth();
-  const [moreOpen, setMoreOpen] = useState(false);
 
   const isNavActive = (id: AppSection) =>
     id === 'doctors' ? DOCTOR_SUBSECTIONS.includes(activeSection) : activeSection === id;
@@ -142,11 +139,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             </span>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
-              {mode === 'supabase' ? 'Synced' : 'Preview'}
-            </span>
+          <div className="flex items-center gap-1 shrink-0">
             <ThemeToggle variant="icon" />
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </header>
 
@@ -164,7 +167,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {!hideMobileBottomNav && (
           <nav
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 bottom-0 z-40 grid h-[60px] grid-cols-5 items-center border-t border-slate-200 bg-white/95 pb-safe backdrop-blur-md md:hidden print:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 grid h-[60px] grid-cols-4 items-center border-t border-slate-200 bg-white/95 pb-safe backdrop-blur-md md:hidden print:hidden"
           >
             {MOBILE_BOTTOM_TABS.map((item) => {
               const Icon = item.icon;
@@ -189,37 +192,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => setMoreOpen(true)}
-              className="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500 transition-[color,transform] duration-150 hover:text-slate-900 active:scale-92"
-            >
-              <MoreHorizontal className="h-5 w-5" />
-              <span>More</span>
-            </button>
           </nav>
         )}
-
-        {/* Mobile More Menu Bottom Sheet */}
-        <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More" size="sm">
-          <div className="space-y-2">
-            <ThemeToggle variant="row" />
-            <div className="flex items-center justify-between border-t border-slate-100 px-3 pt-3 text-xs text-slate-500">
-              <span className="truncate">{activeOrg?.name} · {mode === 'supabase' ? 'Supabase' : 'Preview'}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  void signOut();
-                }}
-                className="inline-flex items-center gap-1 font-medium text-rose-700 hover:text-rose-800 whitespace-nowrap"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
-              </button>
-            </div>
-          </div>
-        </Modal>
       </div>
     </div>
   );
