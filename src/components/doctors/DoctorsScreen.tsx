@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Building2,
-  ChevronDown,
   Pill,
   Plus,
   Search,
@@ -11,7 +10,7 @@ import {
   Store,
   X,
 } from 'lucide-react';
-import type { Camp, DoctorFilters, DoctorSortOption } from '../../types/crm';
+import type { Camp, DoctorFilters } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrentDate } from '../../hooks/useCurrentDate';
 import { useToast } from '../ui/Toast';
@@ -20,8 +19,6 @@ import { buildInstantDoctorDetail, filterAndSortDoctors } from '../../lib/doctor
 import {
   ensureMonthlyRollover,
   getDefaultCampNameForDate,
-  reportDraftWorkPlaceStorageKey,
-  reportEntriesStorageKey,
   resolveCampIdsByName,
 } from '../../lib/reports/dailyReport';
 import { isSpecialtyLikelyDoctorName } from '../../lib/import/mapper';
@@ -46,6 +43,17 @@ const DEFAULT_FILTERS: DoctorFilters = {
   pageSize: 12,
 };
 
+interface DoctorsSessionFilterState {
+  dayKey: string;
+  initialized: boolean;
+  filters: DoctorFilters;
+  searchInput: string;
+}
+
+// Module-level memory keeps chosen filters intact when switching tabs,
+// while resetting to today's Daily Reports camp on a full app refresh or new day.
+const sessionFilterStateByOrg = new Map<string, DoctorsSessionFilterState>();
+
 interface DoctorsScreenProps {
   onNavigateToSection?: (section: 'pharmacies' | 'hospitals' | 'camps') => void;
   onOpenProduct?: (productId: string) => void;
@@ -67,20 +75,64 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const { todayKey } = useCurrentDate();
 
   const [filters, setFilters] = useState<DoctorFilters>(() => {
+    const saved = orgId ? sessionFilterStateByOrg.get(orgId) : undefined;
+    if (saved && saved.dayKey === todayKey) {
+      return saved.filters;
+    }
     const cachedCamps = orgId ? queryClient.getQueryData<Camp[]>(['camps', orgId]) : undefined;
     if (!cachedCamps || cachedCamps.length === 0) return DEFAULT_FILTERS;
     const defaultCampName = getDefaultCampNameForDate(orgId, todayKey);
     const campIds = resolveCampIdsByName(defaultCampName, cachedCamps);
-    return campIds.length > 0 ? { ...DEFAULT_FILTERS, campIds } : DEFAULT_FILTERS;
+    const nextFilters = campIds.length > 0 ? { ...DEFAULT_FILTERS, campIds } : DEFAULT_FILTERS;
+    if (orgId) {
+      sessionFilterStateByOrg.set(orgId, {
+        dayKey: todayKey,
+        initialized: true,
+        filters: nextFilters,
+        searchInput: '',
+      });
+    }
+    return nextFilters;
   });
-  const lastAppliedReportCampKeyRef = useRef<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const savedListScrollYRef = useRef<number | null>(null);
   const shouldRestoreScrollRef = useRef(false);
   const lastScrolledDoctorIdRef = useRef<string | null>(null);
   const lastOpenedDoctorIdRef = useRef<string | null>(null);
   const [highlightedDoctorId, setHighlightedDoctorId] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState('');
+  const [searchInput, setSearchInput] = useState<string>(() => {
+    const saved = orgId ? sessionFilterStateByOrg.get(orgId) : undefined;
+    return saved && saved.dayKey === todayKey ? saved.searchInput : '';
+  });
+
+  const updateSessionFilters = (updater: DoctorFilters | ((prev: DoctorFilters) => DoctorFilters)) => {
+    setFilters((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (orgId) {
+        const cur = sessionFilterStateByOrg.get(orgId);
+        sessionFilterStateByOrg.set(orgId, {
+          dayKey: todayKey,
+          initialized: true,
+          filters: next,
+          searchInput: cur && cur.dayKey === todayKey ? cur.searchInput : searchInput,
+        });
+      }
+      return next;
+    });
+  };
+
+  const updateSessionSearch = (nextSearch: string) => {
+    setSearchInput(nextSearch);
+    if (orgId) {
+      const cur = sessionFilterStateByOrg.get(orgId);
+      sessionFilterStateByOrg.set(orgId, {
+        dayKey: todayKey,
+        initialized: true,
+        filters: cur && cur.dayKey === todayKey ? cur.filters : filters,
+        searchInput: nextSearch,
+      });
+    }
+  };
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [addEditOpen, setAddEditOpen] = useState(false);
@@ -114,37 +166,37 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
     enabled: Boolean(orgId),
   });
 
-  // Sync default camp filter to the camp selected in Daily Reports for the given day
+  // Apply today's Daily Reports camp ONLY on initial app load/refresh, workspace switch, or new day
   useEffect(() => {
     if (!orgId) return;
     ensureMonthlyRollover(orgId, todayKey);
+
+    const saved = sessionFilterStateByOrg.get(orgId);
+    if (saved && saved.dayKey === todayKey && saved.initialized) {
+      setFilters(saved.filters);
+      setSearchInput(saved.searchInput);
+      return;
+    }
+
     const camps = campsQuery.data;
     if (!camps) return;
 
-    const applyForToday = (force = false) => {
-      const reportCampName = getDefaultCampNameForDate(orgId, todayKey);
-      const syncKey = `${orgId}__${todayKey}__${reportCampName.trim().toLowerCase()}`;
-      if (!force && lastAppliedReportCampKeyRef.current === syncKey) return;
-      lastAppliedReportCampKeyRef.current = syncKey;
-      const matchedIds = resolveCampIdsByName(reportCampName, camps);
-      setFilters((prev) => {
-        const same =
-          prev.campIds.length === matchedIds.length &&
-          prev.campIds.every((id, idx) => id === matchedIds[idx]);
-        return same ? prev : { ...prev, campIds: matchedIds, page: 1 };
-      });
+    const reportCampName = getDefaultCampNameForDate(orgId, todayKey);
+    const matchedIds = resolveCampIdsByName(reportCampName, camps);
+    const nextFilters: DoctorFilters = {
+      ...DEFAULT_FILTERS,
+      campIds: matchedIds,
+      page: 1,
     };
 
-    applyForToday();
-
-    const entriesKey = reportEntriesStorageKey(orgId);
-    const draftsKey = reportDraftWorkPlaceStorageKey(orgId);
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key !== null && e.key !== entriesKey && e.key !== draftsKey) return;
-      applyForToday(true);
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    sessionFilterStateByOrg.set(orgId, {
+      dayKey: todayKey,
+      initialized: true,
+      filters: nextFilters,
+      searchInput: '',
+    });
+    setFilters(nextFilters);
+    setSearchInput('');
   }, [orgId, todayKey, campsQuery.data]);
 
   // Full org doctor directory cached once for 0ms client-side search, filter, sort, and paging
@@ -298,6 +350,14 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
   const clearFilters = () => {
     setSearchInput('');
     setFilters(DEFAULT_FILTERS);
+    if (orgId) {
+      sessionFilterStateByOrg.set(orgId, {
+        dayKey: todayKey,
+        initialized: true,
+        filters: DEFAULT_FILTERS,
+        searchInput: '',
+      });
+    }
   };
 
   const handleClearInvalidSpecialties = async () => {
@@ -326,7 +386,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         });
         cleaned += 1;
       }
-      setFilters((f) => ({ ...f, specialties: [] }));
+      updateSessionFilters((f) => ({ ...f, specialties: [] }));
       invalidateAll();
       showToast('Cleared invalid specialties', {
         description: `Updated ${cleaned} doctor${cleaned === 1 ? '' : 's'}. Re-import your sheet with the Specialty column mapped to refill them.`,
@@ -485,8 +545,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             type="search"
             value={searchInput}
             onChange={(e) => {
-              setSearchInput(e.target.value);
-              setFilters((f) => ({ ...f, page: 1 }));
+              updateSessionSearch(e.target.value);
+              updateSessionFilters((f) => ({ ...f, page: 1 }));
             }}
             placeholder="Search doctors..."
             aria-label="Search doctors"
@@ -497,8 +557,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                setSearchInput('');
-                setFilters((f) => ({ ...f, page: 1 }));
+                updateSessionSearch('');
+                updateSessionFilters((f) => ({ ...f, page: 1 }));
                 searchInputRef.current?.focus();
               }}
               aria-label="Clear search"
@@ -526,19 +586,6 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             <span className="tabular-nums text-xs font-semibold">{activeFilterCount}</span>
           )}
         </button>
-
-        <div className="relative shrink-0">
-          <select
-            aria-label="Sort doctors"
-            value={filters.sort}
-            onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as DoctorSortOption, page: 1 }))}
-            className="h-11 appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-7 text-[13px] font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:pl-3.5 sm:pr-8 sm:text-sm"
-          >
-            <option value="rx_first">Rx First</option>
-            <option value="name_asc">Name</option>
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 sm:right-2.5" />
-        </div>
 
         <button
           type="button"
@@ -812,7 +859,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
         doctors={allDoctors}
         products={productsQuery.data ?? []}
         camps={campsQuery.data ?? []}
-        onApply={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+        onApply={(patch) => updateSessionFilters((f) => ({ ...f, ...patch }))}
         onClearAll={clearFilters}
       />
 
