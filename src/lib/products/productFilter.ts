@@ -28,7 +28,7 @@ export const DEFAULT_PRODUCT_FILTERS: ProductFilters = {
   schemeFilter: 'all',
   doctorFilter: 'all',
   status: 'all',
-  sort: 'name_asc',
+  sort: 'doctors_desc',
 };
 
 export interface ProductFacetOption {

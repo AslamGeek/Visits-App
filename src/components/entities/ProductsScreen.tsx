@@ -530,12 +530,12 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as ProductSortOption }))}
             className="h-11 appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-7 text-[13px] font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:pl-3.5 sm:pr-8 sm:text-sm"
           >
+            <option value="doctors_desc">Most Doctors</option>
             <option value="name_asc">Name A–Z</option>
             <option value="name_desc">Name Z–A</option>
             <option value="scheme_first">Scheme First</option>
             <option value="mrp_asc">MRP: Low–High</option>
             <option value="mrp_desc">MRP: High–Low</option>
-            <option value="doctors_desc">Most Doctors</option>
           </select>
           <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 sm:right-2.5" />
         </div>
