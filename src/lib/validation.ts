@@ -97,31 +97,68 @@ const optionalPrice = z
     return cleaned.length > 0 ? cleaned : null;
   });
 
-export const productSchema = z.object({
-  name: z.string().trim().min(2, 'Product name is required'),
-  brand_name: optionalText,
-  category: optionalText,
-  mrp: optionalPrice,
-  ptr: optionalPrice,
-  pts: optionalPrice,
-  scheme: optionalText,
-  pack_size: optionalText,
-  dosage_form: optionalText,
-  gst: z
-    .string()
-    .trim()
-    .optional()
-    .nullable()
-    .transform((val) => {
-      const cleaned = val?.trim() ?? '';
-      if (!cleaned) return '5%';
-      return cleaned.endsWith('%') ? cleaned : `${cleaned}%`;
-    }),
-  hsn_code: optionalText,
-  description: optionalText,
-  is_active: z.boolean().default(true),
-  doctor_ids: z.array(z.string()).default([]),
-});
+const optionalQty = z
+  .string()
+  .trim()
+  .optional()
+  .nullable()
+  .refine(
+    (val) => {
+      if (!val) return true;
+      const num = Number(val);
+      return Number.isFinite(num) && num >= 0;
+    },
+    { message: 'Enter a valid qty' }
+  )
+  .transform((val) => {
+    const cleaned = val?.trim() ?? '';
+    return cleaned.length > 0 ? cleaned : null;
+  });
+
+export const productSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Product name is required'),
+    brand_name: optionalText,
+    category: optionalText,
+    mrp: optionalPrice,
+    ptr: optionalPrice,
+    pts: optionalPrice,
+    scheme_paid: optionalQty,
+    scheme_offer: optionalQty,
+    pack_size: optionalText,
+    dosage_form: optionalText,
+    gst: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((val) => {
+        const cleaned = val?.trim() ?? '';
+        if (!cleaned) return '5%';
+        return cleaned.endsWith('%') ? cleaned : `${cleaned}%`;
+      }),
+    hsn_code: optionalText,
+    description: optionalText,
+    is_active: z.boolean().default(true),
+    doctor_ids: z.array(z.string()).default([]),
+  })
+  .superRefine((data, ctx) => {
+    const hasPaid = Boolean(data.scheme_paid);
+    const hasOffer = Boolean(data.scheme_offer);
+    if (hasPaid && !hasOffer) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['scheme_offer'],
+        message: 'Enter offer qty',
+      });
+    } else if (!hasPaid && hasOffer) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['scheme_paid'],
+        message: 'Enter paid qty',
+      });
+    }
+  });
 
 export type ProductFormValues = z.input<typeof productSchema>;
 

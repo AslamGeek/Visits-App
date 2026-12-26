@@ -5,8 +5,10 @@ import {
   composeProductMeta,
   computeProductMargins,
   formatInr,
+  formatSchemeParts,
   getEffectiveGst,
   parseProductMeta,
+  parseSchemeParts,
 } from './productMeta';
 
 test('getEffectiveGst defaults to 5%', () => {
@@ -51,6 +53,8 @@ test('composeProductMeta and parseProductMeta round-trip cleanly', () => {
     ptr: '103.93',
     pts: '93.54',
     scheme: '10+1',
+    schemePaid: '10',
+    schemeOffer: '1',
     packSize: '10x10 Tabs',
     dosageForm: 'Tablet',
     gst: '12%',
@@ -65,6 +69,8 @@ test('parseProductMeta preserves plain descriptions without headers', () => {
     ptr: '',
     pts: '',
     scheme: '',
+    schemePaid: '',
+    schemeOffer: '',
     packSize: '',
     dosageForm: '',
     gst: '',
@@ -72,6 +78,16 @@ test('parseProductMeta preserves plain descriptions without headers', () => {
     cleanDescription: 'Sustained-release tablet.',
   });
   assert.equal(parseProductMeta(null).cleanDescription, '');
+});
+
+test('parseSchemeParts and formatSchemeParts handle paid and offer quantities', () => {
+  assert.deepEqual(parseSchemeParts('10+2'), { paid: '10', offer: '2' });
+  assert.deepEqual(parseSchemeParts(' 5 + 1 '), { paid: '5', offer: '1' });
+  assert.deepEqual(parseSchemeParts('None'), { paid: '', offer: '' });
+  assert.deepEqual(parseSchemeParts('Free Sample'), { paid: '', offer: '' });
+  assert.equal(formatSchemeParts('10', '2'), '10+2');
+  assert.equal(formatSchemeParts('10', ''), '');
+  assert.equal(formatSchemeParts('', '1'), '');
 });
 
 test('computeProductMargins calculates retailer and stockist margins', () => {

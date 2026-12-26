@@ -25,13 +25,44 @@ export function getEffectiveGst(raw: string | null | undefined): string {
   return trimmed.endsWith('%') ? trimmed : `${trimmed}%`;
 }
 
-export const SCHEME_PRESETS = ['10+1', '10+2', '5+1', '1+1', 'Free Sample'] as const;
+export const SCHEME_PRESETS = ['10+1', '10+2', '5+1', '20+3', '1+1'] as const;
+
+export interface SchemeParts {
+  paid: string;
+  offer: string;
+}
+
+const PAID_OFFER_PATTERN = /^(\d+(?:\.\d+)?)\s*\+\s*(\d+(?:\.\d+)?)$/;
+
+export function parseSchemeParts(raw: string | null | undefined): SchemeParts {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'none') {
+    return { paid: '', offer: '' };
+  }
+  const match = trimmed.match(PAID_OFFER_PATTERN);
+  if (!match) {
+    return { paid: '', offer: '' };
+  }
+  return { paid: match[1], offer: match[2] };
+}
+
+export function formatSchemeParts(
+  paidRaw: string | null | undefined,
+  offerRaw: string | null | undefined
+): string {
+  const paid = (paidRaw ?? '').trim();
+  const offer = (offerRaw ?? '').trim();
+  if (!paid || !offer) return '';
+  return `${paid}+${offer}`;
+}
 
 export interface ParsedProductMeta {
   mrp: string;
   ptr: string;
   pts: string;
   scheme: string;
+  schemePaid: string;
+  schemeOffer: string;
   packSize: string;
   dosageForm: string;
   gst: string;
@@ -60,6 +91,8 @@ export function parseProductMeta(rawDescription: string | null | undefined): Par
     ptr: '',
     pts: '',
     scheme: '',
+    schemePaid: '',
+    schemeOffer: '',
     packSize: '',
     dosageForm: '',
     gst: '',
@@ -115,6 +148,9 @@ export function parseProductMeta(rawDescription: string | null | undefined): Par
     bodyLines.push(line);
   }
 
+  const schemeParts = parseSchemeParts(result.scheme);
+  result.schemePaid = schemeParts.paid;
+  result.schemeOffer = schemeParts.offer;
   result.cleanDescription = bodyLines.join('\n').trim();
   return result;
 }

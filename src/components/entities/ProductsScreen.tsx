@@ -21,8 +21,10 @@ import {
   composeProductMeta,
   computeProductMargins,
   formatInr,
+  formatSchemeParts,
   getEffectiveGst,
   parseProductMeta,
+  parseSchemeParts,
 } from '../../lib/products/productMeta';
 import {
   DEFAULT_PRODUCT_FILTERS,
@@ -121,7 +123,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
   const watchedMrp = watch('mrp');
   const watchedPtr = watch('ptr');
   const watchedPts = watch('pts');
-  const watchedScheme = watch('scheme');
+  const watchedSchemePaid = watch('scheme_paid');
+  const watchedSchemeOffer = watch('scheme_offer');
+  const watchedScheme = formatSchemeParts(watchedSchemePaid, watchedSchemeOffer);
   const liveMargins = computeProductMargins(watchedMrp, watchedPtr, watchedPts);
 
   const allProducts = listQuery.data ?? [];
@@ -168,7 +172,8 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
       mrp: meta.mrp,
       ptr: meta.ptr,
       pts: meta.pts,
-      scheme: meta.scheme,
+      scheme_paid: meta.schemePaid,
+      scheme_offer: meta.schemeOffer,
       pack_size: meta.packSize,
       dosage_form: meta.dosageForm,
       gst: getEffectiveGst(meta.gst),
@@ -188,7 +193,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
         mrp: parsed.mrp,
         ptr: parsed.ptr,
         pts: parsed.pts,
-        scheme: parsed.scheme,
+        scheme: formatSchemeParts(parsed.scheme_paid, parsed.scheme_offer),
         packSize: parsed.pack_size,
         dosageForm: parsed.dosage_form,
         gst: parsed.gst,
@@ -345,34 +350,66 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
-            <div>
-              <FloatingInput
-                id="prod-scheme"
-                type="text"
-                label="Scheme / Offer"
-                {...register('scheme')}
-              />
-              <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1">
-                {SCHEME_PRESETS.map((preset) => {
-                  const active = (watchedScheme ?? '').trim().toLowerCase() === preset.toLowerCase();
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setValue('scheme', active ? '' : preset, { shouldDirty: true })}
-                      className={`text-[11px] font-medium transition-colors ${
-                        active
-                          ? 'text-blue-700 underline underline-offset-2'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">Scheme</p>
+              {watchedScheme && (
+                <span className="text-xs font-semibold text-emerald-700 tabular-nums">
+                  {watchedScheme}
+                </span>
+              )}
             </div>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
+              <FloatingInput
+                id="prod-scheme-paid"
+                type="text"
+                inputMode="decimal"
+                label="Paid Qty"
+                error={errors.scheme_paid?.message}
+                {...register('scheme_paid')}
+              />
+              <span className="mt-3 text-sm font-semibold text-slate-400" aria-hidden="true">+</span>
+              <FloatingInput
+                id="prod-scheme-offer"
+                type="text"
+                inputMode="decimal"
+                label="Offer Qty"
+                error={errors.scheme_offer?.message}
+                {...register('scheme_offer')}
+              />
+            </div>
+            <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+              {SCHEME_PRESETS.map((preset) => {
+                const active = watchedScheme === preset;
+                const parts = parseSchemeParts(preset);
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setValue('scheme_paid', active ? '' : parts.paid, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setValue('scheme_offer', active ? '' : parts.offer, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                    className={`text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'text-blue-700 underline underline-offset-2'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
             <FloatingSelect id="prod-gst" label="GST %" {...register('gst')}>
               {GST_OPTIONS.map((rate) => (
                 <option key={rate} value={rate}>{rate}{rate === DEFAULT_GST ? ' (Default)' : ''}</option>
