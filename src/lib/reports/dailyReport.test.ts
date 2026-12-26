@@ -208,8 +208,8 @@ test('Morning and Evening scripts match exact required format and cumulative tot
       '4th Week New Conversions : 1',
       '4th Week Cum New Conversions : 3',
       'Total New Conversions : 6',
-      "Today's POB : 500",
-      'Cum POB : 3500',
+      "Today's POB : ₹ 500",
+      'Cum POB : ₹ 3500',
       '',
       'THANK YOU',
       'GOOD NIGHT SIR',
@@ -509,5 +509,61 @@ test('itemized product POB orders calculate qty x rate, normalize safely, and dr
   assert.equal(records[0].todayPob, 1405.2);
 });
 
+test('scheme-based PTR orders multiply box quantity by paid scheme units and preserve metadata', () => {
+  // 1 box of 10+2 at PTR ₹70 = 10 billed (+2 free) × ₹70 = ₹700
+  assert.equal(calculateOrderAmount(1, 70, 10, 2), 700);
+  // Bulk: 2 boxes of 10+2 = 20 billed (+4 free) × ₹70 = ₹1400
+  assert.equal(calculateOrderAmount(2, 70, 10, 2), 1400);
+  // Bulk: 5 boxes of 10+5 = 50 billed (+25 free) × ₹120 = ₹6000
+  assert.equal(calculateOrderAmount(5, 120, 10, 5), 6000);
+  // No scheme / missing offer falls back to qty × PTR
+  assert.equal(calculateOrderAmount(3, 100, 10, 0), 300);
+  assert.equal(calculateOrderAmount(3, 100), 300);
 
+  const normalized = normalizePobOrders([
+    {
+      id: 's1',
+      productId: 'pr-1002',
+      productName: 'Metformax SR',
+      qty: 2,
+      rate: 70,
+      scheme: '10+2',
+      schemePaid: 10,
+      schemeOffer: 2,
+      amount: 0,
+      createdAt: '2026-12-26T10:00:00Z',
+    },
+    {
+      id: 's2',
+      productId: 'pr-1004',
+      productName: 'Montair Plus',
+      qty: 1,
+      rate: 115.71,
+      schemePaid: 5,
+      schemeOffer: 1,
+      amount: 0,
+      createdAt: '2026-12-26T10:05:00Z',
+    },
+    {
+      id: 's3',
+      productName: 'Custom Item',
+      qty: 4,
+      rate: 50,
+      amount: 0,
+      createdAt: '2026-12-26T10:10:00Z',
+    },
+  ]);
 
+  assert.equal(normalized[0].scheme, '10+2');
+  assert.equal(normalized[0].schemePaid, 10);
+  assert.equal(normalized[0].schemeOffer, 2);
+  assert.equal(normalized[0].amount, 1400);
+
+  assert.equal(normalized[1].scheme, '5+1');
+  assert.equal(normalized[1].amount, 578.55);
+
+  assert.equal(normalized[2].scheme, undefined);
+  assert.equal(normalized[2].amount, 200);
+
+  assert.equal(sumPobOrders(normalized), 2178.55);
+});

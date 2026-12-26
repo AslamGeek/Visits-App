@@ -215,6 +215,9 @@ export interface PobOrderItem {
   partyName?: string;
   qty: number;
   rate: number;
+  scheme?: string;
+  schemePaid?: number;
+  schemeOffer?: number;
   label: string;
   amount: number;
   createdAt: string;
@@ -234,9 +237,33 @@ export function roundPobAmount(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-export function calculateOrderAmount(qty: number, rate: number): number {
+export function getPobOrderSchemeMultiplier(item?: {
+  schemePaid?: number;
+  schemeOffer?: number;
+}): { hasScheme: boolean; paid: number; offer: number } {
+  const paid =
+    typeof item?.schemePaid === 'number' && Number.isFinite(item.schemePaid) && item.schemePaid > 0
+      ? item.schemePaid
+      : 0;
+  const offer =
+    typeof item?.schemeOffer === 'number' && Number.isFinite(item.schemeOffer) && item.schemeOffer > 0
+      ? item.schemeOffer
+      : 0;
+  if (paid > 0 && offer > 0) {
+    return { hasScheme: true, paid, offer };
+  }
+  return { hasScheme: false, paid: 1, offer: 0 };
+}
+
+export function calculateOrderAmount(
+  qty: number,
+  rate: number,
+  schemePaid?: number,
+  schemeOffer?: number
+): number {
   if (!Number.isFinite(qty) || !Number.isFinite(rate) || qty < 0 || rate < 0) return 0;
-  return roundPobAmount(qty * rate);
+  const { paid } = getPobOrderSchemeMultiplier({ schemePaid, schemeOffer });
+  return roundPobAmount(qty * paid * rate);
 }
 
 export function normalizePobOrders(raw: unknown): PobOrderItem[] {
@@ -252,7 +279,24 @@ export function normalizePobOrders(raw: unknown): PobOrderItem[] {
     const rawAmount = Number(rec.amount);
     const hasAmount = Number.isFinite(rawAmount) && rawAmount >= 0;
     if (!hasAmount && !(hasQty && hasRate)) continue;
-    const amount = hasQty && hasRate ? calculateOrderAmount(rec.qty!, rec.rate!) : roundPobAmount(rawAmount);
+    const schemeInfo = getPobOrderSchemeMultiplier({
+      schemePaid: typeof rec.schemePaid === 'number' ? rec.schemePaid : undefined,
+      schemeOffer: typeof rec.schemeOffer === 'number' ? rec.schemeOffer : undefined,
+    });
+    const schemeLabel = schemeInfo.hasScheme
+      ? typeof rec.scheme === 'string' && rec.scheme.trim()
+        ? rec.scheme.trim()
+        : `${schemeInfo.paid}+${schemeInfo.offer}`
+      : '';
+    const amount =
+      hasQty && hasRate
+        ? calculateOrderAmount(
+            rec.qty!,
+            rec.rate!,
+            schemeInfo.hasScheme ? schemeInfo.paid : undefined,
+            schemeInfo.hasScheme ? schemeInfo.offer : undefined
+          )
+        : roundPobAmount(rawAmount);
     const qty = hasQty ? rec.qty! : 1;
     const rate = hasRate ? roundPobAmount(rec.rate!) : amount;
     const productName = typeof rec.productName === 'string' ? rec.productName.trim() : '';
@@ -268,6 +312,13 @@ export function normalizePobOrders(raw: unknown): PobOrderItem[] {
       ...(partyName ? { partyName } : {}),
       qty,
       rate,
+      ...(schemeInfo.hasScheme
+        ? {
+            scheme: schemeLabel,
+            schemePaid: schemeInfo.paid,
+            schemeOffer: schemeInfo.offer,
+          }
+        : {}),
       label,
       amount,
       createdAt: typeof rec.createdAt === 'string' && rec.createdAt ? rec.createdAt : '',
@@ -463,8 +514,8 @@ export function formatEveningScript(
     `${totals.weekLabel} Week New Conversions : ${totals.weekNewConversions}`,
     `${totals.weekLabel} Week Cum New Conversions : ${totals.weekCumNewConversions}`,
     `Total New Conversions : ${totals.totalNewConversions}`,
-    `Today's POB : ${totals.todayPob}`,
-    `Cum POB : ${totals.cumPob}`,
+    `Today's POB : ₹ ${totals.todayPob}`,
+    `Cum POB : ₹ ${totals.cumPob}`,
     '',
     'THANK YOU',
     'GOOD NIGHT SIR',

@@ -15,13 +15,12 @@ import { FloatingInput } from '../ui/FloatingField';
 import {
   calculateOrderAmount,
   formatReportDisplayDate,
+  getPobOrderSchemeMultiplier,
   roundPobAmount,
   sumPobOrders,
   type PobOrderItem,
 } from '../../lib/reports/dailyReport';
 import {
-  computeEffectivePriceExGst,
-  computeLandingRateInclGst,
   formatInr,
   parseNumericPrice,
   parseProductMeta,
@@ -35,50 +34,25 @@ interface PobOrdersModalProps {
   onChangeOrders: (updater: (prev: PobOrderItem[]) => PobOrderItem[]) => void;
 }
 
-interface RatePreset {
-  id: string;
-  label: string;
-  rate: number;
+interface ProductPtrInfo {
+  ptr: number | null;
+  scheme: string;
+  schemePaid: number;
+  schemeOffer: number;
+  packSize: string;
 }
 
-function buildRatePresets(product: Product): {
-  presets: RatePreset[];
-  defaultRate: number | null;
-  scheme: string;
-  packSize: string;
-} {
+function getProductPtrInfo(product: Product): ProductPtrInfo {
   const meta = parseProductMeta(product.description);
-  const presets: RatePreset[] = [];
   const ptr = parseNumericPrice(meta.ptr);
-  const mrp = parseNumericPrice(meta.mrp);
-  const pts = parseNumericPrice(meta.pts);
-
-  if (ptr !== null) {
-    presets.push({ id: 'ptr', label: 'PTR', rate: roundPobAmount(ptr) });
-    const eff = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
-    if (eff && eff.hasSchemeDiscount) {
-      presets.push({ id: 'net', label: 'Net', rate: roundPobAmount(eff.effectivePtr) });
-    }
-    const baseForGst = eff ? eff.effectivePtr : ptr;
-    const landing = computeLandingRateInclGst(baseForGst, meta.gst);
-    presets.push({
-      id: 'landing',
-      label: `Land (${landing.gstLabel})`,
-      rate: roundPobAmount(landing.landingRate),
-    });
-  }
-  if (mrp !== null) {
-    presets.push({ id: 'mrp', label: 'MRP', rate: roundPobAmount(mrp) });
-  }
-  if (pts !== null) {
-    presets.push({ id: 'pts', label: 'PTS', rate: roundPobAmount(pts) });
-  }
-
-  const defaultRate = ptr ?? mrp ?? pts ?? null;
+  const paidNum = parseNumericPrice(meta.schemePaid);
+  const offerNum = parseNumericPrice(meta.schemeOffer);
+  const hasScheme = paidNum !== null && paidNum > 0 && offerNum !== null && offerNum > 0;
   return {
-    presets,
-    defaultRate: defaultRate !== null ? roundPobAmount(defaultRate) : null,
-    scheme: meta.scheme,
+    ptr: ptr !== null ? roundPobAmount(ptr) : null,
+    scheme: hasScheme ? `${formatQty(paidNum)}+${formatQty(offerNum)}` : '',
+    schemePaid: hasScheme ? paidNum : 0,
+    schemeOffer: hasScheme ? offerNum : 0,
     packSize: meta.packSize,
   };
 }
@@ -140,12 +114,16 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [productQuery, setProductQuery] = useState('');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
   const [qtyDraft, setQtyDraft] = useState('1');
   const [rateDraft, setRateDraft] = useState('');
+  const [activeScheme, setActiveScheme] = useState<{
+    label: string;
+    paid: number;
+    offer: number;
+  } | null>(null);
   const [partyDraft, setPartyDraft] = useState('');
 
-  const pickerRef = useRef<HTMLDivElement>(null);
   const productInputRef = useRef<HTMLInputElement>(null);
   const qtyInputRef = useRef<HTMLInputElement>(null);
 
@@ -153,9 +131,10 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     setEditingId(null);
     setSelectedProductId('');
     setProductQuery('');
-    setDropdownOpen(false);
+    setBrowseOpen(false);
     setQtyDraft('1');
     setRateDraft('');
+    setActiveScheme(null);
     setPartyDraft('');
   };
 
@@ -164,22 +143,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
       resetForm();
     }
   }, [open]);
-
-  useEffect(() => {
-    if (!dropdownOpen) return;
-    const handleOutside = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node | null;
-      if (pickerRef.current && target && !pickerRef.current.contains(target)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('touchstart', handleOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('touchstart', handleOutside);
-    };
-  }, [dropdownOpen]);
 
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
@@ -192,9 +155,13 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     return list.slice(0, 40);
   }, [products, productQuery]);
 
+  // Keep matching options visible inline even after the mobile keyboard closes / input blurs
+  const showProductResults =
+    !selectedProductId && (productQuery.trim().length > 0 || browseOpen);
+
   const selectedProduct = selectedProductId ? productById.get(selectedProductId) ?? null : null;
-  const selectedMeta = useMemo(
-    () => (selectedProduct ? buildRatePresets(selectedProduct) : null),
+  const selectedPtrInfo = useMemo(
+    () => (selectedProduct ? getProductPtrInfo(selectedProduct) : null),
     [selectedProduct]
   );
 
@@ -208,9 +175,19 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     return Number.isFinite(n) && n >= 0 ? n : 0;
   }, [rateDraft]);
 
+  const hasScheme = Boolean(activeScheme && activeScheme.paid > 0 && activeScheme.offer > 0);
+  const billedUnits = hasScheme && activeScheme ? roundPobAmount(parsedQty * activeScheme.paid) : parsedQty;
+  const freeUnits = hasScheme && activeScheme ? roundPobAmount(parsedQty * activeScheme.offer) : 0;
+
   const lineAmount = useMemo(
-    () => calculateOrderAmount(parsedQty, parsedRate),
-    [parsedQty, parsedRate]
+    () =>
+      calculateOrderAmount(
+        parsedQty,
+        parsedRate,
+        hasScheme ? activeScheme?.paid : undefined,
+        hasScheme ? activeScheme?.offer : undefined
+      ),
+    [parsedQty, parsedRate, hasScheme, activeScheme]
   );
 
   const totalPob = useMemo(() => sumPobOrders(orders), [orders]);
@@ -219,13 +196,17 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     Boolean(productQuery.trim() || partyDraft.trim()) && parsedQty > 0 && parsedRate > 0;
 
   const handlePickProduct = (product: Product) => {
-    const info = buildRatePresets(product);
+    const info = getProductPtrInfo(product);
     setSelectedProductId(product.id);
     setProductQuery(product.name);
-    setDropdownOpen(false);
-    if (info.defaultRate !== null) {
-      setRateDraft(String(info.defaultRate));
-    }
+    setBrowseOpen(false);
+    setQtyDraft('1');
+    setRateDraft(info.ptr !== null ? String(info.ptr) : '');
+    setActiveScheme(
+      info.schemePaid > 0 && info.schemeOffer > 0
+        ? { label: info.scheme, paid: info.schemePaid, offer: info.schemeOffer }
+        : null
+    );
     window.requestAnimationFrame(() => {
       qtyInputRef.current?.focus();
       qtyInputRef.current?.select();
@@ -245,7 +226,10 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     const partyName = partyDraft.trim();
     const label = [productName, partyName].filter(Boolean).join(' · ');
     const itemRate = roundPobAmount(parsedRate);
-    const amount = calculateOrderAmount(parsedQty, itemRate);
+    const schemePaid = hasScheme ? activeScheme?.paid : undefined;
+    const schemeOffer = hasScheme ? activeScheme?.offer : undefined;
+    const schemeLabel = hasScheme ? activeScheme?.label : undefined;
+    const amount = calculateOrderAmount(parsedQty, itemRate, schemePaid, schemeOffer);
 
     if (editingId) {
       onChangeOrders((prev) =>
@@ -258,6 +242,9 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                 partyName: partyName || undefined,
                 qty: parsedQty,
                 rate: itemRate,
+                scheme: schemeLabel,
+                schemePaid,
+                schemeOffer,
                 label,
                 amount,
               }
@@ -265,7 +252,6 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
         )
       );
       resetForm();
-      window.requestAnimationFrame(() => productInputRef.current?.focus());
       return;
     }
 
@@ -276,6 +262,13 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
       ...(partyName ? { partyName } : {}),
       qty: parsedQty,
       rate: itemRate,
+      ...(schemeLabel && schemePaid && schemeOffer
+        ? {
+            scheme: schemeLabel,
+            schemePaid,
+            schemeOffer,
+          }
+        : {}),
       label,
       amount,
       createdAt: new Date().toISOString(),
@@ -283,20 +276,31 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     onChangeOrders((prev) => [...prev, nextItem]);
     setSelectedProductId('');
     setProductQuery('');
+    setBrowseOpen(false);
     setQtyDraft('1');
     setRateDraft('');
+    setActiveScheme(null);
     // Keep partyName so reps booking multiple products at the same pharmacy don't re-type it
-    window.requestAnimationFrame(() => productInputRef.current?.focus());
   };
 
   const handleStartEdit = (item: PobOrderItem) => {
+    const schemeInfo = getPobOrderSchemeMultiplier(item);
     setEditingId(item.id);
     setSelectedProductId(item.productId ?? '');
     setProductQuery(item.productName ?? item.label);
     setPartyDraft(item.partyName ?? '');
     setQtyDraft(String(item.qty));
     setRateDraft(String(item.rate));
-    setDropdownOpen(false);
+    setActiveScheme(
+      schemeInfo.hasScheme
+        ? {
+            label: item.scheme || `${formatQty(schemeInfo.paid)}+${formatQty(schemeInfo.offer)}`,
+            paid: schemeInfo.paid,
+            offer: schemeInfo.offer,
+          }
+        : null
+    );
+    setBrowseOpen(false);
     window.requestAnimationFrame(() => qtyInputRef.current?.focus());
   };
 
@@ -307,12 +311,14 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     }
   };
 
+  const qtyUnitLabel = parsedQty === 1 ? 'box' : 'boxes';
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Orders / POB"
-      subtitle={`${formatReportDisplayDate(dateKey)} · Auto-fills Today's POB`}
+      title="POB Form"
+      subtitle={`${formatReportDisplayDate(dateKey)} · PTR-based · Auto-fills Today's POB`}
       size="md"
       footer={
         <div className="flex w-full items-center justify-between gap-3">
@@ -334,150 +340,158 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
         </div>
       }
     >
-      <div className="space-y-5">
-        {/* Add / Edit Product Order Form */}
+      <div className="min-h-[55dvh] space-y-5 md:min-h-0">
+        {/* Add / Edit PTR Order Form */}
         <form onSubmit={handleSubmit} className="space-y-3.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-          {/* Product Search Picker */}
-          <div ref={pickerRef} className="relative">
-            <label
-              htmlFor="pob-product-input"
-              className="pointer-events-none absolute -top-2 left-2.5 z-10 bg-slate-50 px-1 text-[11px] font-medium leading-4 text-slate-600"
-            >
-              Product
-            </label>
+          {/* Product Search Picker — results render inline so keyboard dismissal never hides them */}
+          <div className="space-y-1.5">
             <div className="relative">
-              <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                ref={productInputRef}
-                id="pob-product-input"
-                type="search"
-                autoComplete="off"
-                value={productQuery}
-                onFocus={() => setDropdownOpen(true)}
-                onChange={(e) => {
-                  setProductQuery(e.target.value);
-                  setSelectedProductId('');
-                  setDropdownOpen(true);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape' && dropdownOpen) {
-                    e.stopPropagation();
-                    setDropdownOpen(false);
-                  }
-                }}
-                placeholder="Search product or type name..."
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-              />
-              {productQuery && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    setProductQuery('');
-                    setSelectedProductId('');
-                    setRateDraft('');
-                    setDropdownOpen(true);
-                    productInputRef.current?.focus();
+              <label
+                htmlFor="pob-product-input"
+                className="pointer-events-none absolute -top-2 left-2.5 z-10 bg-slate-50 px-1 text-[11px] font-medium leading-4 text-slate-600"
+              >
+                Product
+              </label>
+              <div className="relative">
+                <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  ref={productInputRef}
+                  id="pob-product-input"
+                  type="text"
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  data-multiselect-input="true"
+                  value={productQuery}
+                  onFocus={() => {
+                    if (!selectedProductId) setBrowseOpen(true);
                   }}
-                  aria-label="Clear product"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
+                  onChange={(e) => {
+                    setProductQuery(e.target.value);
+                    setSelectedProductId('');
+                    setActiveScheme(null);
+                    setBrowseOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && browseOpen && !productQuery.trim()) {
+                      e.stopPropagation();
+                      setBrowseOpen(false);
+                    }
+                  }}
+                  placeholder="Search product or type name..."
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                />
+                {productQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductQuery('');
+                      setSelectedProductId('');
+                      setRateDraft('');
+                      setActiveScheme(null);
+                      setBrowseOpen(true);
+                      productInputRef.current?.focus();
+                    }}
+                    aria-label="Clear product"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            {dropdownOpen && (
-              <div
-                role="listbox"
-                aria-label="Products"
-                className="absolute inset-x-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10 divide-y divide-slate-100"
-              >
-                {productsQuery.isLoading ? (
-                  <div className="p-3 text-xs text-slate-400">Loading products...</div>
-                ) : filteredProducts.length === 0 ? (
-                  <div className="p-3 text-xs text-slate-500">
-                    {productQuery.trim()
-                      ? `No catalog match — you can still add "${productQuery.trim()}" manually.`
-                      : 'No active products found.'}
-                  </div>
-                ) : (
-                  filteredProducts.map((prod) => {
-                    const info = buildRatePresets(prod);
-                    const meta = parseProductMeta(prod.description);
-                    const rateLabel = meta.ptr
-                      ? `PTR ${formatInr(meta.ptr) ?? `₹${meta.ptr}`}`
-                      : info.defaultRate !== null
-                        ? `${formatInr(info.defaultRate) ?? `₹${info.defaultRate}`}`
+            {showProductResults && (
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-3 py-1.5">
+                  <span className="text-[11px] font-medium text-slate-500">
+                    {productsQuery.isLoading
+                      ? 'Loading products...'
+                      : filteredProducts.length > 0
+                        ? `Select product (${filteredProducts.length})`
+                        : 'No matching catalog product'}
+                  </span>
+                  {!productQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setBrowseOpen(false)}
+                      className="text-[11px] font-medium text-slate-500 hover:text-slate-800"
+                    >
+                      Hide
+                    </button>
+                  )}
+                </div>
+                <div
+                  role="listbox"
+                  aria-label="Products"
+                  className="max-h-56 overflow-y-auto overscroll-contain divide-y divide-slate-100 [touch-action:pan-y]"
+                >
+                  {productsQuery.isLoading ? (
+                    <div className="p-3 text-xs text-slate-400">Loading products...</div>
+                  ) : filteredProducts.length === 0 ? (
+                    <div className="p-3 text-xs text-slate-500">
+                      {productQuery.trim()
+                        ? `No catalog match — enter PTR rate to add "${productQuery.trim()}" manually.`
+                        : 'No active products found.'}
+                    </div>
+                  ) : (
+                    filteredProducts.map((prod) => {
+                      const info = getProductPtrInfo(prod);
+                      const rateLabel = info.ptr !== null
+                        ? `PTR ${formatInr(info.ptr) ?? `₹${info.ptr}`}`
                         : '';
-                    const sub = [info.packSize, info.scheme ? `Scheme ${info.scheme}` : '']
-                      .filter(Boolean)
-                      .join(' · ');
-                    return (
-                      <button
-                        key={prod.id}
-                        type="button"
-                        role="option"
-                        aria-selected={prod.id === selectedProductId}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => handlePickProduct(prod)}
-                        className={`flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
-                          prod.id === selectedProductId ? 'bg-blue-50' : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-slate-900">{prod.name}</p>
-                          {sub && <p className="truncate text-[11px] text-slate-500">{sub}</p>}
-                        </div>
-                        {rateLabel && (
-                          <span className="shrink-0 font-mono text-xs font-medium text-blue-700 tabular-nums whitespace-nowrap">
-                            {rateLabel}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })
-                )}
+                      const sub = [info.packSize, info.scheme ? `Scheme ${info.scheme}` : '']
+                        .filter(Boolean)
+                        .join(' · ');
+                      return (
+                        <button
+                          key={prod.id}
+                          type="button"
+                          role="option"
+                          aria-selected={prod.id === selectedProductId}
+                          onClick={() => handlePickProduct(prod)}
+                          className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-blue-50/50 active:bg-blue-50"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-slate-900">{prod.name}</p>
+                            {sub && <p className="truncate text-[11px] text-slate-500">{sub}</p>}
+                          </div>
+                          {rateLabel && (
+                            <span className="shrink-0 font-mono text-xs font-medium text-blue-700 tabular-nums whitespace-nowrap">
+                              {rateLabel}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Quick Rate Basis Chips when a catalog product is selected */}
-          {selectedMeta && selectedMeta.presets.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {selectedMeta.presets.map((preset) => {
-                const active = Math.abs(parsedRate - preset.rate) < 0.005;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => setRateDraft(String(preset.rate))}
-                    className={`rounded-md border px-2 py-1 text-[11px] font-medium tabular-nums transition-colors ${
-                      active
-                        ? 'border-blue-700 bg-blue-50 text-blue-800'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {preset.label} · {formatInr(preset.rate) ?? `₹${preset.rate}`}
-                  </button>
-                );
-              })}
-              {selectedMeta.scheme && (
-                <span className="ml-auto text-[11px] text-slate-500">
-                  Scheme {selectedMeta.scheme}
+          {/* Product Scheme / PTR note when selected */}
+          {(hasScheme || (selectedPtrInfo && selectedPtrInfo.ptr === null)) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              {hasScheme && activeScheme ? (
+                <span className="font-medium text-blue-800">
+                  Scheme {activeScheme.label} · 1 box = {formatQty(activeScheme.paid)} paid +{' '}
+                  {formatQty(activeScheme.offer)} free
                 </span>
+              ) : null}
+              {selectedPtrInfo && selectedPtrInfo.ptr === null && (
+                <span className="text-amber-700">No PTR saved — enter PTR rate manually</span>
               )}
             </div>
           )}
 
-          {/* Qty & Rate */}
+          {/* Qty (Boxes when scheme applies) & PTR Rate */}
           <div className="grid grid-cols-2 gap-3 pt-1">
             <div className="relative">
               <label
                 htmlFor="pob-qty-input"
                 className="pointer-events-none absolute -top-2 left-2.5 z-10 bg-slate-50 px-1 text-[11px] font-medium leading-4 text-slate-600"
               >
-                Qty
+                {hasScheme ? 'Qty (Boxes)' : 'Qty'}
               </label>
               <div className="flex h-11 overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15">
                 <button
@@ -519,7 +533,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
               min={0}
               step="any"
               alwaysFloat
-              label="Rate (₹)"
+              label="PTR Rate (₹)"
               value={rateDraft}
               onChange={(e) => setRateDraft(e.target.value)}
             />
@@ -544,20 +558,30 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
           )}
 
           {/* Live Calculation + Add/Update Button */}
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <p className="min-w-0 truncate font-mono text-xs text-slate-600 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <p className="min-w-0 font-mono text-xs text-slate-600 tabular-nums">
               {parsedQty > 0 && parsedRate > 0 ? (
-                <>
-                  {formatQty(parsedQty)} × ₹{parsedRate} ={' '}
-                  <strong className="font-semibold text-slate-900">
-                    {formatInr(lineAmount) ?? `₹${lineAmount}`}
-                  </strong>
-                </>
+                hasScheme && activeScheme ? (
+                  <>
+                    {formatQty(parsedQty)} {qtyUnitLabel} ({formatQty(billedUnits)}+{formatQty(freeUnits)}) × ₹
+                    {parsedRate} ={' '}
+                    <strong className="font-semibold text-slate-900">
+                      {formatInr(lineAmount) ?? `₹${lineAmount}`}
+                    </strong>
+                  </>
+                ) : (
+                  <>
+                    {formatQty(parsedQty)} × ₹{parsedRate} ={' '}
+                    <strong className="font-semibold text-slate-900">
+                      {formatInr(lineAmount) ?? `₹${lineAmount}`}
+                    </strong>
+                  </>
+                )
               ) : (
-                'Enter qty & rate to calculate'
+                'Enter qty & PTR rate to calculate'
               )}
             </p>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
               {editingId && (
                 <button
                   type="button"
@@ -590,16 +614,22 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
           </p>
           {orders.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
-              No orders added yet. Pick a product above to calculate its POB automatically.
+              No orders added yet. Pick a product above to calculate its PTR order automatically.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
               {orders.map((item, idx) => {
                 const isEditing = editingId === item.id;
                 const title = item.productName || item.label || `Order ${idx + 1}`;
+                const schemeInfo = getPobOrderSchemeMultiplier(item);
+                const qtyBreakdown = schemeInfo.hasScheme
+                  ? `${formatQty(item.qty)} ${item.qty === 1 ? 'box' : 'boxes'} (${formatQty(
+                      roundPobAmount(item.qty * schemeInfo.paid)
+                    )}+${formatQty(roundPobAmount(item.qty * schemeInfo.offer))}) × ₹${item.rate}`
+                  : `${formatQty(item.qty)} × ₹${item.rate}`;
                 const subParts = [
                   item.partyName && item.productName ? item.partyName : '',
-                  `${formatQty(item.qty)} × ₹${item.rate}`,
+                  qtyBreakdown,
                 ].filter(Boolean);
                 return (
                   <li

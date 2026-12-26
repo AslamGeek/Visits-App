@@ -974,7 +974,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 onClick={() => setPobModalOpen(true)}
                 className="flex min-w-0 items-baseline gap-2 text-left text-xs text-slate-600 hover:text-slate-900"
               >
-                <span className="font-medium text-slate-700 whitespace-nowrap">Orders / POB</span>
+                <span className="font-medium text-slate-700 whitespace-nowrap">POB Form</span>
                 {hasPobOrders && (
                   <span className="truncate font-mono text-[11px] font-medium text-blue-700 tabular-nums">
                     {pobOrders.length} {pobOrders.length === 1 ? 'order' : 'orders'} · {formatInr(pobOrdersTotal) ?? `₹${pobOrdersTotal}`}
