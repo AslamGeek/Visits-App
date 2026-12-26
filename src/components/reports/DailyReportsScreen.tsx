@@ -17,6 +17,8 @@ import { useToast } from '../ui/Toast';
 import { FloatingInput } from '../ui/FloatingField';
 import { PRESET_CAMP_NAMES } from '../../lib/data/constants';
 import { useCurrentDate } from '../../hooks/useCurrentDate';
+import { formatInr } from '../../lib/products/productMeta';
+import { PobOrdersModal } from './PobOrdersModal';
 import {
   buildCampCycleStatus,
   CAMP_CYCLE_DAYS,
@@ -31,13 +33,16 @@ import {
   isSundayDateKey,
   listMonthRecords,
   loadOffDaysMap,
+  normalizePobOrders,
   offDaysStorageKey,
   reportEntriesStorageKey,
   shiftDateKey,
   shiftMonthKey,
+  sumPobOrders,
   type CampCycleItem,
   type DailyScriptEntry,
   type OffDayKind,
+  type PobOrderItem,
 } from '../../lib/reports/dailyReport';
 
 interface DailyReportsScreenProps {
@@ -114,12 +119,14 @@ function normalizeEntry(entry?: Partial<DailyScriptEntry>): DailyScriptEntry {
     const n = Number(v);
     return typeof v === 'number' && Number.isFinite(n) && n >= 0 ? n : fallback;
   };
+  const pobOrders = normalizePobOrders(entry?.pobOrders);
   return {
     workPlace: typeof entry?.workPlace === 'string' && entry.workPlace.trim() ? entry.workPlace : DEFAULT_WORK_PLACE,
     doctorsVisited: nonNeg(entry?.doctorsVisited, EMPTY_SCRIPT_ENTRY.doctorsVisited),
     chemistsVisited: nonNeg(entry?.chemistsVisited, EMPTY_SCRIPT_ENTRY.chemistsVisited),
     weekNewConversions: nonNeg(entry?.weekNewConversions, 0),
-    todayPob: nonNeg(entry?.todayPob, 0),
+    todayPob: pobOrders.length > 0 ? sumPobOrders(pobOrders) : nonNeg(entry?.todayPob, 0),
+    ...(pobOrders.length > 0 ? { pobOrders } : {}),
   };
 }
 
@@ -290,8 +297,23 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
   const loadedOrgIdRef = useRef(orgId);
 
   const currentEntry: DailyScriptEntry = normalizeEntry(entriesByDate[selectedDate]);
+  const pobOrders = currentEntry.pobOrders ?? [];
+  const hasPobOrders = pobOrders.length > 0;
+  const pobOrdersTotal = sumPobOrders(pobOrders);
 
+  const [pobModalOpen, setPobModalOpen] = useState(false);
+  const prevHasPobOrdersRef = useRef(hasPobOrders);
   const [drafts, setDrafts] = useState<NumberDrafts>(() => draftsFromEntry(currentEntry));
+
+  useEffect(() => {
+    if (hasPobOrders) {
+      const nextStr = String(pobOrdersTotal);
+      setDrafts((prev) => (prev.todayPob === nextStr ? prev : { ...prev, todayPob: nextStr }));
+    } else if (prevHasPobOrdersRef.current) {
+      setDrafts((prev) => (prev.todayPob === '0' ? prev : { ...prev, todayPob: '0' }));
+    }
+    prevHasPobOrdersRef.current = hasPobOrders;
+  }, [hasPobOrders, pobOrdersTotal]);
   const [draftWorkPlace, setDraftWorkPlace] = useState<string>(() =>
     Object.prototype.hasOwnProperty.call(entriesByDate, selectedDate)
       ? currentEntry.workPlace
@@ -312,6 +334,7 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     setDrafts(draftsFromEntry(entry));
     setDraftWorkPlace(hasSaved ? entry.workPlace : DEFAULT_WORK_PLACE);
     setHistoryMonth(getMonthKey(selectedDate));
+    setPobModalOpen(false);
     // Intentionally sync drafts only when switching date or workspace
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate, orgId]);
@@ -406,6 +429,30 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
     const next = Math.max(0, Math.round(current) + delta);
     setDrafts((prev) => ({ ...prev, [field]: String(next) }));
     updateEntry({ [field]: next });
+  };
+
+  const handleChangePobOrders = (updater: (prev: PobOrderItem[]) => PobOrderItem[]) => {
+    if (isOffDay) return;
+    setEntriesByDate((prev) => {
+      const existing = normalizeEntry(prev[selectedDate]);
+      const nextOrders = normalizePobOrders(updater(existing.pobOrders ?? []));
+      const nextTotal = sumPobOrders(nextOrders);
+      const updated: DailyScriptEntry = {
+        ...existing,
+        todayPob: nextOrders.length > 0 ? nextTotal : 0,
+      };
+      if (nextOrders.length > 0) {
+        updated.pobOrders = nextOrders;
+      } else {
+        delete updated.pobOrders;
+      }
+      const next: Record<string, DailyScriptEntry> = {
+        ...prev,
+        [selectedDate]: updated,
+      };
+      saveJsonMap(entriesStorageKey(orgId), next);
+      return next;
+    });
   };
 
   const committedWorkPlace = currentEntry.workPlace || DEFAULT_WORK_PLACE;
@@ -895,12 +942,53 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
                 inputMode="decimal"
                 min={0}
                 alwaysFloat
-                label="Today's POB"
-                value={drafts.todayPob}
-                onFocus={(e) => handleNumberFocus('todayPob', e)}
-                onChange={(e) => handleNumberChange('todayPob', e.target.value)}
-                onBlur={() => handleNumberBlur('todayPob')}
+                readOnly={hasPobOrders}
+                label={hasPobOrders ? "Today's POB (auto)" : "Today's POB"}
+                value={hasPobOrders ? String(pobOrdersTotal) : drafts.todayPob}
+                onClick={() => {
+                  if (hasPobOrders) setPobModalOpen(true);
+                }}
+                onFocus={(e) => {
+                  if (hasPobOrders) {
+                    e.target.blur();
+                    setPobModalOpen(true);
+                    return;
+                  }
+                  handleNumberFocus('todayPob', e);
+                }}
+                onChange={(e) => {
+                  if (hasPobOrders) return;
+                  handleNumberChange('todayPob', e.target.value);
+                }}
+                onBlur={() => {
+                  if (hasPobOrders) return;
+                  handleNumberBlur('todayPob');
+                }}
+                className={hasPobOrders ? 'cursor-pointer' : undefined}
               />
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+              <button
+                type="button"
+                onClick={() => setPobModalOpen(true)}
+                className="flex min-w-0 items-baseline gap-2 text-left text-xs text-slate-600 hover:text-slate-900"
+              >
+                <span className="font-medium text-slate-700 whitespace-nowrap">Orders / POB</span>
+                {hasPobOrders && (
+                  <span className="truncate font-mono text-[11px] font-medium text-blue-700 tabular-nums">
+                    {pobOrders.length} {pobOrders.length === 1 ? 'order' : 'orders'} · {formatInr(pobOrdersTotal) ?? `₹${pobOrdersTotal}`}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPobModalOpen(true)}
+                className="cf-press inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+              >
+                <Plus weight="bold" className="h-3.5 w-3.5" />
+                {hasPobOrders ? 'Manage' : 'Add order'}
+              </button>
             </div>
           </section>
 
@@ -1119,6 +1207,14 @@ export const DailyReportsScreen: React.FC<DailyReportsScreenProps> = () => {
           </section>
         </div>
       )}
+
+      <PobOrdersModal
+        open={pobModalOpen && !isOffDay}
+        onClose={() => setPobModalOpen(false)}
+        dateKey={selectedDate}
+        orders={pobOrders}
+        onChangeOrders={handleChangePobOrders}
+      />
     </div>
   );
 };

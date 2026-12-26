@@ -5,6 +5,7 @@ import {
   buildCampCycleStatus,
   buildDailyReport,
   buildDoctorVisitRecencyMap,
+  calculateOrderAmount,
   computeDailyScriptTotals,
   diffDateKeys,
   formatDailyReportCsv,
@@ -16,11 +17,14 @@ import {
   getDefaultCallScheduleForCampDate,
   isSundayDateKey,
   listMonthRecords,
+  normalizePobOrders,
   pruneEntriesBeforeMonth,
   resolveCampIdsByName,
+  resolveEntryTodayPob,
   shiftDateKey,
   shiftMonthKey,
   sortDoctorsByOldestVisit,
+  sumPobOrders,
   toLocalDateKey,
 } from './dailyReport';
 
@@ -438,6 +442,71 @@ test('resolveCampIdsByName matches active camps case-insensitively and ignores a
   assert.deepEqual(resolveCampIdsByName('  MYDUKURU/GV SATRAM ', camps), ['c4']);
   assert.deepEqual(resolveCampIdsByName('Unknown Camp', camps), []);
   assert.deepEqual(resolveCampIdsByName('', camps), []);
+});
+
+test('itemized product POB orders calculate qty x rate, normalize safely, and drive totals', () => {
+  assert.equal(calculateOrderAmount(10, 120.55), 1205.5);
+  assert.equal(calculateOrderAmount(3, 100.1), 300.3);
+  assert.equal(calculateOrderAmount(-2, 100), 0);
+
+  const dirty = [
+    {
+      id: 'o1',
+      productId: 'p1',
+      productName: ' CardioMax ',
+      partyName: ' Sri Sai Medical ',
+      qty: 10,
+      rate: 120.5,
+      amount: 0, // recalculated from qty * rate
+      createdAt: '2026-12-26T09:00:00Z',
+    },
+    {
+      id: 'o2',
+      label: 'GlucoNorm',
+      amount: 200.2,
+      createdAt: '2026-12-26T10:00:00Z',
+    },
+    { id: 'bad1', label: 'Negative', amount: -50, createdAt: '' },
+    { id: '', label: 'No id', amount: 500, createdAt: '' },
+    null,
+  ];
+  const normalized = normalizePobOrders(dirty);
+  assert.equal(normalized.length, 2);
+  assert.equal(normalized[0].productName, 'CardioMax');
+  assert.equal(normalized[0].partyName, 'Sri Sai Medical');
+  assert.equal(normalized[0].label, 'CardioMax · Sri Sai Medical');
+  assert.equal(normalized[0].amount, 1205);
+  assert.equal(normalized[1].qty, 1);
+  assert.equal(normalized[1].rate, 200.2);
+  assert.equal(sumPobOrders(normalized), 1405.2);
+
+  const entries = {
+    '2026-12-25': {
+      workPlace: 'Proddatur',
+      doctorsVisited: 10,
+      chemistsVisited: 10,
+      weekNewConversions: 0,
+      todayPob: 1000,
+    },
+    '2026-12-26': {
+      workPlace: 'Proddatur',
+      doctorsVisited: 10,
+      chemistsVisited: 10,
+      weekNewConversions: 0,
+      todayPob: 999,
+      pobOrders: normalized,
+    },
+  };
+
+  assert.equal(resolveEntryTodayPob(entries['2026-12-25']), 1000);
+  assert.equal(resolveEntryTodayPob(entries['2026-12-26']), 1405.2);
+
+  const totals = computeDailyScriptTotals('2026-12-26', entries);
+  assert.equal(totals.todayPob, 1405.2);
+  assert.equal(totals.cumPob, 2405.2);
+
+  const records = listMonthRecords('2026-12', entries);
+  assert.equal(records[0].todayPob, 1405.2);
 });
 
 

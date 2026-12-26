@@ -208,12 +208,91 @@ export const REPORT_REP_NAME = 'Aslam K. S.';
 export const REPORT_HQ = 'Proddatur';
 export const DEFAULT_WORK_PLACE = 'Proddatur';
 
+export interface PobOrderItem {
+  id: string;
+  productId?: string;
+  productName?: string;
+  partyName?: string;
+  qty: number;
+  rate: number;
+  label: string;
+  amount: number;
+  createdAt: string;
+}
+
 export interface DailyScriptEntry {
   workPlace: string;
   doctorsVisited: number;
   chemistsVisited: number;
   weekNewConversions: number;
   todayPob: number;
+  pobOrders?: PobOrderItem[];
+}
+
+export function roundPobAmount(value: number): number {
+  if (!Number.isFinite(value) || value < 0) return 0;
+  return Math.round(value * 100) / 100;
+}
+
+export function calculateOrderAmount(qty: number, rate: number): number {
+  if (!Number.isFinite(qty) || !Number.isFinite(rate) || qty < 0 || rate < 0) return 0;
+  return roundPobAmount(qty * rate);
+}
+
+export function normalizePobOrders(raw: unknown): PobOrderItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: PobOrderItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<PobOrderItem>;
+    const id = typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : '';
+    if (!id) continue;
+    const hasQty = typeof rec.qty === 'number' && Number.isFinite(rec.qty) && rec.qty >= 0;
+    const hasRate = typeof rec.rate === 'number' && Number.isFinite(rec.rate) && rec.rate >= 0;
+    const rawAmount = Number(rec.amount);
+    const hasAmount = Number.isFinite(rawAmount) && rawAmount >= 0;
+    if (!hasAmount && !(hasQty && hasRate)) continue;
+    const amount = hasQty && hasRate ? calculateOrderAmount(rec.qty!, rec.rate!) : roundPobAmount(rawAmount);
+    const qty = hasQty ? rec.qty! : 1;
+    const rate = hasRate ? roundPobAmount(rec.rate!) : amount;
+    const productName = typeof rec.productName === 'string' ? rec.productName.trim() : '';
+    const partyName = typeof rec.partyName === 'string' ? rec.partyName.trim() : '';
+    const label =
+      typeof rec.label === 'string' && rec.label.trim()
+        ? rec.label.trim()
+        : [productName, partyName].filter(Boolean).join(' · ');
+    items.push({
+      id,
+      ...(typeof rec.productId === 'string' && rec.productId.trim() ? { productId: rec.productId.trim() } : {}),
+      ...(productName ? { productName } : {}),
+      ...(partyName ? { partyName } : {}),
+      qty,
+      rate,
+      label,
+      amount,
+      createdAt: typeof rec.createdAt === 'string' && rec.createdAt ? rec.createdAt : '',
+    });
+  }
+  return items;
+}
+
+export function sumPobOrders(orders?: readonly PobOrderItem[]): number {
+  if (!orders || orders.length === 0) return 0;
+  let total = 0;
+  for (const item of orders) {
+    const amount = Number(item.amount);
+    if (Number.isFinite(amount) && amount >= 0) {
+      total += amount;
+    }
+  }
+  return roundPobAmount(total);
+}
+
+export function resolveEntryTodayPob(entry?: Partial<DailyScriptEntry>): number {
+  const orders = normalizePobOrders(entry?.pobOrders);
+  if (orders.length > 0) return sumPobOrders(orders);
+  const raw = Number(entry?.todayPob);
+  return Number.isFinite(raw) && raw >= 0 ? roundPobAmount(raw) : 0;
 }
 
 export interface MonthlyBaseline {
@@ -309,27 +388,28 @@ export function computeDailyScriptTotals(
     const docs = Number(entry.doctorsVisited) || 0;
     const chs = Number(entry.chemistsVisited) || 0;
     const conv = Number(entry.weekNewConversions) || 0;
-    const pob = Number(entry.todayPob) || 0;
+    const pob = resolveEntryTodayPob(entry);
 
     cumDoctors += docs;
     cumChemists += chs;
     totalNewConversions += conv;
-    cumPob += pob;
+    cumPob = roundPobAmount(cumPob + pob);
     if (getMonthWeekNumber(key) === weekNumber) {
       weekCumNewConversions += conv;
     }
   }
 
+  const currentPob = resolveEntryTodayPob(current);
+
   if (!hasSavedCurrent && !dateIsSunday) {
     const docs = Number(current.doctorsVisited) || 0;
     const chs = Number(current.chemistsVisited) || 0;
     const conv = Number(current.weekNewConversions) || 0;
-    const pob = Number(current.todayPob) || 0;
 
     cumDoctors += docs;
     cumChemists += chs;
     totalNewConversions += conv;
-    cumPob += pob;
+    cumPob = roundPobAmount(cumPob + currentPob);
     weekCumNewConversions += conv;
   }
 
@@ -343,7 +423,7 @@ export function computeDailyScriptTotals(
     weekNewConversions: Number(current.weekNewConversions) || 0,
     weekCumNewConversions,
     totalNewConversions,
-    todayPob: Number(current.todayPob) || 0,
+    todayPob: currentPob,
     cumPob,
   };
 }
@@ -497,7 +577,7 @@ export function listMonthRecords(
       doctorsVisited: Number(entry.doctorsVisited) || 0,
       chemistsVisited: Number(entry.chemistsVisited) || 0,
       weekNewConversions: Number(entry.weekNewConversions) || 0,
-      todayPob: Number(entry.todayPob) || 0,
+      todayPob: resolveEntryTodayPob(entry),
     }));
 }
 
