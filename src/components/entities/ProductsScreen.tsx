@@ -16,8 +16,19 @@ import {
   computeEffectivePriceExGst,
   computeLandingRateInclGst,
   formatInr,
+  parseNumericPrice,
   parseProductMeta,
 } from '../../lib/products/productMeta';
+
+function formatCardAmount(raw: string | number | null | undefined): string | null {
+  const num = typeof raw === 'number' ? raw : parseNumericPrice(raw);
+  if (num === null) return null;
+  const hasDecimals = Math.abs(num - Math.round(num)) > 0.004;
+  return num.toLocaleString('en-IN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  });
+}
 import {
   DEFAULT_PRODUCT_FILTERS,
   PRODUCT_SORT_LABELS,
@@ -362,7 +373,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             value={filters.search}
             onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
             aria-label="Search products"
-            placeholder="Search product, brand, scheme, pack..."
+            placeholder="Search products, scheme..."
             className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {filters.search && (
@@ -488,21 +499,21 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
         <ul className="cf-stagger grid grid-cols-1 gap-2 sm:gap-3 lg:grid-cols-2">
           {items.map((p) => {
             const meta = parseProductMeta(p.description);
-            const mrpFmt = formatInr(meta.mrp);
-            const ptrFmt = formatInr(meta.ptr);
+            const mrpVal = formatCardAmount(meta.mrp);
+            const ptrVal = formatCardAmount(meta.ptr);
             const effectiveInfo = computeEffectivePriceExGst(meta.ptr, meta.schemePaid, meta.schemeOffer);
             const landingInfo = effectiveInfo
               ? computeLandingRateInclGst(effectiveInfo.effectivePtr, meta.gst)
               : null;
-            const landingFmt = landingInfo ? formatInr(landingInfo.landingRate) : null;
+            const landingVal = landingInfo ? formatCardAmount(landingInfo.landingRate) : null;
             const hasScheme = Boolean(meta.scheme && meta.scheme.toLowerCase() !== 'none');
-            const hasPrices = Boolean(mrpFmt || ptrFmt || landingFmt);
+            const hasPrices = Boolean(mrpVal || ptrVal || landingVal);
             return (
               <li
                 key={p.id}
                 className={`group flex flex-col rounded-2xl border transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
                   hasScheme
-                    ? 'border-blue-200 bg-white hover:border-blue-300 hover:bg-blue-50/25'
+                    ? 'border-blue-200 bg-white hover:border-blue-300 hover:bg-blue-50/20'
                     : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
                 } ${highlightedProductId === p.id ? 'cf-card-return-highlight' : ''}`}
               >
@@ -510,53 +521,49 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                   type="button"
                   onClick={() => openProfile(p)}
                   aria-label={`Open ${p.name} profile`}
-                  className="flex w-full flex-col p-3 text-left sm:p-4"
+                  className="flex w-full flex-col px-4 py-3.5 text-left sm:p-4"
                 >
-                  {/* Top row: Product name + brand on left, Scheme on right */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-semibold leading-snug text-slate-900">
-                        {p.name}
-                      </p>
-                    </div>
+                  {/* Top row: Product name on left, Scheme on right */}
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-snug text-slate-900">
+                      {p.name}
+                    </p>
 
                     {hasScheme ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pt-0.5 text-xs font-bold tracking-wide text-emerald-700">
-                        <Tag weight="duotone" className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold tracking-wide text-emerald-700 tabular-nums">
+                        <Tag weight="duotone" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         {meta.scheme}
                       </span>
                     ) : !p.is_active ? (
-                      <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs font-medium text-slate-500">
+                      <span className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-500">
                         Inactive
                       </span>
                     ) : null}
                   </div>
 
-                  {/* Core Pricing Strip: MRP | PTR | Landing Rate */}
+                  {/* Clean open pricing row (no repeated ₹ symbols or inner dividers) */}
                   {hasPrices && (
-                    <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-2.5 py-2 tabular-nums sm:mt-3 sm:px-3">
+                    <div className="mt-2.5 grid grid-cols-3 gap-4 border-t border-slate-100 pt-2.5 tabular-nums sm:mt-3 sm:pt-3">
                       <div className="min-w-0">
-                        <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">MRP</p>
-                        <p className="mt-0.5 truncate text-xs font-bold text-slate-900 sm:text-[13px]">
-                          {mrpFmt ?? '—'}
+                        <p className="text-[11px] font-medium tracking-wide text-slate-400">MRP</p>
+                        <p className="mt-0.5 text-[15px] font-semibold leading-tight text-slate-900">
+                          {mrpVal ?? '—'}
                         </p>
                       </div>
-                      <div className="min-w-0 border-l border-slate-200 pl-2">
-                        <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">PTR</p>
-                        <p className="mt-0.5 truncate text-xs font-semibold text-slate-800 sm:text-[13px]">
-                          {ptrFmt ?? '—'}
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-medium tracking-wide text-slate-400">PTR</p>
+                        <p className="mt-0.5 text-[15px] font-medium leading-tight text-slate-600">
+                          {ptrVal ?? '—'}
                         </p>
                       </div>
-                      <div className="min-w-0 border-l border-slate-200 pl-2">
-                        <p className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                          Landing Rate
-                        </p>
+                      <div className="min-w-0 text-right">
+                        <p className="text-[11px] font-medium tracking-wide text-slate-400">Landing</p>
                         <p
-                          className={`mt-0.5 truncate text-xs font-bold sm:text-[13px] ${
-                            landingFmt ? 'text-blue-700' : 'text-slate-800'
+                          className={`mt-0.5 text-[15px] font-bold leading-tight ${
+                            landingVal ? 'text-blue-700' : 'text-slate-400'
                           }`}
                         >
-                          {landingFmt ?? '—'}
+                          {landingVal ?? '—'}
                         </p>
                       </div>
                     </div>
