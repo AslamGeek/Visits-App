@@ -22,10 +22,8 @@ import {
 function formatCardAmount(raw: string | number | null | undefined): string | null {
   const num = typeof raw === 'number' ? raw : parseNumericPrice(raw);
   if (num === null) return null;
-  const hasDecimals = Math.abs(num - Math.round(num)) > 0.004;
-  return num.toLocaleString('en-IN', {
-    minimumFractionDigits: hasDecimals ? 2 : 0,
-    maximumFractionDigits: hasDecimals ? 2 : 0,
+  return Math.round(num).toLocaleString('en-IN', {
+    maximumFractionDigits: 0,
   });
 }
 import {
