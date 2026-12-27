@@ -67,16 +67,6 @@ function getNextDoctorSort(current: DoctorSortOption): DoctorSortOption {
   return DOCTOR_SORT_ORDER[(idx + 1) % DOCTOR_SORT_ORDER.length];
 }
 
-function getDoctorInitials(name: string): string {
-  const cleaned = stripDoctorTitle(name)
-    .replace(/[^a-zA-Z0-9\s]/g, ' ')
-    .trim();
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'DR';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 interface DoctorsSessionFilterState {
   dayKey: string;
   initialized: boolean;
@@ -794,26 +784,15 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
       {/* Doctor Cards */}
       <section aria-label="Doctor cards">
         {directoryQuery.isLoading ? (
-          <div className="grid grid-cols-1 gap-2 sm:gap-3 lg:grid-cols-2">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 shrink-0 animate-pulse rounded-xl bg-slate-100" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 w-40 animate-pulse rounded bg-slate-100" />
-                    <div className="h-3 w-24 animate-pulse rounded bg-slate-100" />
-                  </div>
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <div key={i} className="space-y-2 px-4 py-3.5">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="h-4 w-40 animate-pulse rounded bg-slate-100" />
+                  <div className="h-3 w-20 animate-pulse rounded bg-slate-100" />
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-4 border-t border-slate-100 pt-3">
-                  <div className="space-y-1.5">
-                    <div className="h-2.5 w-14 animate-pulse rounded bg-slate-100" />
-                    <div className="h-3 w-28 animate-pulse rounded bg-slate-100" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="h-2.5 w-14 animate-pulse rounded bg-slate-100" />
-                    <div className="h-3 w-24 animate-pulse rounded bg-slate-100" />
-                  </div>
-                </div>
+                <div className="h-3 w-56 max-w-full animate-pulse rounded bg-slate-100" />
+                <div className="h-3 w-36 animate-pulse rounded bg-slate-100" />
               </div>
             ))}
           </div>
@@ -867,10 +846,11 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
             </div>
           </div>
         ) : (
-          <ul className="cf-stagger grid grid-cols-1 gap-2 sm:gap-3 lg:grid-cols-2">
+          <ul className="cf-stagger divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             {result.items.map((doc) => {
               const hospitalName = doc.primary_hospital_name || doc.clinic_name || null;
               const pharmacyName = doc.linked_pharmacy_names[0] ?? null;
+              const locationLine = [hospitalName, pharmacyName].filter(Boolean).join(' · ');
               const productNames = doc.linked_product_names ?? [];
               const meta = parseDoctorMeta(doc.notes);
               const effectiveStatus = getEffectivePrescriberStatus(meta.prescriberStatus, productNames.length);
@@ -884,92 +864,73 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                   onPointerDown={() => prefetchDoctor(doc.id)}
                   onTouchStart={() => prefetchDoctor(doc.id)}
                   onFocus={() => prefetchDoctor(doc.id)}
-                  className={`group flex flex-col rounded-2xl border border-slate-200 bg-white transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-slate-300 hover:bg-slate-50/60 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
-                    highlightedDoctorId === doc.id ? 'cf-card-return-highlight' : ''
-                  }`}
+                  className={highlightedDoctorId === doc.id ? 'cf-card-return-highlight' : undefined}
                 >
                   <button
                     type="button"
                     onClick={() => openDoctorProfile(doc.id)}
                     aria-label={`Open ${doc.name} profile`}
-                    className="flex w-full flex-col p-3.5 text-left sm:p-4"
+                    className="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-slate-50/80 active:bg-slate-100/70 sm:py-3.5"
                   >
-                    {/* Identity Row: Monogram tile + Name/Specialty + quiet Rx cue */}
-                    <div className="flex items-center gap-3">
-                      <div
-                        aria-hidden="true"
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-display text-xs font-bold tracking-wider ${
-                          isRx
-                            ? 'border-blue-200/80 bg-blue-50 text-blue-700'
-                            : 'border-slate-200/80 bg-slate-100/80 text-slate-600'
-                        }`}
-                      >
-                        {getDoctorInitials(doc.name)}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <p className="min-w-0 truncate text-[15px] font-semibold leading-snug tracking-tight text-slate-900">
+                    <div className="flex flex-col gap-1 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.55fr)_minmax(0,1.05fr)] lg:items-baseline lg:gap-5">
+                      {/* Doctor name (+ quiet Rx status) and right-aligned specialty on mobile */}
+                      <div className="flex min-w-0 items-baseline justify-between gap-3">
+                        <div className="flex min-w-0 items-baseline gap-2">
+                          <span className="truncate text-[15px] font-semibold leading-snug tracking-tight text-slate-900">
                             {doc.name}
-                          </p>
+                          </span>
                           {effectiveStatus && (
                             <span
-                              className={`shrink-0 whitespace-nowrap text-xs tracking-wide ${
+                              className={`shrink-0 whitespace-nowrap text-[11px] tracking-wide ${
                                 isRx
                                   ? 'font-bold text-blue-700'
-                                  : 'font-medium text-slate-500'
+                                  : 'font-medium text-slate-400'
                               }`}
                             >
                               {effectiveStatus}
                             </span>
                           )}
                         </div>
+
                         {doc.specialty && (
-                          <p className="mt-0.5 truncate text-xs text-slate-500">
+                          <span className="max-w-[40%] shrink-0 truncate text-right text-xs text-slate-500 lg:hidden">
+                            {doc.specialty}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Hospital · Pharmacy (plus specialty prefix on desktop) */}
+                      <div className="min-w-0">
+                        {locationLine ? (
+                          <p className="text-[12.5px] leading-snug text-slate-600">
+                            {doc.specialty && (
+                              <span className="hidden text-slate-400 lg:inline">
+                                {doc.specialty} ·{' '}
+                              </span>
+                            )}
+                            {locationLine}
+                          </p>
+                        ) : doc.specialty ? (
+                          <p className="hidden text-[12.5px] leading-snug text-slate-400 lg:block">
                             {doc.specialty}
                           </p>
-                        )}
+                        ) : null}
                       </div>
+
+                      {/* Linked products directly without labels */}
+                      {productNames.length > 0 && (
+                        <p className="flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] font-medium leading-snug text-blue-700 lg:justify-end">
+                          {productNames.map((prod, idx) => (
+                            <span key={`${prod}-${idx}`} className="whitespace-nowrap">
+                              {prod}
+                              {idx < productNames.length - 1 && (
+                                <span className="ml-1.5 text-blue-300" aria-hidden="true">·</span>
+                              )}
+                            </span>
+                          ))}
+                        </p>
+                      )}
                     </div>
-
-                    {/* Structured Practice & Prescribing Section */}
-                    {(hospitalName || pharmacyName || productNames.length > 0) && (
-                      <div className="mt-3 space-y-2 border-t border-slate-100 pt-2.5 sm:space-y-2.5 sm:pt-3">
-                        {(hospitalName || pharmacyName) && (
-                          <div
-                            className={`space-y-1.5 sm:grid sm:gap-x-4 sm:gap-y-2 sm:space-y-0 ${
-                              hospitalName && pharmacyName ? 'sm:grid-cols-2' : 'sm:grid-cols-1'
-                            }`}
-                          >
-                            {hospitalName && (
-                              <div className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
-                                <p className="shrink-0 text-[11px] font-medium text-slate-400">Hospital</p>
-                                <p className="min-w-0 truncate text-right text-[13px] font-medium text-slate-800 sm:mt-0.5 sm:text-left">
-                                  {hospitalName}
-                                </p>
-                              </div>
-                            )}
-                            {pharmacyName && (
-                              <div className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
-                                <p className="shrink-0 text-[11px] font-medium text-slate-400">Pharmacy</p>
-                                <p className="min-w-0 truncate text-right text-[13px] font-medium text-slate-800 sm:mt-0.5 sm:text-left">
-                                  {pharmacyName}
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {productNames.length > 0 && (
-                          <div className="min-w-0 pt-0.5 sm:pt-0">
-                            <p className="text-[11px] font-medium text-slate-400">Prescribing</p>
-                            <p className="mt-0.5 text-[13px] font-semibold leading-snug text-slate-900">
-                              {productNames.join(' · ')}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </button>
                 </li>
               );
