@@ -15,7 +15,6 @@ import type { Product } from '../../types/crm';
 import {
   computeEffectivePriceExGst,
   computeLandingRateInclGst,
-  formatInr,
   parseNumericPrice,
   parseProductMeta,
 } from '../../lib/products/productMeta';
@@ -360,7 +359,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
     <div className="space-y-4 md:space-y-5">
       <div ref={headerRef}>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">Products</h1>
-        <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Brand catalog with MRP, PTR, PTS, scheme, and pack size.</p>
+        <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Catalog with MRP, PTR, PTS, scheme, and pack size.</p>
       </div>
 
       {/* Search + Filters + Sort toolbar matching DoctorsScreen */}
@@ -511,11 +510,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
             return (
               <li
                 key={p.id}
-                className={`group flex flex-col rounded-2xl border transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
-                  hasScheme
-                    ? 'border-blue-200 bg-white hover:border-blue-300 hover:bg-blue-50/20'
-                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
-                } ${highlightedProductId === p.id ? 'cf-card-return-highlight' : ''}`}
+                className={`group flex flex-col rounded-2xl border border-slate-200 bg-white transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-slate-300 hover:bg-slate-50/60 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
+                  highlightedProductId === p.id ? 'cf-card-return-highlight' : ''
+                }`}
               >
                 <button
                   type="button"
@@ -523,19 +520,26 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                   aria-label={`Open ${p.name} profile`}
                   className="flex w-full flex-col px-4 py-3.5 text-left sm:p-4"
                 >
-                  {/* Top row: Product name on left, Scheme on right */}
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-snug text-slate-900">
-                      {p.name}
-                    </p>
+                  {/* Top row: Product name (+ pack size) on left, Scheme on right */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold leading-snug text-slate-900">
+                        {p.name}
+                      </p>
+                      {meta.packSize && (
+                        <p className="mt-0.5 truncate text-xs text-slate-400">
+                          {meta.packSize}
+                        </p>
+                      )}
+                    </div>
 
                     {hasScheme ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold tracking-wide text-emerald-700 tabular-nums">
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pt-0.5 text-xs font-semibold tracking-wide text-emerald-700 tabular-nums">
                         <Tag weight="duotone" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         {meta.scheme}
                       </span>
                     ) : !p.is_active ? (
-                      <span className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-500">
+                      <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs font-medium text-slate-500">
                         Inactive
                       </span>
                     ) : null}

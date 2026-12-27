@@ -64,7 +64,13 @@ function formatQty(value: number): string {
 
 function formatWholeInr(value: number): string {
   const safe = Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
-  return `₹${safe.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  return `₹ ${safe.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+}
+
+function formatSpacedInr(value: string | number | null | undefined): string {
+  const formatted = formatInr(value);
+  if (formatted) return formatted.replace(/^₹\s*/, '₹ ');
+  return `₹ ${value ?? 0}`;
 }
 
 function makeOrderId(): string {
@@ -136,7 +142,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
     const q = productQuery.trim().toLowerCase();
     const list = q
       ? products.filter((p) => {
-          const hay = [p.name, p.brand_name, p.category].filter(Boolean).join(' ').toLowerCase();
+          const hay = [p.name, p.category].filter(Boolean).join(' ').toLowerCase();
           return hay.includes(q);
         })
       : products;
@@ -423,7 +429,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                     filteredProducts.map((prod) => {
                       const info = getProductPtrInfo(prod);
                       const rateLabel = info.ptr !== null
-                        ? `PTR ${formatInr(info.ptr) ?? `₹${info.ptr}`}`
+                        ? `PTR ${formatSpacedInr(info.ptr)}`
                         : '';
                       const sub = [info.packSize, info.scheme ? `Scheme ${info.scheme}` : '']
                         .filter(Boolean)
@@ -531,17 +537,17 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
               {parsedQty > 0 && parsedRate > 0 ? (
                 hasScheme && activeScheme ? (
                   <>
-                    {formatQty(parsedQty)} {qtyUnitLabel} ({formatQty(billedUnits)}+{formatQty(freeUnits)}) × ₹
+                    {formatQty(parsedQty)} {qtyUnitLabel} ({formatQty(billedUnits)}+{formatQty(freeUnits)}) × ₹{' '}
                     {parsedRate} ={' '}
                     <strong className="font-semibold text-slate-900">
-                      {formatInr(lineAmount) ?? `₹${lineAmount}`}
+                      {formatSpacedInr(lineAmount)}
                     </strong>
                   </>
                 ) : (
                   <>
-                    {formatQty(parsedQty)} × ₹{parsedRate} ={' '}
+                    {formatQty(parsedQty)} × ₹ {parsedRate} ={' '}
                     <strong className="font-semibold text-slate-900">
-                      {formatInr(lineAmount) ?? `₹${lineAmount}`}
+                      {formatSpacedInr(lineAmount)}
                     </strong>
                   </>
                 )
@@ -593,8 +599,8 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                 const qtyBreakdown = schemeInfo.hasScheme
                   ? `${formatQty(item.qty)} ${item.qty === 1 ? 'box' : 'boxes'} (${formatQty(
                       roundPobAmount(item.qty * schemeInfo.paid)
-                    )}+${formatQty(roundPobAmount(item.qty * schemeInfo.offer))}) × ₹${item.rate}`
-                  : `${formatQty(item.qty)} × ₹${item.rate}`;
+                    )}+${formatQty(roundPobAmount(item.qty * schemeInfo.offer))}) × ₹ ${item.rate}`
+                  : `${formatQty(item.qty)} × ₹ ${item.rate}`;
                 const subParts = [
                   item.partyName && item.productName ? item.partyName : '',
                   qtyBreakdown,
@@ -619,7 +625,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <span className="mr-1 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                        {formatInr(item.amount) ?? `₹${item.amount}`}
+                        {formatSpacedInr(item.amount)}
                       </span>
                       <button
                         type="button"

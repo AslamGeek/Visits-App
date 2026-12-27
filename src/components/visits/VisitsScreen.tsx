@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarX, CaretDown, CaretLeft, CaretRight, Check, ClockCounterClockwise, MagnifyingGlass, Trash, X } from '@phosphor-icons/react';
+import { CalendarBlank, CalendarX, CaretDown, CaretLeft, CaretRight, Check, ClockCounterClockwise, MagnifyingGlass, Trash, X } from '@phosphor-icons/react';
 import type { DoctorFilters, DoctorListItem, VisitItem } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -1224,18 +1224,30 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             >
               <CaretLeft weight="bold" className="h-4 w-4" />
             </button>
-            <input
-              type="date"
-              aria-label="Select DCR date"
-              value={bundleDate}
-              onChange={(e) => {
-                if (e.target.value) {
-                  userPickedDateRef.current = true;
-                  setBundleDate(e.target.value);
-                }
-              }}
-              className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-            />
+            <div className="relative flex h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 transition-colors focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none truncate font-mono text-sm text-slate-900 tabular-nums"
+              >
+                {formatReportDisplayDate(bundleDate)}
+              </span>
+              <CalendarBlank
+                aria-hidden="true"
+                className="pointer-events-none h-4 w-4 shrink-0 text-slate-500"
+              />
+              <input
+                type="date"
+                aria-label="Select DCR date"
+                value={bundleDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    userPickedDateRef.current = true;
+                    setBundleDate(e.target.value);
+                  }
+                }}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+              />
+            </div>
             <button
               type="button"
               onClick={() => {

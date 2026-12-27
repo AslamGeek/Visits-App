@@ -8,10 +8,20 @@ import type { Doctor, Product } from '../../types/crm';
 import {
   computeEffectivePriceExGst,
   computeLandingRateInclGst,
-  formatInr,
   getEffectiveGst,
+  parseNumericPrice,
   parseProductMeta,
 } from '../../lib/products/productMeta';
+
+function formatDetailInr(raw: string | number | null | undefined): string | null {
+  const num = typeof raw === 'number' ? raw : parseNumericPrice(raw);
+  if (num === null) return null;
+  const hasDecimals = Math.abs(num - Math.round(num)) > 0.004;
+  return `₹ ${num.toLocaleString('en-IN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  })}`;
+}
 
 interface ProductDetailViewProps {
   product: Product;
@@ -56,19 +66,19 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   }> = [
     {
       label: 'MRP',
-      value: formatInr(meta.mrp),
+      value: formatDetailInr(meta.mrp),
       emptyText: 'Not set',
       mono: true,
     },
     {
       label: 'PTR (Retailer)',
-      value: formatInr(meta.ptr),
+      value: formatDetailInr(meta.ptr),
       emptyText: 'Not set',
       mono: true,
     },
     {
       label: 'PTS (Stockist)',
-      value: formatInr(meta.pts),
+      value: formatDetailInr(meta.pts),
       emptyText: 'Not set',
       mono: true,
     },
@@ -83,7 +93,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       ? [
           {
             label: `Landing Rate (incl. ${landingRate.gstLabel} GST)`,
-            value: formatInr(landingRate.landingRate),
+            value: formatDetailInr(landingRate.landingRate),
             emptyText: 'Not set',
             accentClass: 'text-blue-700',
             mono: true,

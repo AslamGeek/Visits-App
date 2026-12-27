@@ -80,7 +80,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
     name: string;
     area: string;
     city: string;
-    brand_name?: string;
     camp_date?: string;
   } | null>(null);
   const [quickBusy, setQuickBusy] = useState(false);
@@ -463,7 +462,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
       } else if (quickCreate.type === 'product') {
         const created = await repository.createProduct(activeOrg.id, {
           name: quickCreate.name.trim(),
-          brand_name: quickCreate.brand_name?.trim() || null,
+          brand_name: null,
           is_active: true,
         });
         setLocalProducts((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
@@ -611,7 +610,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                         .map((p) => ({
                           id: p.id,
                           label: p.name,
-                          sublabel: [p.brand_name, p.category].filter(Boolean).join(' · ') || undefined,
+                          sublabel: p.category || undefined,
                         }))}
                       emptyText="No matching products"
                       quickCreateLabel="New"
@@ -622,7 +621,6 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                           name: initial,
                           area: '',
                           city: '',
-                          brand_name: '',
                         })
                       }
                     />
@@ -822,15 +820,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
               value={quickCreate.name}
               onChange={(e) => setQuickCreate({ ...quickCreate, name: e.target.value })}
             />
-            {quickCreate.type === 'product' ? (
-              <FloatingInput
-                id="quick-brand"
-                type="text"
-                label="Brand / Molecule (optional)"
-                value={quickCreate.brand_name ?? ''}
-                onChange={(e) => setQuickCreate({ ...quickCreate, brand_name: e.target.value })}
-              />
-            ) : (
+            {quickCreate.type !== 'product' && (
               <FloatingInput
                 id="quick-area"
                 type="text"

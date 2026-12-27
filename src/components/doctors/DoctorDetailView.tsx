@@ -260,9 +260,9 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                           >
                             {p.name}
                           </p>
-                          {(p.brand_name || p.category) && (
+                          {p.category && (
                             <p className="mt-0.5 truncate text-xs text-slate-500">
-                              {[p.brand_name, p.category].filter(Boolean).join(' · ')}
+                              {p.category}
                             </p>
                           )}
                           {priceParts.length > 0 && (
