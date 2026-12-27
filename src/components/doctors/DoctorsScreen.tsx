@@ -870,11 +870,9 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                   onPointerDown={() => prefetchDoctor(doc.id)}
                   onTouchStart={() => prefetchDoctor(doc.id)}
                   onFocus={() => prefetchDoctor(doc.id)}
-                  className={`group flex flex-col rounded-2xl border transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
-                    isRx
-                      ? 'border-blue-300 bg-blue-50/55 hover:border-blue-400 hover:bg-blue-50/80'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
-                  } ${highlightedDoctorId === doc.id ? 'cf-card-return-highlight' : ''}`}
+                  className={`group flex flex-col rounded-2xl border border-slate-200 bg-white transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-slate-300 hover:bg-slate-50/60 active:scale-[0.988] sm:hover:-translate-y-0.5 sm:hover:shadow-sm ${
+                    highlightedDoctorId === doc.id ? 'cf-card-return-highlight' : ''
+                  }`}
                 >
                   <button
                     type="button"
@@ -911,7 +909,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                       <div className="mt-2 space-y-0.5 text-xs sm:mt-2.5 sm:space-y-1">
                         {hospitalName && (
                           <div className="flex items-center gap-2 min-w-0">
-                            <Hospital weight={isRx ? 'duotone' : 'regular'} className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
+                            <Hospital weight="regular" className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                             <span className="min-w-0 truncate font-medium text-slate-800">
                               {hospitalName}
                             </span>
@@ -920,7 +918,7 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
                         {pharmacyName && (
                           <div className="flex items-center gap-2 min-w-0">
-                            <Storefront weight={isRx ? 'duotone' : 'regular'} className={`h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
+                            <Storefront weight="regular" className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                             <span className="min-w-0 truncate font-medium text-slate-700">
                               {pharmacyName}
                             </span>
@@ -929,14 +927,8 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
 
                         {productNames.length > 0 && (
                           <div className="flex items-start gap-2 min-w-0">
-                            <Pill weight={isRx ? 'duotone' : 'regular'} className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${isRx ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
-                            <span
-                              className={`min-w-0 leading-relaxed ${
-                                isRx
-                                  ? 'font-semibold text-blue-950'
-                                  : 'font-medium text-slate-800'
-                              }`}
-                            >
+                            <Pill weight="regular" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                            <span className="min-w-0 font-medium leading-relaxed text-slate-800">
                               {productNames.join(', ')}
                             </span>
                           </div>
