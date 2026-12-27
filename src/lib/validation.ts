@@ -134,10 +134,19 @@ export const productSchema = z
       .optional()
       .nullable()
       .transform((val) => {
-        const cleaned = val?.trim() ?? '';
-        if (!cleaned) return '5%';
-        return cleaned.endsWith('%') ? cleaned : `${cleaned}%`;
-      }),
+        const cleaned = (val ?? '').replace(/%+$/g, '').trim();
+        return cleaned;
+      })
+      .refine(
+        (val) => {
+          if (!val) return true;
+          if (!/^\d+(?:\.\d{1,2})?$/.test(val)) return false;
+          const n = Number(val);
+          return Number.isFinite(n) && n >= 0 && n <= 100;
+        },
+        { message: 'Enter a valid GST % (0–100)' }
+      )
+      .transform((val) => (!val ? '5%' : `${val}%`)),
     hsn_code: optionalText,
     specialties: z.array(z.string()).default([]),
     description: optionalText,

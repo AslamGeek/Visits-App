@@ -37,7 +37,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     : null;
   const isActive = product.is_active && !product.archived_at;
 
-  const subtitleLine = [product.brand_name, meta.dosageForm, meta.packSize]
+  const subtitleLine = [meta.dosageForm, meta.packSize]
     .filter(Boolean)
     .join(' · ');
 
@@ -105,12 +105,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       label: 'Dosage Form',
       value: meta.dosageForm || null,
       emptyText: 'Not set',
-    },
-    {
-      label: 'HSN Code',
-      value: meta.hsnCode || null,
-      emptyText: 'Not set',
-      mono: true,
     },
   ];
 
@@ -225,29 +219,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               </div>
             ))}
 
-            {/* Specialties listed line by line */}
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2.5 dark:border-slate-800/80">
-              <dt className="shrink-0 pt-0.5 text-xs font-medium text-slate-500">
-                Specialties
-              </dt>
-              <dd className="min-w-0 text-right">
-                {meta.specialties.length > 0 ? (
-                  <ul className="flex flex-col items-end gap-1">
-                    {meta.specialties.map((spec) => (
-                      <li
-                        key={spec}
-                        className="text-sm font-semibold leading-snug text-slate-900"
-                      >
-                        {spec}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <span className="text-sm text-slate-400">Not set</span>
-                )}
-              </dd>
-            </div>
-
             {/* Associated Doctors listed line by line, tappable directly to profile */}
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2.5 dark:border-slate-800/80">
               <dt className="shrink-0 pt-0.5 text-xs font-medium text-slate-500">
@@ -273,6 +244,29 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                       </li>
                     ))}
                   </ul>
+                )}
+              </dd>
+            </div>
+
+            {/* Specialties listed line by line */}
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2.5 dark:border-slate-800/80">
+              <dt className="shrink-0 pt-0.5 text-xs font-medium text-slate-500">
+                Specialties
+              </dt>
+              <dd className="min-w-0 text-right">
+                {meta.specialties.length > 0 ? (
+                  <ul className="flex flex-col items-end gap-1">
+                    {meta.specialties.map((spec) => (
+                      <li
+                        key={spec}
+                        className="text-sm font-semibold leading-snug text-slate-900"
+                      >
+                        {spec}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-sm text-slate-400">Not set</span>
                 )}
               </dd>
             </div>

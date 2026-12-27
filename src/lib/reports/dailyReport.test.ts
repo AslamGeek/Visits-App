@@ -8,6 +8,7 @@ import {
   calculateOrderAmount,
   computeDailyScriptTotals,
   diffDateKeys,
+  findLatestSavedDcrDateKey,
   formatDailyReportCsv,
   formatDailyReportText,
   formatEveningScript,
@@ -20,6 +21,7 @@ import {
   normalizePobOrders,
   pruneEntriesBeforeMonth,
   resolveCampIdsByName,
+  resolveDcrContinuationDateKey,
   resolveEntryTodayPob,
   shiftDateKey,
   shiftMonthKey,
@@ -574,4 +576,40 @@ test('scheme-based PTR orders multiply box quantity by paid scheme units and pre
   assert.equal(normalized[2].amount, 200);
 
   assert.equal(sumPobOrders(normalized), 2179);
+});
+
+test('DCR continuation date advances 1 day past latest saved bundle or off-day and falls back when empty', () => {
+  // No saved bundles or off-days -> fallback
+  assert.equal(findLatestSavedDcrDateKey([], {}), null);
+  assert.equal(resolveDcrContinuationDateKey([], {}, '2026-12-27'), '2026-12-27');
+
+  // Non-Camp visits are ignored
+  const nonCamp = [{ visited_at: makeIso(2026, 12, 29, 10, 0), notes: 'Regular follow-up' }];
+  assert.equal(findLatestSavedDcrDateKey(nonCamp, {}), null);
+  assert.equal(resolveDcrContinuationDateKey(nonCamp, {}, '2026-12-27'), '2026-12-27');
+
+  // Picks latest Camp visit
+  const campVisits = [
+    { visited_at: makeIso(2026, 12, 20, 10, 0), notes: 'Camp: Proddatur' },
+    { visited_at: makeIso(2026, 12, 23, 10, 0), notes: 'Camp: Jammalamadugu — quick note' },
+    { visited_at: makeIso(2026, 12, 28, 10, 0), notes: 'Clinic call' },
+  ];
+  assert.equal(findLatestSavedDcrDateKey(campVisits, {}), '2026-12-23');
+  assert.equal(resolveDcrContinuationDateKey(campVisits, {}, '2026-12-27'), '2026-12-24');
+
+  // Off-days newer than last Camp visit win
+  assert.equal(
+    resolveDcrContinuationDateKey(campVisits, { '2026-12-25': 'holiday' }, '2026-12-27'),
+    '2026-12-26'
+  );
+
+  // Crosses month/year boundary cleanly
+  assert.equal(
+    resolveDcrContinuationDateKey(
+      [{ visited_at: makeIso(2026, 12, 31, 10, 0), notes: 'Camp: Proddatur' }],
+      {},
+      '2026-12-27'
+    ),
+    '2027-01-01'
+  );
 });

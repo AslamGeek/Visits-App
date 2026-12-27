@@ -518,11 +518,6 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
                       <p className="truncate text-[15px] font-semibold leading-snug text-slate-900">
                         {p.name}
                       </p>
-                      {p.brand_name && (
-                        <p className="mt-0.5 truncate text-xs font-medium text-slate-600">
-                          {p.brand_name}
-                        </p>
-                      )}
                     </div>
 
                     {hasScheme ? (

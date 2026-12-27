@@ -6,7 +6,6 @@ import { productSchema, type ProductFormValues } from '../../lib/validation';
 import {
   DEFAULT_GST,
   DOSAGE_FORMS,
-  GST_OPTIONS,
   PACK_UNIT_GROUPS,
   SCHEME_PRESETS,
   composeProductMeta,
@@ -111,7 +110,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       prevFormDefaultUnitRef.current = getDefaultUnitForForm(meta.dosageForm);
       reset({
         name: editing.name,
-        brand_name: editing.brand_name ?? '',
         category: editing.category ?? '',
         mrp: meta.mrp,
         ptr: meta.ptr,
@@ -121,8 +119,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         pack_qty: packParts.qty,
         pack_unit: packParts.unit,
         dosage_form: meta.dosageForm,
-        gst: getEffectiveGst(meta.gst),
-        hsn_code: meta.hsnCode,
+        gst: getEffectiveGst(meta.gst).replace(/%+$/g, '').trim() || '5',
         specialties: meta.specialties.map((s) => canonicalSpecialtyMap.get(s.toLowerCase()) ?? s),
         description: meta.cleanDescription,
         is_active: editing.is_active,
@@ -144,7 +141,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       prevFormDefaultUnitRef.current = '';
       reset({
         name: '',
-        brand_name: '',
         category: '',
         mrp: '',
         ptr: '',
@@ -154,8 +150,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         pack_qty: '',
         pack_unit: '',
         dosage_form: '',
-        gst: DEFAULT_GST,
-        hsn_code: '',
+        gst: DEFAULT_GST.replace(/%+$/g, '').trim() || '5',
         specialties: [],
         description: '',
         is_active: true,
@@ -193,13 +188,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         packSize: formatPackSizeParts(parsed.pack_qty, parsed.pack_unit),
         dosageForm: parsed.dosage_form,
         gst: parsed.gst,
-        hsnCode: parsed.hsn_code,
+        hsnCode: '',
         specialties: parsed.specialties,
         description: parsed.description,
       });
       const payload: ProductInput = {
         name: parsed.name,
-        brand_name: parsed.brand_name,
+        brand_name: null,
         category: editing?.category ?? null,
         description: composedDescription,
         is_active: parsed.is_active,
@@ -371,28 +366,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-            <FloatingSelect id="prod-gst" label="GST %" {...register('gst')}>
-              {GST_OPTIONS.map((rate) => (
-                <option key={rate} value={rate}>{rate}{rate === DEFAULT_GST ? ' (Default)' : ''}</option>
-              ))}
-            </FloatingSelect>
+          <div className="pt-1">
             <FloatingInput
-              id="prod-hsn"
+              id="prod-gst"
               type="text"
-              inputMode="numeric"
-              label="HSN Code"
-              {...register('hsn_code')}
+              inputMode="decimal"
+              label="GST %"
+              error={errors.gst?.message}
+              {...register('gst')}
             />
           </div>
         </div>
-
-        <FloatingInput
-          id="prod-brand"
-          type="text"
-          label="Brand / Composition"
-          {...register('brand_name')}
-        />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.2fr]">
           <div>
             <FloatingInput
@@ -469,6 +453,24 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
         <Controller
           control={control}
+          name="doctor_ids"
+          render={({ field }) => (
+            <MultiSelectSearch
+              label="Associated Doctors"
+              floatingLabel
+              selectedIds={field.value ?? []}
+              onChange={field.onChange}
+              options={doctors.map((d) => ({
+                id: d.id,
+                label: d.name,
+                sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
+              }))}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
           name="specialties"
           render={({ field }) => (
             <MultiSelectSearch
@@ -487,23 +489,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           label="Notes / Description"
           rows={2}
           {...register('description')}
-        />
-        <Controller
-          control={control}
-          name="doctor_ids"
-          render={({ field }) => (
-            <MultiSelectSearch
-              label="Associated Doctors"
-              floatingLabel
-              selectedIds={field.value ?? []}
-              onChange={field.onChange}
-              options={doctors.map((d) => ({
-                id: d.id,
-                label: d.name,
-                sublabel: [d.specialty, d.area || d.city].filter(Boolean).join(' · '),
-              }))}
-            />
-          )}
         />
       </form>
     </Modal>

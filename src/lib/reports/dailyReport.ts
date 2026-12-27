@@ -756,6 +756,44 @@ export function saveOffDaysMap(orgId: string, data: Record<string, OffDayKind>):
   }
 }
 
+export const DCR_CAMP_NOTE_PREFIX = 'Camp: ';
+
+export function findLatestSavedDcrDateKey(
+  visits: readonly Pick<VisitItem, 'visited_at' | 'notes'>[] | undefined,
+  offDays: Record<string, OffDayKind>
+): string | null {
+  let latest: string | null = null;
+
+  for (const v of visits ?? []) {
+    const trimmed = (v.notes ?? '').trim();
+    if (!trimmed.startsWith(DCR_CAMP_NOTE_PREFIX)) continue;
+    const dateKey = toLocalDateKey(v.visited_at);
+    if (!dateKey) continue;
+    if (!latest || dateKey > latest) {
+      latest = dateKey;
+    }
+  }
+
+  for (const [dateKey, kind] of Object.entries(offDays)) {
+    if (kind !== 'sunday' && kind !== 'holiday') continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+    if (!latest || dateKey > latest) {
+      latest = dateKey;
+    }
+  }
+
+  return latest;
+}
+
+export function resolveDcrContinuationDateKey(
+  visits: readonly Pick<VisitItem, 'visited_at' | 'notes'>[] | undefined,
+  offDays: Record<string, OffDayKind>,
+  fallbackDateKey: string
+): string {
+  const latest = findLatestSavedDcrDateKey(visits, offDays);
+  return latest ? shiftDateKey(latest, 1) : fallbackDateKey;
+}
+
 export function activeMonthStorageKey(orgId: string): string {
   return `curafield_active_month_${orgId || 'default'}`;
 }

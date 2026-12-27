@@ -128,7 +128,7 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
       subtitle={
         activeCount > 0
           ? `${matchingCount} matching product${matchingCount === 1 ? '' : 's'} · ${activeCount} filter${activeCount === 1 ? '' : 's'} selected`
-          : 'Filter by specialties, dosage form, or doctor links'
+          : 'Filter by doctor links, specialties, or dosage form'
       }
       size="lg"
       footer={
@@ -166,6 +166,17 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
       }
     >
       <div className="space-y-5">
+        {renderSingleGroup(
+          'Associated Doctors',
+          [
+            { value: 'all', label: 'All' },
+            { value: 'linked', label: 'Has doctors' },
+            { value: 'unlinked', label: 'No doctors' },
+          ],
+          draft.doctorFilter,
+          (doctorFilter) => setDraft((d) => ({ ...d, doctorFilter }))
+        )}
+
         {options.specialties.length > 0 &&
           renderMultiGroup(
             'Specialties',
@@ -181,17 +192,6 @@ export const ProductFiltersSheet: React.FC<ProductFiltersSheetProps> = ({
             draft.dosageForms,
             (id) => setDraft((d) => ({ ...d, dosageForms: toggleInList(d.dosageForms, id) }))
           )}
-
-        {renderSingleGroup(
-          'Associated Doctors',
-          [
-            { value: 'all', label: 'All' },
-            { value: 'linked', label: 'Has doctors' },
-            { value: 'unlinked', label: 'No doctors' },
-          ],
-          draft.doctorFilter,
-          (doctorFilter) => setDraft((d) => ({ ...d, doctorFilter }))
-        )}
       </div>
     </Modal>
   );

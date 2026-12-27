@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarX, CaretDown, CaretLeft, CaretRight, Check, ClockCounterClockwise, MagnifyingGlass, Trash, X } from '@phosphor-icons/react';
-import type { DoctorFilters, DoctorListItem } from '../../types/crm';
+import type { DoctorFilters, DoctorListItem, VisitItem } from '../../types/crm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { FloatingSelect } from '../ui/FloatingField';
@@ -11,6 +11,7 @@ import { useCurrentDate } from '../../hooks/useCurrentDate';
 import {
   buildDoctorVisitRecencyMap,
   CAMP_CYCLE_DAYS,
+  DCR_CAMP_NOTE_PREFIX,
   DEFAULT_WORK_PLACE,
   ensureMonthlyRollover,
   formatLastVisitLabel,
@@ -22,6 +23,7 @@ import {
   loadOffDaysMap,
   loadReportWorkPlaceForDate,
   reportEntriesStorageKey,
+  resolveDcrContinuationDateKey,
   saveOffDaysMap,
   shiftDateKey,
   shiftMonthKey,
@@ -62,7 +64,7 @@ const DIRECTORY_FILTERS: DoctorFilters = {
   pageSize: 2000,
 };
 
-const CAMP_NOTE_PREFIX = 'Camp: ';
+const CAMP_NOTE_PREFIX = DCR_CAMP_NOTE_PREFIX;
 const CAMP_NOTE_SEP = ' — ';
 
 function formatCampNote(camp: string): string {
@@ -115,25 +117,45 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const prevTodayKeyRef = useRef(todayKey);
   const prevMonthKeyRef = useRef(currentMonthKey);
 
-  const initialCamp = useMemo(
-    () => getDefaultCampNameForDate(orgId, todayKey),
-    // Compute initial camp once on mount for the initial org & todayKey
+  const initialCachedVisits = useMemo(
+    () => (orgId ? queryClient.getQueryData<VisitItem[]>(['visits', orgId, '', 'all']) : undefined),
+    // Read cache once on mount to avoid date flicker on tab switch
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
-  const [bundleDate, setBundleDate] = useState(todayKey);
-  const [bundleCamp, setBundleCamp] = useState<string>(initialCamp);
-  const [savedOffDays, setSavedOffDays] = useState<Record<string, OffDayKind>>(() =>
-    loadOffDaysMap(orgId)
+  const initialOffDays = useMemo(
+    () => loadOffDaysMap(orgId),
+    // Read saved off-days once on mount for the initial org
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   );
+  const initialBundleDate = useMemo(
+    () => resolveDcrContinuationDateKey(initialCachedVisits, initialOffDays, todayKey),
+    // Compute initial continuation date once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const initialCamp = useMemo(
+    () => getDefaultCampNameForDate(orgId, initialBundleDate),
+    // Compute initial camp once on mount for the initial org & bundle date
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const [bundleDate, setBundleDate] = useState(initialBundleDate);
+  const [bundleCamp, setBundleCamp] = useState<string>(initialCamp);
+  const [savedOffDays, setSavedOffDays] = useState<Record<string, OffDayKind>>(() => initialOffDays);
   const loadedOffDaysOrgRef = useRef(orgId);
+  const continuationAppliedOrgRef = useRef<string | null>(
+    orgId && initialCachedVisits !== undefined ? orgId : null
+  );
+  const userPickedDateRef = useRef(false);
   const isSunday = useMemo(() => isSundayDateKey(bundleDate), [bundleDate]);
   const [isOffDay, setIsOffDay] = useState<boolean>(
-    () => Boolean(loadOffDaysMap(orgId)[todayKey]) || isSundayDateKey(todayKey)
+    () => Boolean(initialOffDays[initialBundleDate]) || isSundayDateKey(initialBundleDate)
   );
   const [doctorSearch, setDoctorSearch] = useState('');
   const [selectedSchedule, setSelectedSchedule] = useState<string>(() =>
-    getDefaultCallScheduleForCampDate(initialCamp, todayKey)
+    getDefaultCallScheduleForCampDate(initialCamp, initialBundleDate)
   );
   const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
 
@@ -167,7 +189,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     initialCamp.trim().toLowerCase() !== DEFAULT_WORK_PLACE.trim().toLowerCase()
   );
   const skipNextReportCampSyncRef = useRef(false);
-  const lastSyncedDateOrgRef = useRef(`${orgId}__${todayKey}`);
+  const lastSyncedDateOrgRef = useRef(`${orgId}__${initialBundleDate}`);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [savingBundle, setSavingBundle] = useState(false);
   const [view, setView] = useState<'builder' | 'saved'>('builder');
@@ -249,6 +271,15 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     queryFn: () => repository.listVisits(orgId, { search: '', followUpStatus: 'all' }),
     enabled: Boolean(orgId),
   });
+
+  useEffect(() => {
+    if (!orgId || allVisitsQuery.data === undefined) return;
+    if (continuationAppliedOrgRef.current === orgId || userPickedDateRef.current) return;
+    continuationAppliedOrgRef.current = orgId;
+    const sourceOffDays = loadedOffDaysOrgRef.current === orgId ? savedOffDays : loadOffDaysMap(orgId);
+    const nextDate = resolveDcrContinuationDateKey(allVisitsQuery.data, sourceOffDays, todayKey);
+    setBundleDate((cur) => (cur === nextDate ? cur : nextDate));
+  }, [orgId, allVisitsQuery.data, savedOffDays, todayKey]);
 
   const directoryQuery = useQuery({
     queryKey: ['doctors-directory', orgId],
@@ -475,15 +506,25 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     prevMonthKeyRef.current = currentMonthKey;
 
     if (monthChanged) {
-      setBundleDate(todayKey);
+      const freshOffDays = loadOffDaysMap(orgId);
+      continuationAppliedOrgRef.current = null;
+      userPickedDateRef.current = false;
       setSavedMonth(currentMonthKey);
       setSavedCampFilter('');
       setExpandedBundleKey(null);
       setConfirmDeleteKey(null);
       setSelectedDoctorIds([]);
       setDoctorSearch('');
-      setSavedOffDays(loadOffDaysMap(orgId));
-      handleCampChange(getDefaultCampNameForDate(orgId, todayKey));
+      setSavedOffDays(freshOffDays);
+      if (allVisitsQuery.data !== undefined) {
+        const nextDate = resolveDcrContinuationDateKey(allVisitsQuery.data, freshOffDays, todayKey);
+        continuationAppliedOrgRef.current = orgId;
+        setBundleDate(nextDate);
+        handleCampChange(getDefaultCampNameForDate(orgId, nextDate));
+      } else {
+        setBundleDate(todayKey);
+        handleCampChange(getDefaultCampNameForDate(orgId, todayKey));
+      }
     } else if (dayChanged) {
       setBundleDate((cur) => (cur === prevToday ? todayKey : cur));
     }
@@ -842,7 +883,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           {view === 'builder' && bundleDate !== todayKey ? (
             <button
               type="button"
-              onClick={() => setBundleDate(todayKey)}
+              onClick={() => {
+                userPickedDateRef.current = true;
+                setBundleDate(todayKey);
+              }}
               aria-label={`Viewing ${isOffDay ? `${offDayLabel} off day` : bundleCamp} on ${formatReportDisplayDate(bundleDate)}. Tap to jump to today.`}
               className="cf-press-sm mt-0.5 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md text-left text-xs font-medium text-blue-700 transition-colors hover:text-blue-800"
             >
@@ -1140,7 +1184,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setBundleDate((d) => shiftDateKey(d, -1))}
+              onClick={() => {
+                userPickedDateRef.current = true;
+                setBundleDate((d) => shiftDateKey(d, -1));
+              }}
               aria-label="Previous day"
               className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             >
@@ -1151,13 +1198,19 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               aria-label="Select DCR date"
               value={bundleDate}
               onChange={(e) => {
-                if (e.target.value) setBundleDate(e.target.value);
+                if (e.target.value) {
+                  userPickedDateRef.current = true;
+                  setBundleDate(e.target.value);
+                }
               }}
               className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
             />
             <button
               type="button"
-              onClick={() => setBundleDate((d) => shiftDateKey(d, 1))}
+              onClick={() => {
+                userPickedDateRef.current = true;
+                setBundleDate((d) => shiftDateKey(d, 1));
+              }}
               aria-label="Next day"
               className="cf-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             >
