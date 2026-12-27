@@ -47,16 +47,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     : null;
   const isActive = product.is_active && !product.archived_at;
 
-  const subtitleLine = [meta.dosageForm, meta.packSize]
-    .filter(Boolean)
-    .join(' · ');
-
-  const statusLabel = product.archived_at
-    ? 'Archived'
-    : !product.is_active
-      ? 'Inactive'
-      : '';
-
   const pricingRows: Array<{
     label: string;
     value: string | null;
@@ -118,8 +108,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     },
   ];
 
-  const hasHeroMeta = Boolean(subtitleLine || statusLabel || meta.scheme);
-
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* Top action bar: Edit on the left, Back to Products on the right */}
@@ -155,55 +143,21 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               : 'bg-gradient-to-br from-[#131d2e] via-[#182438] to-[#0f1726] text-white'
           }`}
         >
-          <div className="min-w-0 space-y-1.5 sm:space-y-2">
+          <div className="min-w-0">
             <h1
               title={product.name}
               className="truncate whitespace-nowrap font-display text-[17px] font-semibold leading-tight tracking-tight text-white sm:text-2xl md:text-3xl"
             >
               {product.name}
             </h1>
-
-            {hasHeroMeta && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-sm">
-                {subtitleLine && (
-                  <span
-                    title={subtitleLine}
-                    className={`min-w-0 truncate text-xs font-medium tracking-wide ${
-                      isActive ? 'text-blue-100' : 'text-slate-200'
-                    }`}
-                  >
-                    {subtitleLine}
-                  </span>
-                )}
-                {subtitleLine && (statusLabel || meta.scheme) && (
-                  <span className="shrink-0 text-white/30" aria-hidden="true">·</span>
-                )}
-                {meta.scheme && (
-                  <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold tracking-wider text-emerald-300">
-                    Scheme {meta.scheme}
-                  </span>
-                )}
-                {meta.scheme && statusLabel && (
-                  <span className="shrink-0 text-white/30" aria-hidden="true">·</span>
-                )}
-                {statusLabel && (
-                  <span className="shrink-0 whitespace-nowrap font-mono text-xs font-medium tracking-wider text-amber-300">
-                    {statusLabel}
-                  </span>
-                )}
-              </div>
-            )}
           </div>
         </header>
 
         {/* Pricing & Trade Terms Ledger */}
         <section
           aria-label="Pricing and trade terms"
-          className="px-5 py-5 sm:px-8 sm:py-6"
+          className="px-5 pt-2.5 pb-5 sm:px-8 sm:pt-4 sm:pb-6"
         >
-          <h2 className="mb-3 font-display text-xs font-semibold tracking-wide text-slate-500">
-            Pricing &amp; Trade Terms
-          </h2>
           <dl className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
             {pricingRows.map((row) => (
               <div
