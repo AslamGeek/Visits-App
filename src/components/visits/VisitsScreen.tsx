@@ -77,6 +77,12 @@ function formatMonthLabel(monthKey: string): string {
   return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
+function formatWeekdayLabel(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long' });
+}
+
 function parseCampFromNote(notes: string): string | null {
   const trimmed = (notes ?? '').trim();
   if (!trimmed.startsWith(CAMP_NOTE_PREFIX)) return null;
@@ -918,11 +924,15 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
                 userPickedDateRef.current = true;
                 setBundleDate(todayKey);
               }}
-              aria-label={`Viewing ${isOffDay ? `${offDayLabel} off day` : bundleCamp} on ${formatReportDisplayDate(bundleDate)}. Tap to jump to today.`}
+              aria-label={`Viewing ${isOffDay ? `${offDayLabel} off day` : `${formatWeekdayLabel(bundleDate)}, ${bundleCamp}`} on ${formatReportDisplayDate(bundleDate)}. Tap to jump to today.`}
               className="cf-press-sm mt-0.5 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md text-left text-xs font-medium text-blue-700 transition-colors hover:text-blue-800"
             >
               <span className="truncate">
-                {isOffDay ? `${offDayLabel} · Off day` : bundleCamp}
+                {isOffDay
+                  ? isSunday
+                    ? 'Sunday · Off day'
+                    : `${formatWeekdayLabel(bundleDate)} · Holiday`
+                  : `${formatWeekdayLabel(bundleDate)} · ${bundleCamp}`}
               </span>
               <span aria-hidden="true">·</span>
               <span className="shrink-0 underline decoration-blue-300 underline-offset-2">Today</span>
@@ -932,8 +942,10 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
               {view === 'saved'
                 ? savedMonthLabel
                 : isOffDay
-                  ? `${offDayLabel} · Off day`
-                  : bundleCamp}
+                  ? isSunday
+                    ? 'Sunday · Off day'
+                    : `${formatWeekdayLabel(bundleDate)} · Holiday`
+                  : `${formatWeekdayLabel(bundleDate)} · ${bundleCamp}`}
             </p>
           )}
         </div>

@@ -6,6 +6,8 @@ import { campSchema, type CampFormValues } from '../../lib/validation';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
+import { CalendarBlank } from '@phosphor-icons/react';
+import { formatReportDisplayDate } from '../../lib/reports/dailyReport';
 import { FloatingInput, FloatingSelect, FloatingTextarea } from '../ui/FloatingField';
 import { MultiSelectSearch } from '../ui/MultiSelectSearch';
 
@@ -35,9 +37,12 @@ export const CampFormModal: React.FC<CampFormModalProps> = ({
     control,
     handleSubmit,
     reset,
+    watch,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<CampFormValues>({ resolver: zodResolver(campSchema) });
+
+  const watchedCampDate = watch('camp_date') ?? '';
 
   useEffect(() => {
     if (!open) return;
@@ -140,13 +145,35 @@ export const CampFormModal: React.FC<CampFormModalProps> = ({
           {...register('name')}
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FloatingInput
-            id="camp-date"
-            type="date"
-            alwaysFloat
-            label="Date"
-            {...register('camp_date')}
-          />
+          <div className="relative">
+            <div className="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 transition-colors focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15">
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none truncate font-mono text-sm tabular-nums ${
+                  watchedCampDate ? 'text-slate-900' : 'text-slate-400'
+                }`}
+              >
+                {watchedCampDate ? formatReportDisplayDate(watchedCampDate) : 'DD/MM/YYYY'}
+              </span>
+              <CalendarBlank
+                aria-hidden="true"
+                className="pointer-events-none h-4 w-4 shrink-0 text-slate-500"
+              />
+            </div>
+            <label
+              htmlFor="camp-date"
+              className="pointer-events-none absolute -top-2 left-2.5 bg-white px-1 text-[11px] font-medium text-slate-600"
+            >
+              Date
+            </label>
+            <input
+              id="camp-date"
+              type="date"
+              aria-label="Date"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+              {...register('camp_date')}
+            />
+          </div>
           <FloatingSelect
             id="camp-status"
             label="Status"

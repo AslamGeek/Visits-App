@@ -540,14 +540,14 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                     {formatQty(parsedQty)} {qtyUnitLabel} ({formatQty(billedUnits)}+{formatQty(freeUnits)}) × ₹{' '}
                     {parsedRate} ={' '}
                     <strong className="font-semibold text-slate-900">
-                      {formatSpacedInr(lineAmount)}
+                      {formatWholeInr(lineAmount)}
                     </strong>
                   </>
                 ) : (
                   <>
                     {formatQty(parsedQty)} × ₹ {parsedRate} ={' '}
                     <strong className="font-semibold text-slate-900">
-                      {formatSpacedInr(lineAmount)}
+                      {formatWholeInr(lineAmount)}
                     </strong>
                   </>
                 )
@@ -625,7 +625,7 @@ export const PobOrdersModal: React.FC<PobOrdersModalProps> = ({
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <span className="mr-1 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                        {formatSpacedInr(item.amount)}
+                        {formatWholeInr(item.amount)}
                       </span>
                       <button
                         type="button"

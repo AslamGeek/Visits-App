@@ -10,16 +10,26 @@ import {
   SCHEME_PRESETS,
   composeProductMeta,
   computeProductMargins,
-  formatInr,
   formatPackSizeParts,
   formatSchemeParts,
   getDefaultUnitForForm,
   getEffectiveGst,
   getPackSizePresetsForForm,
+  parseNumericPrice,
   parsePackSizeParts,
   parseProductMeta,
   parseSchemeParts,
 } from '../../lib/products/productMeta';
+
+function formatMarginInr(raw: string | number | null | undefined): string | null {
+  const num = typeof raw === 'number' ? raw : parseNumericPrice(raw);
+  if (num === null) return null;
+  const hasDecimals = Math.abs(num - Math.round(num)) > 0.004;
+  return `₹ ${num.toLocaleString('en-IN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  })}`;
+}
 import { DEFAULT_SPECIALTIES, parseSpecialties } from '../../lib/doctors/doctorMeta';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -289,7 +299,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     {liveMargins.retailerMarginPct.toFixed(1)}%
                   </span>
                   {liveMargins.retailerMarginAmt !== null && (
-                    <span className="text-slate-500"> ({formatInr(liveMargins.retailerMarginAmt)})</span>
+                    <span className="text-slate-500"> ({formatMarginInr(liveMargins.retailerMarginAmt)})</span>
                   )}
                 </span>
               )}
@@ -300,7 +310,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     {liveMargins.stockistMarginPct.toFixed(1)}%
                   </span>
                   {liveMargins.stockistMarginAmt !== null && (
-                    <span className="text-slate-500"> ({formatInr(liveMargins.stockistMarginAmt)})</span>
+                    <span className="text-slate-500"> ({formatMarginInr(liveMargins.stockistMarginAmt)})</span>
                   )}
                 </span>
               )}

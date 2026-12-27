@@ -11,7 +11,13 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { getEffectivePrescriberStatus, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
-import { formatProductPriceLine, parseProductMeta } from '../../lib/products/productMeta';
+import { parseNumericPrice, parseProductMeta } from '../../lib/products/productMeta';
+
+function formatWholeRupee(raw: string | number | null | undefined): string | null {
+  const num = typeof raw === 'number' ? raw : parseNumericPrice(raw);
+  if (num === null) return null;
+  return `₹ ${Math.round(num).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+}
 
 interface DoctorDetailViewProps {
   doctor: DoctorDetail;
@@ -239,7 +245,13 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
               <ol className="mt-3 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800/80 dark:border-slate-800/80">
                 {doctor.products.map((p, index) => {
                   const pm = parseProductMeta(p.description);
-                  const priceParts = formatProductPriceLine(pm);
+                  const priceParts: string[] = [];
+                  const mrp = formatWholeRupee(pm.mrp);
+                  const ptr = formatWholeRupee(pm.ptr);
+                  const pts = formatWholeRupee(pm.pts);
+                  if (mrp) priceParts.push(`MRP ${mrp}`);
+                  if (ptr) priceParts.push(`PTR ${ptr}`);
+                  if (pts) priceParts.push(`PTS ${pts}`);
                   if (pm.scheme) priceParts.push(`Scheme ${pm.scheme}`);
                   return (
                     <li key={p.id}>
