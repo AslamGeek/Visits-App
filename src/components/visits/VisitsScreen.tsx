@@ -145,8 +145,8 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const [bundleCamp, setBundleCamp] = useState<string>(initialCamp);
   const [savedOffDays, setSavedOffDays] = useState<Record<string, OffDayKind>>(() => initialOffDays);
   const loadedOffDaysOrgRef = useRef(orgId);
-  const continuationAppliedOrgRef = useRef<string | null>(
-    orgId && initialCachedVisits !== undefined ? orgId : null
+  const lastContinuationDateRef = useRef<string | null>(
+    orgId && initialCachedVisits !== undefined ? initialBundleDate : null
   );
   const userPickedDateRef = useRef(false);
   const isSunday = useMemo(() => isSundayDateKey(bundleDate), [bundleDate]);
@@ -274,11 +274,13 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   useEffect(() => {
     if (!orgId || allVisitsQuery.data === undefined) return;
-    if (continuationAppliedOrgRef.current === orgId || userPickedDateRef.current) return;
-    continuationAppliedOrgRef.current = orgId;
     const sourceOffDays = loadedOffDaysOrgRef.current === orgId ? savedOffDays : loadOffDaysMap(orgId);
     const nextDate = resolveDcrContinuationDateKey(allVisitsQuery.data, sourceOffDays, todayKey);
-    setBundleDate((cur) => (cur === nextDate ? cur : nextDate));
+    const changed = lastContinuationDateRef.current !== nextDate;
+    lastContinuationDateRef.current = nextDate;
+    if (changed && !userPickedDateRef.current) {
+      setBundleDate((cur) => (cur === nextDate ? cur : nextDate));
+    }
   }, [orgId, allVisitsQuery.data, savedOffDays, todayKey]);
 
   const directoryQuery = useQuery({
@@ -507,7 +509,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
     if (monthChanged) {
       const freshOffDays = loadOffDaysMap(orgId);
-      continuationAppliedOrgRef.current = null;
+      lastContinuationDateRef.current = null;
       userPickedDateRef.current = false;
       setSavedMonth(currentMonthKey);
       setSavedCampFilter('');
@@ -518,7 +520,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       setSavedOffDays(freshOffDays);
       if (allVisitsQuery.data !== undefined) {
         const nextDate = resolveDcrContinuationDateKey(allVisitsQuery.data, freshOffDays, todayKey);
-        continuationAppliedOrgRef.current = orgId;
+        lastContinuationDateRef.current = nextDate;
         setBundleDate(nextDate);
         handleCampChange(getDefaultCampNameForDate(orgId, nextDate));
       } else {
@@ -579,13 +581,17 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
 
   const handleSaveOffDay = () => {
     if (!orgId) return;
+    const savedDateKey = bundleDate;
     const kind: OffDayKind = isSunday ? 'sunday' : 'holiday';
-    const next = { ...savedOffDays, [bundleDate]: kind };
+    const next = { ...savedOffDays, [savedDateKey]: kind };
+    const nextDate = resolveDcrContinuationDateKey(allVisitsQuery.data, next, todayKey);
     setSavedOffDays(next);
     saveOffDaysMap(orgId, next);
-    setIsOffDay(true);
+    userPickedDateRef.current = false;
+    lastContinuationDateRef.current = nextDate;
+    setBundleDate(nextDate);
     showToast(`Saved ${offDayLabel} off day`, {
-      description: formatReportDisplayDate(bundleDate),
+      description: formatReportDisplayDate(savedDateKey),
       variant: 'success',
     });
   };
@@ -635,9 +641,12 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
       const savedCount = results.filter((r) => r.status === 'fulfilled').length;
       const failedCount = results.length - savedCount;
       if (savedCount > 0) {
-        if (savedOffDays[bundleDate]) {
-          const nextOffDays = { ...savedOffDays };
-          delete nextOffDays[bundleDate];
+        const savedDateKey = bundleDate;
+        const savedCampName = bundleCamp;
+        let nextOffDays = savedOffDays;
+        if (savedOffDays[savedDateKey]) {
+          nextOffDays = { ...savedOffDays };
+          delete nextOffDays[savedDateKey];
           setSavedOffDays(nextOffDays);
           saveOffDaysMap(orgId, nextOffDays);
         }
@@ -645,6 +654,14 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
         setSelectedDoctorIds(failedIds);
         if (failedCount === 0) {
           setDoctorSearch('');
+          const nextDate = resolveDcrContinuationDateKey(
+            [...(allVisitsQuery.data ?? []), { visited_at: visitedAt, notes: noteText }],
+            nextOffDays,
+            todayKey
+          );
+          userPickedDateRef.current = false;
+          lastContinuationDateRef.current = nextDate;
+          setBundleDate(nextDate);
         }
         void queryClient.invalidateQueries({ queryKey: ['visits', orgId] });
         void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
@@ -655,7 +672,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
             ? `Saved DCR bundle (${savedCount} ${savedCount === 1 ? 'doctor' : 'doctors'})`
             : `Saved ${savedCount} of ${results.length} doctors`,
           {
-            description: `${bundleCamp} · ${formatReportDisplayDate(bundleDate)}${skippedSuffix}`,
+            description: `${savedCampName} · ${formatReportDisplayDate(savedDateKey)}${skippedSuffix}`,
             variant: failedCount > 0 ? 'error' : 'success',
           }
         );
@@ -798,6 +815,7 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
   const handleLoadSavedBundle = (entry: Extract<SavedEntry, { type: 'bundle' }>) => {
     pendingSelectAllRef.current = false;
     skipNextReportCampSyncRef.current = true;
+    userPickedDateRef.current = true;
     setBundleDate(entry.dateKey);
     setBundleCamp(entry.camp);
     setIsOffDay(false);
@@ -819,6 +837,15 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
         setConfirmDeleteKey(null);
         if (expandedBundleKey === entry.key && failedCount === 0) {
           setExpandedBundleKey(null);
+        }
+        const deletedVisitIds = new Set(
+          entry.visitIds.filter((_, idx) => results[idx].status === 'fulfilled')
+        );
+        const remainingVisits = (allVisitsQuery.data ?? []).filter((v) => !deletedVisitIds.has(v.id));
+        const nextDate = resolveDcrContinuationDateKey(remainingVisits, savedOffDays, todayKey);
+        lastContinuationDateRef.current = nextDate;
+        if (!userPickedDateRef.current) {
+          setBundleDate(nextDate);
         }
         void queryClient.invalidateQueries({ queryKey: ['visits', orgId] });
         void queryClient.invalidateQueries({ queryKey: ['doctor-detail', orgId] });
@@ -849,7 +876,11 @@ export const VisitsScreen: React.FC<{ onOpenDoctor: (doctorId: string) => void }
     delete next[dateKey];
     setSavedOffDays(next);
     saveOffDaysMap(orgId, next);
-    if (bundleDate === dateKey) {
+    const nextDate = resolveDcrContinuationDateKey(allVisitsQuery.data, next, todayKey);
+    lastContinuationDateRef.current = nextDate;
+    if (!userPickedDateRef.current) {
+      setBundleDate(nextDate);
+    } else if (bundleDate === dateKey) {
       setIsOffDay(false);
     }
     showToast('Removed off day', {
