@@ -11,13 +11,6 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { getEffectivePrescriberStatus, parseDoctorMeta } from '../../lib/doctors/doctorMeta';
-import { parseNumericPrice, parseProductMeta } from '../../lib/products/productMeta';
-
-function formatWholeRupee(raw: string | number | null | undefined): string | null {
-  const num = typeof raw === 'number' ? raw : parseNumericPrice(raw);
-  if (num === null) return null;
-  return `₹ ${Math.round(num).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
-}
 
 interface DoctorDetailViewProps {
   doctor: DoctorDetail;
@@ -243,53 +236,30 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
               </p>
             ) : (
               <ol className="mt-3 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800/80 dark:border-slate-800/80">
-                {doctor.products.map((p, index) => {
-                  const pm = parseProductMeta(p.description);
-                  const priceParts: string[] = [];
-                  const mrp = formatWholeRupee(pm.mrp);
-                  const ptr = formatWholeRupee(pm.ptr);
-                  const pts = formatWholeRupee(pm.pts);
-                  if (mrp) priceParts.push(`MRP ${mrp}`);
-                  if (ptr) priceParts.push(`PTR ${ptr}`);
-                  if (pts) priceParts.push(`PTS ${pts}`);
-                  if (pm.scheme) priceParts.push(`Scheme ${pm.scheme}`);
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        disabled={!onOpenProduct}
-                        onClick={() => onOpenProduct?.(p.id)}
-                        className="flex w-full items-center gap-3.5 rounded-lg py-3.5 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 disabled:cursor-default disabled:hover:bg-transparent"
+                {doctor.products.map((p, index) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      disabled={!onOpenProduct}
+                      onClick={() => onOpenProduct?.(p.id)}
+                      className="flex w-full items-center gap-3.5 rounded-lg py-3.5 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 disabled:cursor-default disabled:hover:bg-transparent"
+                    >
+                      <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <p
+                        className={`min-w-0 flex-1 truncate text-[15px] font-semibold leading-snug ${
+                          isRx ? 'text-blue-950' : 'text-slate-900'
+                        }`}
                       >
-                        <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-slate-400">
-                          {String(index + 1).padStart(2, '0')}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`truncate text-[15px] font-semibold leading-snug ${
-                              isRx ? 'text-blue-950' : 'text-slate-900'
-                            }`}
-                          >
-                            {p.name}
-                          </p>
-                          {p.category && (
-                            <p className="mt-0.5 truncate text-xs text-slate-500">
-                              {p.category}
-                            </p>
-                          )}
-                          {priceParts.length > 0 && (
-                            <p className="mt-0.5 truncate text-xs text-slate-500 tabular-nums">
-                              {priceParts.join(' · ')}
-                            </p>
-                          )}
-                        </div>
-                        {onOpenProduct && (
-                          <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-slate-400" />
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
+                        {p.name}
+                      </p>
+                      {onOpenProduct && (
+                        <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-slate-400" />
+                      )}
+                    </button>
+                  </li>
+                ))}
               </ol>
             )}
           </section>
