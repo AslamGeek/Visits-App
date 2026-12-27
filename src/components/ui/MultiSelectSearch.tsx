@@ -20,6 +20,8 @@ interface MultiSelectSearchProps {
   single?: boolean;
   floatingLabel?: boolean;
   forceFloat?: boolean;
+  autoFocusOpen?: boolean;
+  onAutoFocusHandled?: () => void;
 }
 
 export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
@@ -35,6 +37,8 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
   single = false,
   floatingLabel = false,
   forceFloat = false,
+  autoFocusOpen = false,
+  onAutoFocusHandled,
 }) => {
   const inputId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,6 +56,18 @@ export const MultiSelectSearch: React.FC<MultiSelectSearchProps> = ({
       setOpen(true);
     }
   };
+
+  useEffect(() => {
+    if (!autoFocusOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      setSnapshotSelected(new Set(selectedIds));
+      setOpen(true);
+      inputRef.current?.focus();
+      inputRef.current?.scrollIntoView({ block: 'nearest' });
+      onAutoFocusHandled?.();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [autoFocusOpen, onAutoFocusHandled, selectedIds]);
 
   useEffect(() => {
     if (!open) return;

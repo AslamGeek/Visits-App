@@ -75,6 +75,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
   const [prescriberStatus, setPrescriberStatus] = useState('');
   const [callSchedule, setCallSchedule] = useState('');
   const [productError, setProductError] = useState<string | null>(null);
+  const [focusProductsOnRx, setFocusProductsOnRx] = useState(false);
 
   // Quick-create nested modal state (preserves all doctor form data)
   const [quickCreate, setQuickCreate] = useState<{
@@ -139,6 +140,7 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
       );
       setCallSchedule(parsedMeta.callSchedule);
       setProductError(null);
+      setFocusProductsOnRx(false);
 
       reset({
         name: existingDoctor.name,
@@ -577,8 +579,10 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                       key={status}
                       type="button"
                       onClick={() => {
-                        setPrescriberStatus(active ? '' : status);
+                        const nextStatus = active ? '' : status;
+                        setPrescriberStatus(nextStatus);
                         setProductError(null);
+                        setFocusProductsOnRx(nextStatus.toLowerCase() === 'rx');
                       }}
                       className={`min-h-[40px] rounded-lg border px-4 text-sm font-medium transition-colors whitespace-nowrap ${
                         active
@@ -602,6 +606,8 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                     <MultiSelectSearch
                       label="Prescribing Products *"
                       floatingLabel
+                      autoFocusOpen={focusProductsOnRx}
+                      onAutoFocusHandled={() => setFocusProductsOnRx(false)}
                       selectedIds={field.value ?? []}
                       onChange={(ids) => {
                         field.onChange(ids);
@@ -626,13 +632,9 @@ export const DoctorFormModal: React.FC<DoctorFormModalProps> = ({
                         })
                       }
                     />
-                    {productError ? (
+                    {productError && (
                       <p className="text-xs font-medium text-rose-700">{productError}</p>
-                    ) : (field.value ?? []).length === 0 ? (
-                      <p className="text-xs text-amber-700">
-                        At least 1 prescribing product is required for Rx status.
-                      </p>
-                    ) : null}
+                    )}
                   </div>
                 )}
               />

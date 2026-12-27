@@ -873,24 +873,11 @@ export const DoctorsScreen: React.FC<DoctorsScreenProps> = ({
                     className="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-slate-50/80 active:bg-slate-100/70 sm:py-3.5"
                   >
                     <div className="flex flex-col gap-1 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.55fr)_minmax(0,1.05fr)] lg:items-baseline lg:gap-5">
-                      {/* Doctor name (+ quiet Rx status) and right-aligned specialty on mobile */}
+                      {/* Doctor name and right-aligned specialty on mobile */}
                       <div className="flex min-w-0 items-baseline justify-between gap-3">
-                        <div className="flex min-w-0 items-baseline gap-2">
-                          <span className="truncate text-[15px] font-semibold leading-snug tracking-tight text-slate-900">
-                            {doc.name}
-                          </span>
-                          {effectiveStatus && (
-                            <span
-                              className={`shrink-0 whitespace-nowrap text-[11px] tracking-wide ${
-                                isRx
-                                  ? 'font-bold text-blue-700'
-                                  : 'font-medium text-slate-400'
-                              }`}
-                            >
-                              {effectiveStatus}
-                            </span>
-                          )}
-                        </div>
+                        <span className="min-w-0 truncate text-[15px] font-semibold leading-snug tracking-tight text-slate-900">
+                          {doc.name}
+                        </span>
 
                         {doc.specialty && (
                           <span className="max-w-[40%] shrink-0 truncate text-right text-xs text-slate-500 lg:hidden">
